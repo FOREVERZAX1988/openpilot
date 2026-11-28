@@ -8987,3 +8987,15 @@ msgstr "{} - {}"
 
 msgid "{}%"
 msgstr "{}%"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
+msgid "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads."
+msgstr "为大模型提供小模型的转向平滑，可缓解直路上小幅的左右摆动。"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "Shows lane center assist's nudge as a gauge under the steering arc."
+msgstr "在转向弧线下方以量表形式显示车道居中辅助的转向提示。"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "This feature requires Lane Center Assist, in Models, to be on."
+msgstr "此功能需要先在“模型”设置中开启车道居中辅助。"

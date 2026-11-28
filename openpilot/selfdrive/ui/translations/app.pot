@@ -7322,3 +7322,14 @@ msgstr ""
 msgid "Select"
 msgstr ""
 
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
+msgid "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads."
+msgstr ""
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "Shows lane center assist's nudge as a gauge under the steering arc."
+msgstr ""
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "This feature requires Lane Center Assist, in Models, to be on."
+msgstr ""
