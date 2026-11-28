@@ -8,6 +8,7 @@ import signal
 import platform
 import re
 import sys
+import traceback
 import numpy as np
 import raylib_nb as rl
 import openpilot.system.ui.lib.raylib_compat  # noqa: F401  (pyray-era API shims on raylib_nb)
@@ -399,7 +400,12 @@ class GuiApplication(GuiApplicationExt):
     with self._startup_profile_context():
       self._closing = False
       def _close(sig, frame):
-        self.close()
+        # Do NOT close the raylib window here: on the COMMA backend closing
+        # zeroes the RLSW software-rasterizer state, and any draw call after
+        # that segfaults inside swTexCoord2f (stackTextureCounter underflow).
+        # Just ask the render loop to exit; atexit(self.close) runs after the
+        # loop is dead, so no frame can render against a torn-down renderer.
+        self.request_close()
         sys.exit(0)
       for stop_signal in (signal.SIGINT, signal.SIGTERM, getattr(signal, 'SIGHUP', None)):
         if stop_signal is not None:
@@ -686,6 +692,11 @@ class GuiApplication(GuiApplicationExt):
     if getattr(self, '_closing', False) or not rl.is_window_ready():
       return
     self._closing = True
+    # Diagnostics for the RLSW segfault: a window close that lands while any
+    # code path still renders is fatal on the COMMA backend, so leave a
+    # timestamped marker with the caller in swaglog.
+    cloudlog.warning("gui_app: closing raylib window",
+                     extra={"caller": "".join(traceback.format_stack(limit=8))})
 
     # EGL imports are not owned by the window's GL context. Widget reference
     # cycles can keep their destructors from running before CloseWindow.
@@ -738,6 +749,14 @@ class GuiApplication(GuiApplicationExt):
 
       while not (self._window_close_requested or rl.window_should_close()):
         frame_start = time.monotonic()
+
+        # The COMMA backend hardcodes window_should_close() to False, so a
+        # window torn down underneath us (signal handler, external close) is
+        # otherwise invisible to this loop. Never draw against a dead window.
+        if not rl.is_window_ready():
+          time.sleep(1 / self._target_fps)
+          yield False, 0.0, 0.0
+          continue
 
         if PC:
           # Thread is not used on PC, need to manually add mouse events
