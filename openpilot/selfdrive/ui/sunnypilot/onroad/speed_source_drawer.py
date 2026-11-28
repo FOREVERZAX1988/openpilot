@@ -63,6 +63,21 @@ RESOLVER_SOURCE_TO_TITLE = {
   "map": "Map Data",
 }
 
+# Carrot decel reason colour modes (custom.capnp desiredSourceColor; webui
+# hud_carrot_nav.js parity: mode 3 = vehicle CAN nav, 4 = external nav,
+# otherwise the amber "apply" badge colour).
+CARROT_COLOR_VEHICLE_NAVI = rl.Color(110, 180, 255, 255)
+CARROT_COLOR_EXTERNAL_NAVI = rl.Color(160, 96, 230, 255)
+CARROT_COLOR_APPLY = rl.Color(255, 180, 50, 255)
+
+
+def _carrot_row_color(mode: int) -> rl.Color:
+  if mode == 3:
+    return CARROT_COLOR_VEHICLE_NAVI
+  if mode == 4:
+    return CARROT_COLOR_EXTERNAL_NAVI
+  return CARROT_COLOR_APPLY
+
 _WHITE = rl.Color(255, 255, 255, 255)
 _ACCENT = rl.Color(160, 96, 230, 230)
 _SOURCE_PANEL_PAD_X = 16
@@ -100,6 +115,17 @@ def _draw_source_contents(state: dict, panel_rect: rl.Rectangle) -> None:
 
   rows = visible_source_rows(SOURCE_DEFS, state, active_source, enabled_sources)
 
+  # Carrot row: shown whenever the phone link reports an active desired
+  # speed, independent of the SLC priority settings (it is an advisory the
+  # resolver does not own). The label/colour come pre-resolved from carrot_man.
+  carrot_sl = state.get('carrot_sl', 0.0)
+  carrot_row_color = None
+  carrot_index = -1
+  if carrot_sl > 0:
+    rows.append((state.get('carrot_label') or 'Carrot', carrot_sl, bool(state.get('carrot_active'))))
+    carrot_row_color = _carrot_row_color(int(state.get('carrot_color_mode') or 0))
+    carrot_index = len(rows) - 1
+
   if not rows:
     # empty state: centred three-line notice
     font = _get_semi_bold()
@@ -131,6 +157,8 @@ def _draw_source_contents(state: dict, panel_rect: rl.Rectangle) -> None:
 
     value_text = source_value_text(value)
     text_color = _WHITE if is_active else _SOURCE_LABEL_MUTED
+    if index == carrot_index and carrot_row_color is not None:
+      text_color = carrot_row_color if is_active else _SOURCE_LABEL_MUTED
 
     full_label = panel_label
     value_size = measure_text_cached(font, value_text, _SOURCE_VALUE_SIZE)
@@ -335,6 +363,19 @@ class SpeedSourceDrawerRenderer(Widget):
       # registered memory param written by the vision speed-limit pipeline
       vision_sl = safe_get_float(self._vision_params, "VisionSpeedLimit", 0.0)
 
+    # Carrot's own desired-speed advisory (custom.capnp desiredSpeed, kph).
+    # Shown as an extra drawer row only while the phone link is valid and the
+    # advisory is positive; label/colour come pre-resolved from carrot_man.
+    carrot_sl, carrot_label, carrot_color_mode, carrot_active = 0.0, "", 0, False
+    if sm.valid.get("carrotManSP", False) and sm.recv_frame["carrotManSP"] >= ui_state.started_frame:
+      cm = sm["carrotManSP"]
+      desired_speed_kph = float(getattr(cm, "desiredSpeed", 0) or 0)
+      if desired_speed_kph > 0:
+        carrot_sl = desired_speed_kph * (1.0 if ui_state.is_metric else CV.KPH_TO_MPH)
+        carrot_label = str(cm.desiredSourceLabel or "") or "Carrot"
+        carrot_color_mode = int(cm.desiredSourceColor or 0)
+        carrot_active = bool(str(cm.desiredSource or ""))
+
     resolver_source = str(resolver.source)
     active_title = RESOLVER_SOURCE_TO_TITLE.get(resolver_source, "")
 
@@ -354,6 +395,10 @@ class SpeedSourceDrawerRenderer(Widget):
       'map_sl': max(0.0, map_sl * speed_conversion),
       'vision_sl': max(0.0, vision_sl * speed_conversion),
       'next_sl': max(0.0, next_sl * speed_conversion) if next_sl_valid else 0.0,
+      'carrot_sl': carrot_sl,
+      'carrot_label': carrot_label,
+      'carrot_color_mode': carrot_color_mode,
+      'carrot_active': carrot_active,
     }
     return state
 

@@ -71,6 +71,14 @@ class NavigationLayout(Widget):
       param="CarrotNavCruiseSpeedEnabled",
     )
 
+    # Display-only lane arrow band under the navigation card; reads the
+    # structured lanes carrot_man mirrors onto navInstructionCarrotSP.
+    self._nav_lane_guide_enabled = toggle_item_sp(
+      title=tr("Show Lane Guidance"),
+      description=tr("Display the per-lane turn arrow band below the navigation card while navigation is active."),
+      param="NavLaneGuideEnabled",
+    )
+
     self._haptic_speed_camera = option_item_sp(
       title=tr("Haptic Feedback (Speed Camera)"),
       description=tr("Steering-wheel nudge when carrot decelerates for a speed camera."),
@@ -91,6 +99,7 @@ class NavigationLayout(Widget):
       self._carrot_navi_v2_enabled,
       self._carrot_atc_blinker,
       self._carrot_nav_cruise_speed,
+      self._nav_lane_guide_enabled,
       self._haptic_speed_camera,
       self._carrot_amap_blind_spot_enabled,
       self._carrot_navi_debug,

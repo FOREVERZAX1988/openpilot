@@ -16,6 +16,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.selfdrive.ui.mici.onroad.alert_renderer import AlertRenderer
 from openpilot.selfdrive.ui.mici.onroad.augmented_road_view import BookmarkIcon
+from openpilot.selfdrive.ui.sunnypilot.onroad.lane_guide import LaneGuideRenderer
 
 METER_TO_KM = 0.001
 METER_TO_MILE = 0.000621371
@@ -67,6 +68,7 @@ class OnroadInfoPanel(Widget):
     self.next_speed_limit: float = 0.0
     self.next_speed_limit_distance: float = 0.0
     self.road_name: str = ""
+    self.carrot_road_name: str = ""
     self.current_speed: float = 0.0
     self.set_speed: float = 0.0
     self.cruise_enabled: bool = False
@@ -87,6 +89,7 @@ class OnroadInfoPanel(Widget):
     self._alert_alpha_filter = FirstOrderFilter(0, 0.05, 1 / gui_app.target_fps)
 
     self._bookmark_icon = BookmarkIcon(bookmark_callback)
+    self._lane_guide = LaneGuideRenderer(layout_variant="mici")
 
   def is_swiping_left(self) -> bool:
     return self._bookmark_icon.is_swiping_left()
@@ -112,6 +115,17 @@ class OnroadInfoPanel(Widget):
       self.next_speed_limit = lmd.speedLimitAhead * speed_conv
       self.next_speed_limit_distance = lmd.speedLimitAheadDistance
       self.road_name = lmd.roadName
+
+    # Carrot's own road name wins while Carrot phone nav is active (mirrors
+    # road_name.py); refreshed only on new carrotManSP frames so a stale
+    # name cannot stick after Carrot goes inactive.
+    if sm.updated["carrotManSP"]:
+      cm = sm["carrotManSP"]
+      carrot_name = str(cm.szPosRoadName or "")
+      self.carrot_road_name = carrot_name if (sm.valid.get("carrotManSP", False) and cm.activeCarrot > 0 and carrot_name) else ""
+
+    if self.carrot_road_name:
+      self.road_name = self.carrot_road_name
 
     if sm.updated["carState"]:
       self.current_speed = sm["carState"].vEgo * speed_conv
@@ -176,6 +190,7 @@ class OnroadInfoPanel(Widget):
 
     rl.draw_text_ex(self._font_semi_bold, unit, rl.Vector2(left_x, unit_y), unit_font_size, 0, COLORS.grey)
     rl.draw_text_ex(self._font_bold, display_speed_text, rl.Vector2(left_x, speed_y), speed_font_size, 0, speed_color)
+    self._lane_guide.render(rect)
     self._draw_road_name(left_x, road_y, readout_width)
 
     if has_upcoming_limit and self._sign_slide > 0.01:

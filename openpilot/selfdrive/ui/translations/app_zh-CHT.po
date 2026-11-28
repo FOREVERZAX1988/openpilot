@@ -1838,6 +1838,12 @@ msgstr "啟用 Carrot 盲區資料"
 msgid "Enable Carrot Navi v2 (7714)"
 msgstr "啟用 Carrot 導航 v2（7714）"
 
+msgid "Show Lane Guidance"
+msgstr "顯示車道引導"
+
+msgid "Display the per-lane turn arrow band below the navigation card while navigation is active."
+msgstr "導航啟用時，在導航卡片下方顯示分車道轉向箭頭帶。"
+
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\navigation.py
 msgid "Enable Carrot Navigation"
 msgstr "Enable Carrot Navigation"

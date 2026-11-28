@@ -13,6 +13,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.developer_ui import DeveloperUiRen
 from openpilot.selfdrive.ui.sunnypilot.onroad.confidence_ball import ConfidenceBallTizi
 from openpilot.selfdrive.ui.sunnypilot.onroad.long_indicator import LongIndicatorTizi
 from openpilot.selfdrive.ui.sunnypilot.onroad.speed_assist_button import SpeedAssistButton
+from openpilot.selfdrive.ui.sunnypilot.onroad.lane_guide import LaneGuideRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.navigation_card import NavigationCardRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.road_name import RoadNameRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.rocket_fuel import RocketFuel
@@ -46,6 +47,7 @@ class HudRendererSP(HudRenderer):
     self.developer_ui = DeveloperUiRenderer()
     self.road_name_renderer = RoadNameRenderer()
     self.navigation_card = NavigationCardRenderer()
+    self.lane_guide = LaneGuideRenderer()
     self.rocket_fuel = RocketFuel()
     self.speed_limit_renderer = SpeedLimitRenderer()
     self.smart_cruise_control_renderer = SmartCruiseControlRenderer()
@@ -154,6 +156,31 @@ class HudRendererSP(HudRenderer):
       set_speed_color,
     )
 
+  def _draw_navi_badge(self, rect: rl.Rectangle) -> None:
+    """Carrot-active indicator under the road-name pill (top-centre).
+
+    Independent of the road-name toggle: it tells the driver the Carrot phone
+    nav link is live even when no road name / card is displayed.
+    """
+    sm = ui_state.sm
+    if not (sm.valid.get("carrotManSP", False) and sm.alive.get("carrotManSP", False)):
+      return
+    if sm["carrotManSP"].activeCarrot <= 0:
+      return
+
+    text = "NAVI"
+    font_size = 24
+    size = measure_text_cached(self._font_semi_bold, text, font_size)
+    pad_x, pad_y = 14.0, 8.0
+    chip_width = size.x + 2 * pad_x
+    chip_height = size.y + 2 * pad_y
+    # directly under the road-name pill (road_name.py draws it y-4..56, centred)
+    chip = rl.Rectangle(rect.x + (rect.width - chip_width) / 2, rect.y + 62, chip_width, chip_height)
+    rl.draw_rectangle_rounded(chip, 0.4, 10, rl.Color(0, 0, 0, 140))
+    rl.draw_text_ex(self._font_semi_bold, text,
+                    rl.Vector2(chip.x + pad_x, chip.y + pad_y), font_size, 0,
+                    rl.Color(110, 180, 255, 230))
+
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:
     self.speed_renderer.render(rect)
 
@@ -181,10 +208,16 @@ class HudRendererSP(HudRenderer):
 
     self.developer_ui.render(rect)
     self.road_name_renderer.render(rect)
+    # Small NAVI chip while the Carrot phone nav link is live (activeCarrot>0).
+    self._draw_navi_badge(rect)
     # StarPilot-style navigation instruction card, top-center under the speed
     # block (webui road_lite parity); its own 0.1 s params throttle keeps this
     # per-frame call cheap.
     self.navigation_card.render(rect)
+    # Lane arrow band under the TBT card; anchored to the card's last hit
+    # rect so it follows the expanded/collapsed states.
+    self.lane_guide.anchor_rect = self.navigation_card._interactive_rect
+    self.lane_guide.render(rect)
     self.speed_limit_renderer.render(rect)
     self.smart_cruise_control_renderer.render(rect)
     self.turn_signal_controller.render(rect)

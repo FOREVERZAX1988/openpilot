@@ -824,6 +824,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // into this JSON every publish; the card renders it and long-press cancel clears it.
     {"NavigationCardEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"NavInstructionState", {CLEAR_ON_OFFROAD_TRANSITION, JSON, "{}"}},
+    {"NavLaneGuideEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"NavInstructionCollapsed", {PERSISTENT, BOOL, "0"}},
 
     // Personality profiles: per-personality accel/following/jerk overrides (StarPilot port).
