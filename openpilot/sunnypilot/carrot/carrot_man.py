@@ -1894,12 +1894,18 @@ class CarrotManager:
               self.make_tmux_data()
 
             if self._is_onroad_count > 500 and not self._is_tmux_sent and network_connected:
-              web_response = self.send_tmux_web("onroad", send_settings = True)
-              web_ok = web_response is not None and getattr(web_response, "ok", False)
-              carrot_logs_response = self.send_tmux_carrot_logs("onroad", send_settings = True)
-              carrot_logs_ok = carrot_logs_response is not None and getattr(carrot_logs_response, "ok", False)
-              if web_ok or carrot_logs_ok:
+              if not self._tmux_destinations_configured():
+                # No destination configured: nothing will ever succeed here, so
+                # mark sent and stop instead of spamming upload errors each cycle.
+                print("[carrot_man] tmux onroad upload skipped: no upload destination configured")
                 self._is_tmux_sent = True
+              else:
+                web_response = self.send_tmux_web("onroad", send_settings = True)
+                web_ok = web_response is not None and getattr(web_response, "ok", False)
+                carrot_logs_response = self.send_tmux_carrot_logs("onroad", send_settings = True)
+                carrot_logs_ok = carrot_logs_response is not None and getattr(carrot_logs_response, "ok", False)
+                if web_ok or carrot_logs_ok:
+                  self._is_tmux_sent = True
 
             # Send exception report if CarrotException carries a queued reason.
             # cp carrot_man.py:1188-1224 semantics: reason-string contract (NOT
@@ -3337,6 +3343,20 @@ class CarrotManager:
       "local_ip": get_private_ip_by_iface("wlan0"),
     }
 
+  def _tmux_destinations_configured(self) -> bool:
+    """True when at least one tmux upload destination (DSM web / carrot_logs) is configured.
+
+    Used by the onroad capture path to stop retrying forever when this fork
+    ships with every third-party destination deliberately disabled.
+    """
+    try:
+      from openpilot.sunnypilot.carrot.server.services.web_settings import read_web_settings
+      from openpilot.sunnypilot.carrot.web_upload import web_upload_settings
+      base_url, _ = web_upload_settings(read_web_settings())
+    except Exception:
+      base_url = ""
+    return bool(base_url) or bool(os.environ.get("CARROT_TMUX_WEB_UPLOAD_URL", "").strip())
+
   def _post_tmux_target(self, label: str, url: str, headers: dict, payload: dict, send_settings: bool = False):
     import requests
     from openpilot.sunnypilot.carrot.web_upload import post_tmux_web
@@ -3367,6 +3387,12 @@ class CarrotManager:
         upload_settings = {}
       payload = self._tmux_upload_payload(tmux_why)
       base_url, configured_token = web_upload_settings(upload_settings)
+      # Third-party destinations are OFF by default in this fork: an empty
+      # base_url means nothing to send, so skip quietly instead of raising
+      # (ValueError/InvalidURL tracebacks spammed tmux every retry cycle).
+      if not base_url:
+        print("[carrot_man] web tmux upload skipped: no web upload URL configured")
+        return None
       session_token = configured_token or create_web_upload_session_sync(base_url, payload, requests.post, "tmux")
       url, headers = tmux_web_target(upload_settings, session_token)
       return self._post_tmux_target("DSM tmux upload", url, headers, payload, send_settings)
@@ -3383,6 +3409,11 @@ class CarrotManager:
     try:
       payload = self._tmux_upload_payload(tmux_why)
       url, headers = carrot_logs_web_target()
+      # Same quiet skip as send_tmux_web: unconfigured receiver = nothing to
+      # send, not a per-cycle traceback.
+      if not url:
+        print("[carrot_man] carrot_logs tmux upload skipped: CARROT_TMUX_WEB_UPLOAD_URL not configured")
+        return None
       return self._post_tmux_target("carrot_logs upload", url, headers, payload, send_settings)
     except Exception as e:
       print(f"carrot_logs tmux sending error...: {e}")
