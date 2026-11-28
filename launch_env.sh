@@ -55,6 +55,16 @@ fi
 
 export STAGING_ROOT="/data/safe_staging"
 
+# Post-mortem capture for native crashes (e.g. RLSW software-rasterizer
+# segfaults in the ui process). Cores land in /data/coredumps with the
+# crashing binary name and epoch; /data has tens of GB free and a ui core
+# is ~200MB. Best-effort: never block boot if sudo or the filesystem
+# refuses. Reset across reboots via core_pattern, so re-applied on every
+# launch here.
+ulimit -c 2097152 2>/dev/null || true
+sudo -n mkdir -p /data/coredumps 2>/dev/null && \
+  sudo -n sh -c 'echo "/data/coredumps/core-%e-%p-%t" > /proc/sys/kernel/core_pattern' 2>/dev/null || true
+
 # NOTE: do not disable the cabin camera by device model here. Clone C3 units
 # report model "comma tici" but DO have a working OS04C10 cabin camera; the
 # camerad bringup-failure path (sensor_missing) already keeps hardware without
