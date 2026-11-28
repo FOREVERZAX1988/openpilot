@@ -62,8 +62,9 @@ export STAGING_ROOT="/data/safe_staging"
 # refuses. Reset across reboots via core_pattern, so re-applied on every
 # launch here.
 ulimit -c 2097152 2>/dev/null || true
-sudo -n mkdir -p /data/coredumps 2>/dev/null && \
-  sudo -n sh -c 'echo "/data/coredumps/core-%e-%p-%t" > /proc/sys/kernel/core_pattern' 2>/dev/null || true
+# 777: the kernel writes the core with the crashing process's uid (comma),
+# and a root-owned 755 dir silently swallows every dump.
+sudo -n sh -c 'mkdir -p /data/coredumps && chmod 777 /data/coredumps && echo "/data/coredumps/core-%e-%p-%t" > /proc/sys/kernel/core_pattern' 2>/dev/null || true
 
 # NOTE: do not disable the cabin camera by device model here. Clone C3 units
 # report model "comma tici" but DO have a working OS04C10 cabin camera; the
