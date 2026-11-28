@@ -143,3 +143,6 @@ panda/board/obj/*.bin.signed
 
 # Per-boot launcher cache stamp (keyed by git_src_commit)
 .params_registry_ok
+
+# Local PC-side analysis scripts and dumps (not part of the release tree)
+/analysis/
