@@ -300,14 +300,68 @@ class MouseState:
         self._prev_mouse_event[slot] = ev
 
 
+def _elf_symbol_offset(lib_path: str, name: bytes) -> int | None:
+  """Return st_value of `name` from an ELF64 .so's .symtab.
+
+  dlsym() only sees DYNAMIC symbols; RLSW is a LOCAL (static BSS) symbol in
+  the comma raylib wheel (readelf: 'OBJECT LOCAL DEFAULT 23 RLSW'), so the
+  address must be recovered from the full symbol table instead. The value
+  is stable per wheel build and is relative to the library load base.
+  """
+  import struct
+  try:
+    with open(lib_path, 'rb') as f:
+      data = f.read()
+    if data[:4] != b'\x7fELF' or data[4] != 2 or data[5] != 1:  # ELF64 LE only
+      return None
+    e_shoff = struct.unpack_from('<Q', data, 0x28)[0]
+    e_shentsize = struct.unpack_from('<H', data, 0x3A)[0]
+    e_shnum = struct.unpack_from('<H', data, 0x3C)[0]
+    sections = []
+    for i in range(e_shnum):
+      off = e_shoff + i * e_shentsize
+      fields = struct.unpack_from('<IIQQQQIIQQ', data, off)
+      sections.append((fields[1], fields[4], fields[5], fields[6]))  # type, offset, size, link
+    # SHT_SYMTAB (2); its sh_link indexes the associated SHT_STRTAB (3)
+    for sh_type, sh_off, sh_size, sh_link in sections:
+      if sh_type != 2:
+        continue
+      _, str_off, str_size, _ = sections[sh_link]
+      strtab = data[str_off:str_off + str_size]
+      entsize = 24  # sizeof(Elf64_Sym)
+      for i in range(sh_size // entsize):
+        st_name, _info, _other, _shndx, st_value = struct.unpack_from('<IBBHQQ', data, sh_off + i * entsize)[:5]
+        if not st_name or st_name >= len(strtab):
+          continue
+        end = strtab.find(b'\x00', st_name)
+        if strtab[st_name:end] == name:
+          return st_value
+  except Exception:
+    return None
+  return None
+
+
+def _elf_load_base(lib_path: str) -> int | None:
+  """Lowest mapping address of lib_path in the current process (= load bias)."""
+  try:
+    with open('/proc/self/maps') as f:
+      for line in f:
+        if lib_path in line:
+          return int(line.split('-')[0], 16)
+  except Exception:
+    pass
+  return None
+
+
 class _RLSWSentinel:
   """Watches the RLSW software-rasterizer context of the comma raylib wheel.
 
   Forensics on the recurring ui segfault showed the whole RLSW struct zeroed
   at crash time (swClose), while the render loop kept drawing: the COMMA
   backend reports the window as ready regardless, so the context itself is
-  the only reliable health signal. The struct is exported as a symbol, so
-  its matrix-stack counters can be checked directly from ctypes each frame:
+  the only reliable health signal. RLSW is a LOCAL symbol that dlsym cannot
+  see, so its address is recovered from the .so symbol table + load base,
+  then its matrix-stack counters are checked directly from ctypes each frame:
   swInit leaves every counter at 1 and an identity matrix in slot 0, and
   swClose zeroes everything. Drawing against a zeroed context segfaults in
   swTexCoord2f (counter-1 underflow), so the render loop must exit instead
@@ -329,10 +383,28 @@ class _RLSWSentinel:
     libc.dlsym.restype = ctypes.c_void_p
     libc.dlsym.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
     addr = libc.dlsym(self._lib._handle, b"RLSW")
-    if not addr:
-      raise RuntimeError("RLSW symbol not found")
-    self._addr = int(addr)
+    if addr:
+      self._addr = int(addr)
+    else:
+      # RLSW is a LOCAL symbol: recover it from the ELF symtab + load base.
+      st_value = _elf_symbol_offset(lib_path, b"RLSW")
+      base = _elf_load_base(lib_path)
+      if st_value is None or base is None:
+        raise RuntimeError(f"RLSW not locatable (symtab={st_value}, base={base})")
+      self._addr = base + st_value
+    # Validate before gating anything on this address: right after init_window
+    # swInit has counters at 1; a wrong address would read garbage and could
+    # otherwise cause false-positive restarts.
+    ctr = self._counters()
+    if not all(1 <= v <= cap for v, cap in zip(ctr, (2, 8, 2), strict=False)):
+      raise RuntimeError(f"RLSW address validation failed (counters={ctr}, addr={self._addr:#x})")
     self._dead_logged = False
+
+  def _counters(self) -> tuple:
+    c = self._ctypes.c_uint32.from_address
+    return (c(self._addr + self._OFF_PROJ_COUNTER).value,
+            c(self._addr + self._OFF_MV_COUNTER).value,
+            c(self._addr + self._OFF_TEX_COUNTER).value)
 
   def healthy(self) -> bool:
     c = self._ctypes.c_uint32.from_address
@@ -369,6 +441,38 @@ def _make_rlsw_sentinel() -> _RLSWSentinel | None:
   except Exception:
     cloudlog.warning("RLSW sentinel unavailable", exc_info=True)
     return None
+
+
+_segfault_bailout_cb = None  # module-level ref: the ctypes callback must outlive the handler
+
+
+def _install_segfault_bailout() -> None:
+  """Last-resort guard: a hard SIGSEGV in this process must not leave a dead
+  renderer on screen. The faulthandler handler installed at process start
+  only dumps stacks and then re-raises, leaving manager to notice a corpse;
+  instead we dump the thread stacks ourselves (faulthandler.dump_traceback
+  is signal-safe) and exit immediately so manager restarts ui in seconds.
+  Runs on the faulting thread, which holds the GIL in the cffi call.
+  """
+  global _segfault_bailout_cb
+  if _segfault_bailout_cb is not None:
+    return
+  import ctypes
+  import faulthandler
+
+  handler_t = ctypes.CFUNCTYPE(None, ctypes.c_int)
+
+  def _on_segv(_sig):
+    try:
+      faulthandler.dump_traceback()  # signal-safe per docs
+    except Exception:
+      pass
+    os.write(2, b"\nui: SIGSEGV in renderer; dumping stacks and exiting so manager can restart\n")
+    os._exit(1)
+
+  _segfault_bailout_cb = handler_t(_on_segv)
+  libc = ctypes.CDLL("libc.so.6")
+  libc.signal(11, _segfault_bailout_cb)  # SIGSEGV
 
 
 class GuiApplication(GuiApplicationExt):
@@ -483,6 +587,7 @@ class GuiApplication(GuiApplicationExt):
         if stop_signal is not None:
           signal.signal(stop_signal, _close)
       atexit.register(self.close)
+      _install_segfault_bailout()
 
       if ENABLE_VSYNC:
         rl.set_config_flags(rl.ConfigFlags.FLAG_VSYNC_HINT)
