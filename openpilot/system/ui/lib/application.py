@@ -300,6 +300,77 @@ class MouseState:
         self._prev_mouse_event[slot] = ev
 
 
+class _RLSWSentinel:
+  """Watches the RLSW software-rasterizer context of the comma raylib wheel.
+
+  Forensics on the recurring ui segfault showed the whole RLSW struct zeroed
+  at crash time (swClose), while the render loop kept drawing: the COMMA
+  backend reports the window as ready regardless, so the context itself is
+  the only reliable health signal. The struct is exported as a symbol, so
+  its matrix-stack counters can be checked directly from ctypes each frame:
+  swInit leaves every counter at 1 and an identity matrix in slot 0, and
+  swClose zeroes everything. Drawing against a zeroed context segfaults in
+  swTexCoord2f (counter-1 underflow), so the render loop must exit instead
+  of drawing whenever this reports unhealthy.
+  """
+
+  # Layout validated against core dumps: three matrix stacks (64 B each per
+  # slot), then the three counters, then more state. proj=2, mv=8, tex=2 slots.
+  _OFF_PROJ_COUNTER = 0x668
+  _OFF_MV_COUNTER = 0x66C
+  _OFF_TEX_COUNTER = 0x670
+  _STACK_BASES = {"proj": (0x5E8, 2), "mv": (0x3E8, 8), "tex": (0x368, 2)}
+
+  def __init__(self, lib_path: str):
+    import ctypes
+    self._ctypes = ctypes
+    self._lib = ctypes.CDLL(lib_path)  # keeps the backing .so pinned
+    libc = ctypes.CDLL("libc.so.6")
+    libc.dlsym.restype = ctypes.c_void_p
+    libc.dlsym.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+    addr = libc.dlsym(self._lib._handle, b"RLSW")
+    if not addr:
+      raise RuntimeError("RLSW symbol not found")
+    self._addr = int(addr)
+    self._dead_logged = False
+
+  def healthy(self) -> bool:
+    c = self._ctypes.c_uint32.from_address
+    f = self._ctypes.c_float.from_address
+    try:
+      for off, cap in ((self._OFF_PROJ_COUNTER, 2), (self._OFF_MV_COUNTER, 8), (self._OFF_TEX_COUNTER, 2)):
+        ctr = c(self._addr + off).value
+        if not 1 <= ctr <= cap:
+          return False
+      for base, _cap in self._STACK_BASES.values():
+        # slot 0 is a real matrix while alive (identity or ortho): m[0] nonzero.
+        # A torn-down context is all zeros, including every slot.
+        if f(self._addr + base).value == 0.0:
+          return False
+      return True
+    except Exception:
+      return True  # unreadable: don't gate rendering on the watchdog itself
+
+  def record_death(self, frame: int) -> bool:
+    """Log the alive->dead transition once; returns True only the first time."""
+    if self._dead_logged:
+      return False
+    self._dead_logged = True
+    return True
+
+
+def _make_rlsw_sentinel() -> _RLSWSentinel | None:
+  """Build a sentinel for the comma raylib backend; None elsewhere."""
+  try:
+    lib_path = Path(rl.__file__).parent / "_raylib_cffi_comma.abi3.so"
+    if not lib_path.exists():
+      return None
+    return _RLSWSentinel(str(lib_path))
+  except Exception:
+    cloudlog.warning("RLSW sentinel unavailable", exc_info=True)
+    return None
+
+
 class GuiApplication(GuiApplicationExt):
   def __init__(self, width: int | None = None, height: int | None = None):
     self._set_log_callback()
@@ -324,6 +395,7 @@ class GuiApplication(GuiApplicationExt):
     # Baking an atlas costs 108-233 ms on tizi against a 50 ms frame budget, so it is only
     # ever allowed off-road. Onroad the queue just accumulates and unbaked glyphs draw as '?'.
     self.allow_font_rebake: bool = True
+    self._rlsw_sentinel: _RLSWSentinel | None = None
     self._width = width if width is not None else GuiApplication._default_width()
     self._height = height if height is not None else GuiApplication._default_height()
 
@@ -416,6 +488,11 @@ class GuiApplication(GuiApplicationExt):
         rl.set_config_flags(rl.ConfigFlags.FLAG_VSYNC_HINT)
 
       rl.init_window(self._scaled_width, self._scaled_height, title)
+
+      # Watch the software-rasterizer context for out-of-band teardown (see
+      # _RLSWSentinel): this is the only reliable dead-renderer signal on the
+      # COMMA backend, where window_should_close() is hardcoded to False.
+      self._rlsw_sentinel = _make_rlsw_sentinel()
 
       needs_render_texture = self._scale != 1.0 or BURN_IN_MODE or RECORD
       if self._scale != 1.0:
@@ -757,6 +834,18 @@ class GuiApplication(GuiApplicationExt):
           time.sleep(1 / self._target_fps)
           yield False, 0.0, 0.0
           continue
+
+        # Same for the RLSW context being zeroed out-of-band: any draw would
+        # segfault inside swTexCoord2f, and window_should_close() cannot see
+        # it. Log the transition once (frame count + wall clock identify the
+        # trigger event), then exit so manager restarts us with a fresh
+        # renderer instead of freezing on a black screen forever.
+        if self._rlsw_sentinel is not None and not self._rlsw_sentinel.healthy():
+          if self._rlsw_sentinel.record_death(self._frame):
+            cloudlog.error("RLSW context zeroed by an out-of-band teardown; exiting for restart",
+                           extra={"frame": self._frame})
+            print(f"gui_app: RLSW context zeroed out-of-band at frame {self._frame}; exiting for restart", flush=True)
+            os._exit(1)
 
         if PC:
           # Thread is not used on PC, need to manually add mouse events
