@@ -71,6 +71,17 @@ sudo -n sysctl -w net.core.wmem_max=4194304 >/dev/null 2>&1 || true
 # bare jetlink never reads the machine's params store.
 export JETLINK_PARAMS_ROOT="/data/params/d"
 
+# Post-mortem capture for native crashes (e.g. RLSW software-rasterizer
+# segfaults in the ui process). Cores land in /data/coredumps with the
+# crashing binary name and epoch; /data has tens of GB free and a ui core
+# is ~200MB. Best-effort: never block boot if sudo or the filesystem
+# refuses. Reset across reboots via core_pattern, so re-applied on every
+# launch here.
+ulimit -c 2097152 2>/dev/null || true
+# 777: the kernel writes the core with the crashing process's uid (comma),
+# and a root-owned 755 dir silently swallows every dump.
+sudo -n sh -c 'mkdir -p /data/coredumps && chmod 777 /data/coredumps && echo "/data/coredumps/core-%e-%p-%t" > /proc/sys/kernel/core_pattern' 2>/dev/null || true
+
 # NOTE: do not disable the cabin camera by device model here. Clone C3 units
 # report model "comma tici" but DO have a working OS04C10 cabin camera; the
 # camerad bringup-failure path (sensor_missing) already keeps hardware without

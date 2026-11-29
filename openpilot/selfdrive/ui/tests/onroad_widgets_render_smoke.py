@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import sys
 import types
+from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -223,6 +224,12 @@ _live_map_data = SimpleNamespace(
   speedLimitAheadValid=True, speedLimitAhead=11.2, speedLimitAheadDistance=420.0,
 )
 _selfdrive_state = SimpleNamespace(personality=1, enabled=False, engageable=True)
+# carrot nav services (desiredSpeed=0 keeps the drawer's carrot row hidden by default)
+_carrot_man = SimpleNamespace(
+  activeCarrot=2, szPosRoadName='G104', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+  desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+)
+_nav_instruction = SimpleNamespace(lanes=[])
 
 SM_VALUES = {
   'carState': _car_state,
@@ -236,6 +243,8 @@ SM_VALUES = {
   'lateralTorqueParameters': _lateral_torque_parameters,
   'liveMapDataSP': _live_map_data,
   'selfdriveState': _selfdrive_state,
+  'carrotManSP': _carrot_man,
+  'navInstructionCarrotSP': _nav_instruction,
 }
 
 
@@ -296,10 +305,16 @@ ui_state_obj.experimental_mode = False
 ui_state_obj.pearl_eyes = False
 # modules reached through the fake ui_state package (base hud_renderer imports
 # UIStatus from it)
-_ui_mod.UIStatus = SimpleNamespace(
-  DISENGAGED='disengaged', ENGAGED='engaged', OVERRIDE='override',
-  LAT_ONLY='lat_only', LONG_ONLY='long_only',
-)
+# mici/onroad/status.py does tuple(UIStatus) at import time, so the stub must
+# be a real iterable enum, not a SimpleNamespace.
+class UIStatus(Enum):
+  DISENGAGED = 'disengaged'
+  ENGAGED = 'engaged'
+  OVERRIDE = 'override'
+  LAT_ONLY = 'lat_only'
+  LONG_ONLY = 'long_only'
+
+_ui_mod.UIStatus = UIStatus
 _ui_mod.ChestnutState = SimpleNamespace(DISCONNECTED='disconnected')
 sys.modules['openpilot.common.params'] = _params_mod
 sys.modules['openpilot.selfdrive.ui.ui_state'] = _ui_mod
@@ -574,6 +589,153 @@ def main() -> int:
     for i in range(1, 8):
       assert f'"DeveloperSidebarMetric{i}"' in header, f'DeveloperSidebarMetric{i} not registered'
   check('gating params are registered in params_keys.h (lead-owned contract)', new_params_registered_in_params_keys)
+
+  print('== lane guide ==')
+
+  from openpilot.selfdrive.ui.sunnypilot.onroad.lane_guide import LaneGuideRenderer, DIRECTION_ICONS
+
+  # record lane arrow texture draws (dst.y, alpha) for geometry assertions
+  _tex_draws: list[tuple] = []
+  _pyray.draw_texture_pro = lambda tex, src, dst, origin, rot, tint: _tex_draws.append((round(dst.x), round(dst.y), tint.a))
+  _pyray.load_image = lambda path: _harness.Texture(7)
+  _pyray.load_texture_from_image = lambda image: _harness.Texture(7)
+  _pyray.unload_image = lambda image: None
+
+  def lane_guide_hidden_by_default():
+    store.pop('NavLaneGuideEnabled', None)
+    lg = LaneGuideRenderer()
+    lg.render(PANEL)
+    assert not lg._valid and not lg._lanes, 'lane band visible with NavLaneGuideEnabled unset'
+  check('lane guide hidden while NavLaneGuideEnabled is unset', lane_guide_hidden_by_default)
+
+  def lane_guide_renders_under_the_card():
+    store['NavLaneGuideEnabled'] = True
+    ui_state.sm._values['navInstructionCarrotSP'] = SimpleNamespace(lanes=[
+      SimpleNamespace(directions=['straight', 'left'], active=False, activeDirection='none'),
+      SimpleNamespace(directions=['left'], active=True, activeDirection='left'),
+    ])
+    lg = LaneGuideRenderer()
+    anchor = _harness.Rect(700, 350, 560, 195)
+    lg.anchor_rect = anchor
+    _harness.DRAWN.clear()
+    _tex_draws.clear()
+    lg.render(PANEL)
+    assert lg._valid and len(lg._lanes) == 2, 'lane band did not pick up the lanes'
+    assert lg._lanes[0][0] == DIRECTION_ICONS['straight'] and not lg._lanes[0][1]
+    assert lg._lanes[1][0] == DIRECTION_ICONS['left'] and lg._lanes[1][1], 'active lane not flagged'
+    assert len(_tex_draws) == 2, f'expected 2 lane arrows, drew {len(_tex_draws)}'
+    # inactive lane dimmed, active lane full alpha
+    alphas = sorted(a for _, _, a in _tex_draws)
+    assert alphas[0] < alphas[-1], f'inactive lane not dimmed: {alphas}'
+    # band sits directly under the anchored TBT card (pad_y = 14)
+    expected_y = round(anchor.y + anchor.height + 8 + 14)
+    assert _tex_draws[0][1] == expected_y, f'band y {_tex_draws[0][1]} != expected {expected_y}'
+
+    # live link down -> band clears (bypass the 0.1 s lanes-read throttle)
+    ui_state.sm.valid['navInstructionCarrotSP'] = False
+    lg._last_state_update = float('-inf')
+    lg.update()
+    assert not lg._valid, 'band stayed valid while the nav link was invalid'
+    ui_state.sm.valid['navInstructionCarrotSP'] = True
+    lg._last_state_update = float('-inf')
+    _tex_draws.clear()
+    lg.render(PANEL)
+    assert len(_tex_draws) == 2, 'band did not recover after the link came back'
+  check('lane guide renders per-lane arrows under the TBT card', lane_guide_renders_under_the_card)
+
+  def lane_guide_mici_variant():
+    lg = LaneGuideRenderer(layout_variant='mici')
+    _tex_draws.clear()
+    lg.render(_harness.Rect(0, 0, 1080, 1484))  # mici info panel is a full-height page
+    assert len(_tex_draws) == 2, f'mici band drew {len(_tex_draws)} arrows'
+    # above the road-name row: rect.height - 44 (row) - 8 (margin) - band_height - pad_y
+    assert _tex_draws[0][1] < 1484 - 44 - 8, 'mici band overlaps the road-name row'
+  check('lane guide mici variant sits above the road-name row', lane_guide_mici_variant)
+
+  print('== carrot drawer row ==')
+
+  def drawer_carrot_row_follows_desired_speed():
+    store['ShowSpeedLimitSources'] = True
+    ui_state.sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=2, szPosRoadName='G104', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=60, desiredSource='atc', desiredSourceLabel='turn', desiredSourceColor=2,
+    )
+    rend = speed_source_drawer.SpeedSourceDrawerRenderer()
+    rend._last_param_refresh = float('-inf')
+    _harness.DRAWN.clear()
+    for _ in range(5):
+      _tick(0.2)
+      rend.render(PANEL)
+    texts = drawn_texts()
+    assert 'turn' in texts, f'carrot row label missing: {sorted(texts)[:8]}'
+    # metric ui: desiredSpeed is kph, no conversion
+    state = rend._build_state()
+    assert state['carrot_sl'] == 60.0, f'carrot_sl {state["carrot_sl"]} != 60'
+    assert state['carrot_active'] is True
+    assert state['carrot_color_mode'] == 2
+
+    # imperial conversion
+    ui_state.is_metric = False
+    try:
+      state = rend._build_state()
+      assert abs(state['carrot_sl'] - 60 * 0.621371) < 0.01, f'imperial carrot_sl {state["carrot_sl"]}'
+    finally:
+      ui_state.is_metric = True
+
+    # desiredSpeed back to 0 -> row disappears
+    ui_state.sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=2, szPosRoadName='G104', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    state = rend._build_state()
+    assert state['carrot_sl'] == 0.0 and state['carrot_label'] == ''
+  check('drawer carrot row follows carrotManSP desiredSpeed', drawer_carrot_row_follows_desired_speed)
+
+  print('== navi badge + mici nav card gate ==')
+
+  def navi_badge_follows_active_carrot():
+    hud = HudRendererSP()
+    ui_state.sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=2, szPosRoadName='G104', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    _harness.DRAWN.clear()
+    hud._draw_navi_badge(PANEL)
+    assert 'NAVI' in drawn_texts(), 'NAVI badge not drawn while Carrot is active'
+
+    ui_state.sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=0, szPosRoadName='G104', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    _harness.DRAWN.clear()
+    hud._draw_navi_badge(PANEL)
+    assert 'NAVI' not in drawn_texts(), 'NAVI badge drawn while Carrot is inactive'
+  check('NAVI badge gated on carrotManSP activeCarrot', navi_badge_follows_active_carrot)
+
+  def mici_nav_card_gate():
+    from openpilot.selfdrive.ui.sunnypilot.mici.onroad import hud_renderer as mici_hud_mod
+    gate = mici_hud_mod.HudRendererSP._carrot_nav_card_allowed
+    sm = ui_state.sm
+    sm.valid['carrotManSP'] = True
+    sm.alive['carrotManSP'] = True
+    sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=2, szPosRoadName='G104', xTurnInfo=3, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    assert gate(None) is True, 'gate closed with live carrot TBT content'
+
+    sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=0, szPosRoadName='G104', xTurnInfo=3, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    assert gate(None) is False, 'gate open while Carrot is inactive'
+
+    sm._values['carrotManSP'] = SimpleNamespace(
+      activeCarrot=2, szPosRoadName='', xTurnInfo=0, szTBTMainText='', szTBTMainTextNext='',
+      desiredSpeed=0, desiredSource='', desiredSourceLabel='', desiredSourceColor=0,
+    )
+    assert gate(None) is False, 'gate open without any TBT content'
+  check('mici nav card gate honours carrotManSP', mici_nav_card_gate)
 
   print()
   if FAILURES:

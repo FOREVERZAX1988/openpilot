@@ -9,6 +9,7 @@ import signal
 import platform
 import re
 import sys
+import traceback
 import numpy as np
 import raylib_nb as rl
 import openpilot.system.ui.lib.raylib_compat  # noqa: F401  (pyray-era API shims on raylib_nb)
@@ -384,6 +385,181 @@ class MouseState:
         self._prev_mouse_event[slot] = ev
 
 
+def _elf_symbol_offset(lib_path: str, name: bytes) -> int | None:
+  """Return st_value of `name` from an ELF64 .so's .symtab.
+
+  dlsym() only sees DYNAMIC symbols; RLSW is a LOCAL (static BSS) symbol in
+  the comma raylib wheel (readelf: 'OBJECT LOCAL DEFAULT 23 RLSW'), so the
+  address must be recovered from the full symbol table instead. The value
+  is stable per wheel build and is relative to the library load base.
+  """
+  import struct
+  try:
+    with open(lib_path, 'rb') as f:
+      data = f.read()
+    if data[:4] != b'\x7fELF' or data[4] != 2 or data[5] != 1:  # ELF64 LE only
+      return None
+    e_shoff = struct.unpack_from('<Q', data, 0x28)[0]
+    e_shentsize = struct.unpack_from('<H', data, 0x3A)[0]
+    e_shnum = struct.unpack_from('<H', data, 0x3C)[0]
+    sections = []
+    for i in range(e_shnum):
+      off = e_shoff + i * e_shentsize
+      fields = struct.unpack_from('<IIQQQQIIQQ', data, off)
+      sections.append((fields[1], fields[4], fields[5], fields[6]))  # type, offset, size, link
+    # SHT_SYMTAB (2); its sh_link indexes the associated SHT_STRTAB (3)
+    for sh_type, sh_off, sh_size, sh_link in sections:
+      if sh_type != 2:
+        continue
+      _, str_off, str_size, _ = sections[sh_link]
+      strtab = data[str_off:str_off + str_size]
+      entsize = 24  # sizeof(Elf64_Sym)
+      for i in range(sh_size // entsize):
+        st_name, _info, _other, _shndx, st_value = struct.unpack_from('<IBBHQQ', data, sh_off + i * entsize)[:5]
+        if not st_name or st_name >= len(strtab):
+          continue
+        end = strtab.find(b'\x00', st_name)
+        if strtab[st_name:end] == name:
+          return st_value
+  except Exception:
+    return None
+  return None
+
+
+def _elf_load_base(lib_path: str) -> int | None:
+  """Lowest mapping address of lib_path in the current process (= load bias)."""
+  try:
+    with open('/proc/self/maps') as f:
+      for line in f:
+        if lib_path in line:
+          return int(line.split('-')[0], 16)
+  except Exception:
+    pass
+  return None
+
+
+class _RLSWSentinel:
+  """Watches the RLSW software-rasterizer context of the comma raylib wheel.
+
+  Forensics on the recurring ui segfault showed the whole RLSW struct zeroed
+  at crash time (swClose), while the render loop kept drawing: the COMMA
+  backend reports the window as ready regardless, so the context itself is
+  the only reliable health signal. RLSW is a LOCAL symbol that dlsym cannot
+  see, so its address is recovered from the .so symbol table + load base,
+  then its matrix-stack counters are checked directly from ctypes each frame:
+  swInit leaves every counter at 1 and an identity matrix in slot 0, and
+  swClose zeroes everything. Drawing against a zeroed context segfaults in
+  swTexCoord2f (counter-1 underflow), so the render loop must exit instead
+  of drawing whenever this reports unhealthy.
+  """
+
+  # Layout validated against core dumps: three matrix stacks (64 B each per
+  # slot), then the three counters, then more state. proj=2, mv=8, tex=2 slots.
+  _OFF_PROJ_COUNTER = 0x668
+  _OFF_MV_COUNTER = 0x66C
+  _OFF_TEX_COUNTER = 0x670
+  _STACK_BASES = {"proj": (0x5E8, 2), "mv": (0x3E8, 8), "tex": (0x368, 2)}
+
+  def __init__(self, lib_path: str):
+    import ctypes
+    self._ctypes = ctypes
+    self._lib = ctypes.CDLL(lib_path)  # keeps the backing .so pinned
+    libc = ctypes.CDLL("libc.so.6")
+    libc.dlsym.restype = ctypes.c_void_p
+    libc.dlsym.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+    addr = libc.dlsym(self._lib._handle, b"RLSW")
+    if addr:
+      self._addr = int(addr)
+    else:
+      # RLSW is a LOCAL symbol: recover it from the ELF symtab + load base.
+      st_value = _elf_symbol_offset(lib_path, b"RLSW")
+      base = _elf_load_base(lib_path)
+      if st_value is None or base is None:
+        raise RuntimeError(f"RLSW not locatable (symtab={st_value}, base={base})")
+      self._addr = base + st_value
+    # Validate before gating anything on this address: right after init_window
+    # swInit has counters at 1; a wrong address would read garbage and could
+    # otherwise cause false-positive restarts.
+    ctr = self._counters()
+    if not all(1 <= v <= cap for v, cap in zip(ctr, (2, 8, 2), strict=False)):
+      raise RuntimeError(f"RLSW address validation failed (counters={ctr}, addr={self._addr:#x})")
+    self._dead_logged = False
+
+  def _counters(self) -> tuple:
+    c = self._ctypes.c_uint32.from_address
+    return (c(self._addr + self._OFF_PROJ_COUNTER).value,
+            c(self._addr + self._OFF_MV_COUNTER).value,
+            c(self._addr + self._OFF_TEX_COUNTER).value)
+
+  def healthy(self) -> bool:
+    c = self._ctypes.c_uint32.from_address
+    f = self._ctypes.c_float.from_address
+    try:
+      for off, cap in ((self._OFF_PROJ_COUNTER, 2), (self._OFF_MV_COUNTER, 8), (self._OFF_TEX_COUNTER, 2)):
+        ctr = c(self._addr + off).value
+        if not 1 <= ctr <= cap:
+          return False
+      for base, _cap in self._STACK_BASES.values():
+        # slot 0 is a real matrix while alive (identity or ortho): m[0] nonzero.
+        # A torn-down context is all zeros, including every slot.
+        if f(self._addr + base).value == 0.0:
+          return False
+      return True
+    except Exception:
+      return True  # unreadable: don't gate rendering on the watchdog itself
+
+  def record_death(self, frame: int) -> bool:
+    """Log the alive->dead transition once; returns True only the first time."""
+    if self._dead_logged:
+      return False
+    self._dead_logged = True
+    return True
+
+
+def _make_rlsw_sentinel() -> _RLSWSentinel | None:
+  """Build a sentinel for the comma raylib backend; None elsewhere."""
+  try:
+    lib_path = Path(rl.__file__).parent / "_raylib_cffi_comma.abi3.so"
+    if not lib_path.exists():
+      return None
+    return _RLSWSentinel(str(lib_path))
+  except Exception:
+    cloudlog.warning("RLSW sentinel unavailable", exc_info=True)
+    return None
+
+
+_segfault_bailout_cb = None  # module-level ref: the ctypes callback must outlive the handler
+
+
+def _install_segfault_bailout() -> None:
+  """Last-resort guard: a hard SIGSEGV in this process must not leave a dead
+  renderer on screen. The faulthandler handler installed at process start
+  only dumps stacks and then re-raises, leaving manager to notice a corpse;
+  instead we dump the thread stacks ourselves (faulthandler.dump_traceback
+  is signal-safe) and exit immediately so manager restarts ui in seconds.
+  Runs on the faulting thread, which holds the GIL in the cffi call.
+  """
+  global _segfault_bailout_cb
+  if _segfault_bailout_cb is not None:
+    return
+  import ctypes
+  import faulthandler
+
+  handler_t = ctypes.CFUNCTYPE(None, ctypes.c_int)
+
+  def _on_segv(_sig):
+    try:
+      faulthandler.dump_traceback()  # signal-safe per docs
+    except Exception:
+      pass
+    os.write(2, b"\nui: SIGSEGV in renderer; dumping stacks and exiting so manager can restart\n")
+    os._exit(1)
+
+  _segfault_bailout_cb = handler_t(_on_segv)
+  libc = ctypes.CDLL("libc.so.6")
+  libc.signal(11, _segfault_bailout_cb)  # SIGSEGV
+
+
 class GuiApplication(GuiApplicationExt):
   def __init__(self, width: int | None = None, height: int | None = None):
     self._set_log_callback()
@@ -408,6 +584,7 @@ class GuiApplication(GuiApplicationExt):
     # Baking an atlas costs 108-233 ms on tizi against a 50 ms frame budget, so it is only
     # ever allowed off-road. Onroad the queue just accumulates and unbaked glyphs draw as '?'.
     self.allow_font_rebake: bool = True
+    self._rlsw_sentinel: _RLSWSentinel | None = None
     self._width = width if width is not None else GuiApplication._default_width()
     self._height = height if height is not None else GuiApplication._default_height()
 
@@ -494,17 +671,28 @@ class GuiApplication(GuiApplicationExt):
     with self._startup_profile_context():
       self._closing = False
       def _close(sig, frame):
-        self.close()
+        # Do NOT close the raylib window here: on the COMMA backend closing
+        # zeroes the RLSW software-rasterizer state, and any draw call after
+        # that segfaults inside swTexCoord2f (stackTextureCounter underflow).
+        # Just ask the render loop to exit; atexit(self.close) runs after the
+        # loop is dead, so no frame can render against a torn-down renderer.
+        self.request_close()
         sys.exit(0)
       for stop_signal in (signal.SIGINT, signal.SIGTERM, getattr(signal, 'SIGHUP', None)):
         if stop_signal is not None:
           signal.signal(stop_signal, _close)
       atexit.register(self.close)
+      _install_segfault_bailout()
 
       if ENABLE_VSYNC:
         rl.set_config_flags(rl.ConfigFlags.FLAG_VSYNC_HINT)
 
       rl.init_window(self._scaled_width, self._scaled_height, title)
+
+      # Watch the software-rasterizer context for out-of-band teardown (see
+      # _RLSWSentinel): this is the only reliable dead-renderer signal on the
+      # COMMA backend, where window_should_close() is hardcoded to False.
+      self._rlsw_sentinel = _make_rlsw_sentinel()
 
       needs_render_texture = self._scale != 1.0 or BURN_IN_MODE or RECORD
       if self._scale != 1.0:
@@ -785,6 +973,11 @@ class GuiApplication(GuiApplicationExt):
     if getattr(self, '_closing', False) or not rl.is_window_ready():
       return
     self._closing = True
+    # Diagnostics for the RLSW segfault: a window close that lands while any
+    # code path still renders is fatal on the COMMA backend, so leave a
+    # timestamped marker with the caller in swaglog.
+    cloudlog.warning("gui_app: closing raylib window",
+                     extra={"caller": "".join(traceback.format_stack(limit=8))})
 
     # EGL imports are not owned by the window's GL context. Widget reference
     # cycles can keep their destructors from running before CloseWindow.
@@ -837,6 +1030,26 @@ class GuiApplication(GuiApplicationExt):
 
       while not (self._window_close_requested or rl.window_should_close()):
         frame_start = time.monotonic()
+
+        # The COMMA backend hardcodes window_should_close() to False, so a
+        # window torn down underneath us (signal handler, external close) is
+        # otherwise invisible to this loop. Never draw against a dead window.
+        if not rl.is_window_ready():
+          time.sleep(1 / self._target_fps)
+          yield False, 0.0, 0.0
+          continue
+
+        # Same for the RLSW context being zeroed out-of-band: any draw would
+        # segfault inside swTexCoord2f, and window_should_close() cannot see
+        # it. Log the transition once (frame count + wall clock identify the
+        # trigger event), then exit so manager restarts us with a fresh
+        # renderer instead of freezing on a black screen forever.
+        if self._rlsw_sentinel is not None and not self._rlsw_sentinel.healthy():
+          if self._rlsw_sentinel.record_death(self._frame):
+            cloudlog.error("RLSW context zeroed by an out-of-band teardown; exiting for restart",
+                           extra={"frame": self._frame})
+            print(f"gui_app: RLSW context zeroed out-of-band at frame {self._frame}; exiting for restart", flush=True)
+            os._exit(1)
 
         if PC:
           # Thread is not used on PC, need to manually add mouse events

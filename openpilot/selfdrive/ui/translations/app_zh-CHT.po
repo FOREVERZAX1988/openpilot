@@ -1523,6 +1523,13 @@ msgstr "啟用 Carrot 盲區資料"
 msgid "Enable Carrot Navi v2 (7714)"
 msgstr "啟用 Carrot 導航 v2（7714）"
 
+msgid "Show Lane Guidance"
+msgstr "顯示車道引導"
+
+msgid "Display the per-lane turn arrow band below the navigation card while navigation is active."
+msgstr "導航啟用時，在導航卡片下方顯示分車道轉向箭頭帶。"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\navigation.py
 msgid "Enable Carrot Navigation"
 msgstr "Enable Carrot Navigation"
 
@@ -9934,3 +9941,15 @@ msgstr "请提前减速，按导航预留车道"
 #: events i18n migration
 msgid "Watch for the navigation destination"
 msgstr "请留意导航终点提示"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
+msgid "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads."
+msgstr "為大模型提供小模型的轉向平滑，可緩解直路上小幅的左右擺動。"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "Shows lane center assist's nudge as a gauge under the steering arc."
+msgstr "在轉向弧線下方以量表形式顯示車道居中輔助的轉向提示。"
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "This feature requires Lane Center Assist, in Models, to be on."
+msgstr "此功能需要先在“模型”設置中開啟車道居中輔助。"

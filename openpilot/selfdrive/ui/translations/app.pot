@@ -8646,3 +8646,158 @@ msgstr ""
 #: selfdrive\ui\sunnypilot\mici\layouts\steering.py
 msgid "cruise set"
 msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Set how sensitive the driver distraction detection should be. Strict: Very sensitive, warns on minor distractions. Moderate: Balanced between sensitivity and false positives. Lenient: Only alerts on clear distractions. Extra Lenient: Alerts only on sustained, obvious distractions (longest grace period)."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Choose what gets recorded on each route. Full Recording: logs plus all camera video (default, uses the most storage). Logs Only: keeps the route log files for later analysis but records no video. Disable All: no logs and no video. A change applies to the next route after openpilot restarts."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Driving Personality"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Recording"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Extra Lenient"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Disable All"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Logs Only"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\layouts\settings\toggles.py
+msgid "Full Recording"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\mici\layouts\settings\toggles.py
+msgid "extra lenient"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "Alerts"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "0=Off, 1=Steering only, 2=Speed + steering (default), 3=Speed only."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "Mute Seatbelt Alert"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "Suppress the seatbelt-not-latched engage block. The car still shows its own warning; use only where the belt is genuinely fastened."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "Mute Door Alert"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
+msgid "Suppress the door-open engage block. The car still shows its own warning; use only if a sensor falsely reports an open door."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_policy.py
+msgid "Car Only: Use only the limit your car shows"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_policy.py
+msgid "Map Only: Use only the limit from the map"
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_policy.py
+msgid "Auto: Follow the limit your car shows, and the map where it shows none. The map also slows you before a lower limit ahead."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_settings.py
+msgid "Assist: Slows to the speed limit, up to your set speed. Tap gas to keep your speed."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_settings.py
+msgid "Assist: Sets cruise to the speed limit. When asked, press + or - to accept."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_settings.py
+msgid "Off: No speed limit features."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_settings.py
+msgid "Info: Shows the speed limit."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\cruise_sub_layouts\speed_limit_settings.py
+msgid "Warning: Warns when you're over the speed limit."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
+msgid "With a big model, the small model steers below this speed. It is steadier when slow. Default is 11 mph (18 km/h). Not available with the Default model or a chestnut."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\navigation.py
+msgid "Let the Carrot app's turn instruction act as a turn signal and steer for exits and turns. On by default; turn off if you don't want navigation to actuate the signal."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\mici\layouts\cruise.py
+msgid ""
+"Auto follows the limit your car shows, and the map where it shows none.\n"
+"The map also slows you before a lower limit ahead.\n"
+"Car or map uses only that one."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\mici\layouts\models_zp.py
+msgid ""
+"With a big model, the small model steers below this speed. It is steadier when slow.\n"
+"Default is 11 mph (18 km/h). Not with the Default model or a chestnut."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
+msgid "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "Shows lane center assist's nudge as a gauge under the steering arc."
+msgstr ""
+
+
+#: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
+msgid "This feature requires Lane Center Assist, in Models, to be on."
+msgstr ""
