@@ -243,8 +243,21 @@ void Params::clearAll(ParamKeyFlag key_flag) {
 }
 
 void Params::putNonBlocking(const std::string &key, const std::string &val) {
-   queue.push(std::make_pair(key, val));
+  queue.push(std::make_pair(key, val));
   // start thread on demand
+  //
+  // Serialized by future_lock: `future` is shared state written here and read
+  // below from every thread that calls put_nonblocking()/put(block=False).
+  // Without the lock, two threads can both pass the check and assign `future`
+  // concurrently; destroying a std::async future whose shared state is also
+  // being destroyed elsewhere double-releases it and corrupts the heap
+  // (crashes surfaced later in unrelated malloc/numpy/future code paths).
+  //
+  // Bonus: when the writer is still draining the queue we now skip starting
+  // a second one instead of blocking on the assignment (destroying an
+  // unfinished std::async future waits for it), so this is finally
+  // non-blocking for the caller.
+  std::lock_guard<std::mutex> lock(future_lock);
   if (!future.valid() || future.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
     future = std::async(std::launch::async, &Params::asyncWriteThread, this);
   }

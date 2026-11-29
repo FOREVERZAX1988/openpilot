@@ -2,6 +2,7 @@
 
 #include <future>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -109,5 +110,11 @@ private:
 
   // for nonblocking write
   std::future<void> future;
+  // Guards the on-demand start of asyncWriteThread: put_nonblocking() is
+  // called from multiple threads (carrot_man alone writes params from its
+  // main loop, broadcast, navi and web threads), and two concurrent
+  // check-then-assign sequences on `future` double-release the shared
+  // std::async state -> heap corruption + random SIGSEGVs elsewhere.
+  std::mutex future_lock;
   SafeQueue<std::pair<std::string, std::string>> queue;
 };
