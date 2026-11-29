@@ -1,6 +1,8 @@
 import time
 import raylib_nb as rl
 import openpilot.cereal.messaging as messaging
+import msgq
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.ui.mici.layouts.home import MiciHomeLayout
 from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsLayout
 from openpilot.selfdrive.ui.mici.layouts.offroad_alerts import MiciOffroadAlerts
@@ -154,7 +156,12 @@ class MiciMainLayout(Scroller):
   def _on_bookmark_clicked(self):
     for service in ('bookmarkButton', 'userBookmark'):
       msg = messaging.new_message(service, valid=True)
-      self._pm.send(service, msg)
+      try:
+        self._pm.send(service, msg)
+      except msgq.MultiplePublishersError:
+        # Another process is publishing this service; tapping the bookmark
+        # must never kill the whole UI over a failed publish.
+        cloudlog.exception(f"bookmark publish failed for {service}")
 
   def _on_body_changed(self):
     self._car_onroad_layout.set_visible(not ui_state.is_body)
