@@ -399,6 +399,8 @@ class _RLSWSentinel:
     if not all(1 <= v <= cap for v, cap in zip(ctr, (2, 8, 2), strict=False)):
       raise RuntimeError(f"RLSW address validation failed (counters={ctr}, addr={self._addr:#x})")
     self._dead_logged = False
+    global _rlsw_state_addr
+    _rlsw_state_addr = self._addr
 
   def _counters(self) -> tuple:
     c = self._ctypes.c_uint32.from_address
@@ -444,6 +446,7 @@ def _make_rlsw_sentinel() -> _RLSWSentinel | None:
 
 
 _segfault_bailout_cb = None  # module-level ref: the ctypes callback must outlive the handler
+_rlsw_state_addr: int | None = None  # set by _RLSWSentinel when armed
 
 
 def _install_segfault_bailout() -> None:
@@ -453,6 +456,10 @@ def _install_segfault_bailout() -> None:
   instead we dump the thread stacks ourselves (faulthandler.dump_traceback
   is signal-safe) and exit immediately so manager restarts ui in seconds.
   Runs on the faulting thread, which holds the GIL in the cffi call.
+  Also snapshots the RLSW counters at fault time: the sentinel only checks
+  at frame start, so a mid-frame zeroing is invisible to it and this dump
+  is the only way to tell a torn-down context (swClose) from a different
+  fault under the same draw call.
   """
   global _segfault_bailout_cb
   if _segfault_bailout_cb is not None:
@@ -463,11 +470,21 @@ def _install_segfault_bailout() -> None:
   handler_t = ctypes.CFUNCTYPE(None, ctypes.c_int)
 
   def _on_segv(_sig):
+    state = ""
+    addr = _rlsw_state_addr
+    if addr is not None:
+      try:
+        c = ctypes.c_uint32.from_address
+        ready = rl.is_window_ready()
+        ctrs = (c(addr + 0x668).value, c(addr + 0x66c).value, c(addr + 0x670).value)
+        state = f" RLSW counters proj={ctrs[0]} mv={ctrs[1]} tex={ctrs[2]} window_ready={ready}"
+      except Exception:
+        state = " RLSW unreadable"
     try:
       faulthandler.dump_traceback()  # signal-safe per docs
     except Exception:
       pass
-    os.write(2, b"\nui: SIGSEGV in renderer; dumping stacks and exiting so manager can restart\n")
+    os.write(2, f"\nui: SIGSEGV in renderer;{state} exiting so manager can restart\n".encode())
     os._exit(1)
 
   _segfault_bailout_cb = handler_t(_on_segv)
