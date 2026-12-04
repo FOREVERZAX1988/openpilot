@@ -143,7 +143,7 @@ class SelfdriveD:
     # scheduling blip otherwise makes all_checks() fail on a live 10 Hz feed and
     # raises the spurious "进程间通信问题: carrotManSP" comm issue mid-drive.
     # driverMonitoringState is read-only here (DM lockout/alert fields); its
-    # valid flag mirrors dmonitoringd's own sm.all_checks() across 8 inputs,
+    # valid flag mirrors dmonitoringd's own sm.all_checks() over its 6 core inputs,
     # so a momentary cabin-camera or radar hiccup downstream publishes an
     # invalid DM state and selfdrived raised "进程间通信问题" (SOFT_DISABLE)
     # for it 334 times in one 14-minute drive on the C4. Upstream does not
@@ -163,7 +163,15 @@ class SelfdriveD:
     # still caught via processNotRunning below (message content, not aliveness).
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'liveTracks'] \
              + ['modelDataV2SP', 'longitudinalPlanSP', 'carStateSP', 'carrotManSP', 'carrotNaviSP'] \
-             + ['driverMonitoringState', 'managerState']
+             + ['driverMonitoringState', 'managerState'] \
+             + ['liveLocationKalman']
+    # liveLocationKalman serves the impact-dashcam advisory only; it must not
+    # gate controls readiness. Its msg.valid derives from locationd's *entire*
+    # input set (cameraOdometry, GPS sanity, IMU, carState via allValid()) plus
+    # filter init, so a GPS glitch or cameraOdometry blip on any car used to
+    # raise commIssue ~10 s later with no controls-path fault at all. The
+    # dashcam path re-checks the raw self.sm.valid flag plus in-message
+    # inputsOK/sensorsOK and a 0.2 s freshness window, which survives ignoring.
     disable_dm = is_dm_disabled(self.params)
     if SIMULATION or disable_dm:
       ignore += ['cabinCameraState']
@@ -179,7 +187,11 @@ class SelfdriveD:
                                    'controlsState', 'carControl', 'driverAssistance', 'alertDebug', 'userBookmark',
                                    'lateralManeuverPlan', 'modelDataV2SP', 'longitudinalPlanSP', 'carStateSP',
                                    # 灯效观测层（selfdrived/indicator_layer.py）的输入：模型帧 + 导航帽。
-                                   'carState', 'carrotManSP',
+                                   # No 'carState' here: CS comes from car_state_sock above (upstream
+                                   # parity — conflate/health gating on carState.valid is exactly the
+                                   # coupling the upstream TODO avoids), and CS.canValid must never
+                                   # reach the commIssue gate through SubMaster health checks.
+                                   'carrotManSP',
                                    # carrot navigation lane fusion: exit-convergence advisory source.
                                    'carrotNaviSP',
                                    # ManualTurnIndicator 的实测横摆角速度源（cp modeld 同源 angularVelocityDevice.z）。
@@ -887,6 +899,9 @@ class SelfdriveD:
                and sample.source in (log.SensorEventData.SensorSource.lsm6ds3,
                                      log.SensorEventData.SensorSource.lsm6ds3trc)
                and self.sm.all_checks(['liveLocationKalman', 'extrinsicsCalibration'])
+               # sm.valid is the raw per-message flag (ignore lists do not
+               # touch it), so this keeps real validity despite the ignore.
+               and self.sm.valid['liveLocationKalman']
                and pose.orientationNED.valid and pose.inputsOK and pose.sensorsOK
                and self.sm.alive['liveLocationKalman']
                and 0 <= now - self.sm.logMonoTime['liveLocationKalman'] / 1e9 < 0.2

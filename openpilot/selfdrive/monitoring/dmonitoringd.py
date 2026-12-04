@@ -152,7 +152,13 @@ def dmonitoringd_thread():
       # iterate when model has new output
       continue
 
-    valid = sm.all_checks()
+    # Mirror upstream: DM health is only gated on the feeds DM actually needs.
+    # radarState/longitudinalPlan are soft-hold *data* sources with their own
+    # targeted all_checks() + freshness windows inside stationary_pause_eligible();
+    # letting them into this global valid froze DM (run_step skipped and an
+    # invalid driverMonitoringState published) whenever the longitudinal or
+    # radar chain went invalid, e.g. the Hyundai radarTracks regression.
+    valid = sm.all_checks(['driverStateV2', 'extrinsicsCalibration', 'carState', 'selfdriveState', 'modelV2', 'carControl'])
     if stationary_pause_eligible(sm, time.monotonic(), demo_mode):
       # Normal cadence, no run_step(): awareness and the alert/lockout counters
       # stay frozen. Neither enable Param is written and the parked state is
