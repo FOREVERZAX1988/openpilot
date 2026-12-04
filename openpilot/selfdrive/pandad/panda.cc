@@ -26,6 +26,14 @@ Panda::Panda(std::string serial) {
   can_reset_communications();
 }
 
+bool Panda::connected() {
+  return handle->connected;
+}
+
+bool Panda::comms_healthy() {
+  return handle->comms_healthy;
+}
+
 std::string Panda::hw_serial() {
   return handle->hw_serial;
 }
@@ -207,6 +215,9 @@ bool Panda::can_receive(std::vector<can_frame>& out_vec) {
   assert(receive_buffer_size + RECV_SIZE <= sizeof(receive_buffer));
 
   int recv = handle->bulk_read(0x81, &receive_buffer[receive_buffer_size], RECV_SIZE);
+  if (!comms_healthy()) {
+    return false;
+  }
 
   if (PANDAD_MAXOUT) {
     static uint8_t junk[RECV_SIZE];
