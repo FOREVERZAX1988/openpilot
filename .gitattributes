@@ -16,9 +16,9 @@ openpilot/sunnypilot/modeld_v2/models/*.pkl filter=lfs diff=lfs merge=lfs -text
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.npz filter=lfs diff=lfs merge=lfs -text
 
-# C3 fork: keep UI fonts/training images in plain git (avoid LFS quota on push)
+# C3 fork: keep UI fonts in plain git (avoid LFS quota on push). Training PNGs
+# are LFS-tracked so their bytes live on our cnb LFS server, not in git blobs.
 openpilot/selfdrive/assets/fonts/OpFont-*.otf -filter -diff -merge
-openpilot/selfdrive/assets/training/*.png -filter -diff -merge
 
 # Docs assets: small PNG that should stay in plain git (no LFS push route available).
 docs/assets/comma-logo.png -filter -diff -merge binary
