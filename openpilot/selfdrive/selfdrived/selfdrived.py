@@ -899,8 +899,14 @@ class SelfdriveD:
                and sample.source in (log.SensorEventData.SensorSource.lsm6ds3,
                                      log.SensorEventData.SensorSource.lsm6ds3trc)
                and self.sm.all_checks(['liveLocationKalman', 'extrinsicsCalibration'])
-               # sm.valid is the raw per-message flag (ignore lists do not
-               # touch it), so this keeps real validity despite the ignore.
+               # liveLocationKalman sits in ALL of this SubMaster's ignore
+               # lists (ignore_alive/ignore_avg_freq/ignore_valid), so
+               # all_checks above silently skips it and only really checks
+               # extrinsicsCalibration. The two explicit checks below are
+               # therefore NOT duplicates of all_checks — they are the only
+               # checks actually applied to liveLocationKalman: sm.valid is
+               # the raw per-message flag and sm.alive the local receive
+               # window, neither of which the ignore lists touch.
                and self.sm.valid['liveLocationKalman']
                and pose.orientationNED.valid and pose.inputsOK and pose.sensorsOK
                and self.sm.alive['liveLocationKalman']
