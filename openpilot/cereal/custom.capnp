@@ -865,7 +865,7 @@ struct LongitudinalMpcTuningSP @0xcb9fd56c7057593a {
   leadDangerFactor @9 :Float32;
 }
 
-struct GpsLocationSP @0x3d5f3a0275066d19 {
+struct GpsLocationSP @0xeefdf35b908ebff1 {
   latitude @0 :Float64;
   longitude @1 :Float64;
   speed @2 :Float32;
@@ -875,7 +875,7 @@ struct GpsLocationSP @0x3d5f3a0275066d19 {
   hasFix @6 :Bool;
   gpsOK @7 :Bool;  # a raw fix arrived in the last 2 s
   fused @8 :Bool;  # false while passing the raw fix through
-}}
+}
 
 struct NavInstructionCarrotSP @0x9ccdc8676701b412 {
   maneuverPrimaryText @0 :Text;

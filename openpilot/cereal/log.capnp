@@ -147,7 +147,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     impactDashcamReboot @109;
     # Moderate model frame drops (clustered one-frame resyncs, controller not
     # starved). Informational permanent alert only - never soft-disable.
-    modeldLaggingMild @106;
+    modeldLaggingMild @112;  # @106 is sleepWarning; upstream 20.7 collided with our ordinal
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
