@@ -17,7 +17,7 @@ from openpilot.selfdrive.ui.sunnypilot.accelerator_link import LINK_MODE_TITLES,
 from openpilot.selfdrive.ui.sunnypilot.model_info import (big_model_state, bundles_for_source, carrying_model, default_model_name,
                                                            local_model_note, model_cache_size_mb, queued_name,
                                                            refresh_in_progress, refresh_model_list)
-from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES
+from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES, PANEL_MODES
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import DialogResult, Widget
@@ -76,7 +76,7 @@ class ModelsLayout(Widget):
     self.accelerator_link_item = multiple_button_item_sp(
       tr("Jetlink"),
       self._link_description(""),
-      buttons=[lambda m=m: tr(LINK_MODE_TITLES[m]) for m in MODES],
+      buttons=[lambda m=m: tr(LINK_MODE_TITLES[m]) for m in PANEL_MODES],
       param=KEYS.link, button_width=300, inline=False)
 
     self.download_item = download_status_item(lambda: tr("Download") if self._downloading else tr("Model Status"))
@@ -199,8 +199,8 @@ class ModelsLayout(Widget):
 
     bundle = self.model_manager.selectedBundle if self.model_manager else None
     progresses = [model.artifact.downloadProgress for model in bundle.models if model.artifact.fileName] if bundle else []
-    if not progresses or bundle.status not in (custom.ModelManagerSP.DownloadStatus.downloading,
-                                               custom.ModelManagerSP.DownloadStatus.failed):
+    if bundle is None or not progresses or bundle.status not in (custom.ModelManagerSP.DownloadStatus.downloading,
+                                                                 custom.ModelManagerSP.DownloadStatus.failed):
       self.download_item.action_item.update(name="", segments=self._slot_segments())
       return
 
@@ -315,7 +315,11 @@ class ModelsLayout(Widget):
       return {"name": name, "downloading": True, "progress": progress, "status_text": tr("verifying")}
     if ds.downloading in statuses:
       speed = max((p.speed for p in progresses), default=0.0)
-      status_text = f"{speed / 1024 ** 2:.1f} MB/s" if speed > 0 else "--.- MB/s"
+      speed_text = f"{speed / 1024 ** 2:.1f} MB/s" if speed > 0 else "--.- MB/s"
+      if any(p.resuming for p in progresses):
+        status_text = tr("resuming...") + f"  {speed_text}"
+      else:
+        status_text = speed_text
       return {"name": name, "downloading": True, "progress": progress, "status_text": status_text}
     if statuses <= {ds.downloaded, ds.cached}:
       return {"name": name, "text_color": ON_COLOR, "icon": "icons/checkmark.png"}
@@ -323,7 +327,7 @@ class ModelsLayout(Widget):
     return {"name": name, "text_color": rl.GRAY, "icon": "icons/circled_slash.png", "icon_color": rl.WHITE}
 
   def _on_model_selected(self, result):
-    if result != DialogResult.CONFIRM:
+    if result != DialogResult.CONFIRM or self.model_dialog is None:
       self.model_dialog = None
       return
     selected_ref = self.model_dialog.selection_ref

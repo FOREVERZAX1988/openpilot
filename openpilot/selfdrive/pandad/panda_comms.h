@@ -1,6 +1,5 @@
 #pragma once
 
-#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -24,8 +23,6 @@ public:
   virtual ~PandaCommsHandle() {}
 
   std::string hw_serial;
-  std::atomic<bool> connected = true;
-  std::atomic<bool> comms_healthy = true;
 
   virtual void cleanup() = 0;
   virtual int control_write(uint8_t request, uint16_t param1, uint16_t param2, unsigned int timeout=TIMEOUT) = 0;

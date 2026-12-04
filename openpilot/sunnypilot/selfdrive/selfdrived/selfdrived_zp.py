@@ -8,6 +8,7 @@ from openpilot.cereal import custom, log
 # sp keeps the experimental/chill wheel toggle, whose event lives in the SP enum
 EventNameSP = custom.OnroadEventSP.EventName
 from opendbc.car import structs
+from opendbc.sunnypilot.car.stock_ecu import OWNED
 from openpilot.common.params import Params
 from openpilot.sunnypilot.selfdrive.car.cruise_ext import update_manual_button_timers
 from openpilot.sunnypilot.selfdrive.controls.lib.relc import RoadEdgeMode, read_road_edge_mode
@@ -66,8 +67,14 @@ class SelfdrivedZP:
     self._read_road_edge_silent()
     self.gap_timers = {ButtonType.gapAdjustCruise: 0}
     self.speed_assist_switched = False
-    # upstream steps the personality down on a gapAdjustCruise release unless it ended a long press
-    self.gap_release_steps = True
+    # put_bool writes on a background thread: the next poll may still read the old value
+    self.skip_speed_assist_read = False
+    # openpilot longitudinal with nothing stock in its way (Mazda's radar before the takeover):
+    # until then the buttons change nothing and nothing is announced
+    self.long_ready = False
+    # upstream steps the personality down on a gapAdjustCruise release, unless it ended a long
+    # press or longitudinal is not ready
+    self.gap_release_steps = False
     self.distance_farther_prev = False
 
   def _read_experimental_mode(self) -> bool:
@@ -79,6 +86,7 @@ class SelfdrivedZP:
   def update(self, CS, CS_SP, events, events_sp, icbm, personality: int) -> int:
     """Run just before selfdrived's own personality step; returns the personality."""
     self.frame += 1
+    self.long_ready = self.CP.openpilotLongitudinalControl and str(CS_SP.zoompilot.stockEcu) in OWNED
     if self.frame % PARAMS_READ_FRAMES == 0:
       self._read_speed_assist(events_sp)
       self._read_road_edge_silent()
@@ -113,6 +121,8 @@ class SelfdrivedZP:
         self.params.put('LongitudinalPersonality', personality)
         events.add(EventName.personalityChanged)
     else:
+      self.gap_timers[ButtonType.gapAdjustCruise] = 0
+      self.speed_assist_switched = False
       self.distance_farther_released(CS_SP)
 
     icbm.update_activation(CS_SP)
@@ -120,13 +130,17 @@ class SelfdrivedZP:
 
   def _read_speed_assist(self, events_sp) -> None:
     """Announces a switch made elsewhere (the UI's quick toggles and settings, sunnylink)."""
+    if self.skip_speed_assist_read:
+      # a long press just wrote it; a poll before that write lands would switch it back
+      self.skip_speed_assist_read = False
+      return
     speed_assist = self.params.get_bool(SPEED_ASSIST)
     if speed_assist != self.speed_assist:
       self._switched(speed_assist, events_sp)
 
   def _switched(self, speed_assist: bool, events_sp) -> None:
     self.speed_assist = speed_assist
-    if self.CP.openpilotLongitudinalControl:
+    if self.long_ready:
       SelfdrivedZP.switched_to = speed_assist
       events_sp.zp.add(EventNameZP.speedAssistSwitched)
 

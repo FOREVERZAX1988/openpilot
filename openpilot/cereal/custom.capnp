@@ -865,6 +865,18 @@ struct LongitudinalMpcTuningSP @0xcb9fd56c7057593a {
   leadDangerFactor @9 :Float32;
 }
 
+struct GpsLocationSP @0x3d5f3a0275066d19 {
+  latitude @0 :Float64;
+  longitude @1 :Float64;
+  speed @2 :Float32;
+  bearingDeg @3 :Float32;
+  horizontalAccuracy @4 :Float32;  # m
+  bearingAccuracyDeg @5 :Float32;
+  hasFix @6 :Bool;
+  gpsOK @7 :Bool;  # a raw fix arrived in the last 2 s
+  fused @8 :Bool;  # false while passing the raw fix through
+}}
+
 struct NavInstructionCarrotSP @0x9ccdc8676701b412 {
   maneuverPrimaryText @0 :Text;
   maneuverSecondaryText @1 :Text;
@@ -1510,8 +1522,9 @@ struct LongitudinalPlanZP @0xc3b0556e1118c2db {
     }
   }
 
-  # The model's lead forecast as the long MPC obstacle (sunnypilot/selfdrive/controls/lib/lead_forecast):
-  # how much of each lead the MPC took from the forecast, and the trajectory it got.
+  # The model's lead forecast as the long MPC obstacle: how much of each lead the MPC took from the
+  # forecast, and the trajectory it got. Not written since 2026-12-02 (upstream's model lead fusion,
+  # openpilot#39445, replaced it); kept for older logs.
   struct LeadForecast {
     leadOne @0 :Lead;
     leadTwo @1 :Lead;

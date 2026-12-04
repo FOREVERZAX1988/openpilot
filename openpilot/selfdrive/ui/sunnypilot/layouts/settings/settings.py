@@ -40,7 +40,7 @@ from openpilot.system.ui.widgets.scroller_tici import Scroller
 OP.PANEL_COLOR = rl.Color(10, 10, 10, 255)
 ICON_SIZE = 70
 
-OP.PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignment]
+PanelType = IntEnum(
   "PanelType",
   [es.name for es in OP.PanelType] + [
     "SUNNYLINK",
@@ -58,6 +58,7 @@ OP.PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignm
   ],
   start=0,
 )
+OP.PanelType = PanelType  # type: ignore[assignment] # ty: ignore[invalid-assignment]
 
 
 @dataclass

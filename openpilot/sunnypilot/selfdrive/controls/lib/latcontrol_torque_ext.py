@@ -114,7 +114,6 @@ class LatControlTorqueExt(LatControlTorqueExtZP, NeuralNetworkLateralControl, La
     self._last_vego = CS.vEgo
     self._commanded = True
     self._ff = ff
-    self._pid = pid
     self._pid_log = pid_log
     self._setpoint = setpoint
     self._measurement = measurement

@@ -18,9 +18,8 @@ from openpilot.common.realtime import DT_MDL as DT
 from openpilot.selfdrive.controls.lib.longitudinal_planner import get_cruise_accel
 from openpilot.sunnypilot.selfdrive.car.tests.fakes import FakeParams
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.approach import approach_accel, approach_ceiling
-from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.controller import LIFT_FALL, E2ESetSpeedController
+from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.controller import LIFT_FALL, RISE_JERK, E2ESetSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.tests.helpers import ENGAGED, build_sm, plan_ramp
-from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.limits import op_long_cruise_jerk
 
 V_PREF = 20.  # m/s, the model's own pace
 V_CRUISE = V_PREF + 6 * CV.MPH_TO_MS  # set 6 mph above it, the median gap in the logs
@@ -32,7 +31,7 @@ WANDER = ((0.065, 7.), (0.065, 13.), (0.065, 29.))  # (m/s^2, period s)
 
 
 def simulate(enabled, seconds=60., tau=50., brake_at=None, coast_at=None, plan_drop=4., v0=V_PREF, wander=False):
-  """Rows of (t, v_ego, a_model, e2e candidate). brake_at: the model brakes at -0.5 from then on.
+  """Rows of (t, v_ego, a_model, e2e candidate, planner output). brake_at: the model brakes at -0.5 from then on.
   coast_at: from then on the model eases off gently, inside the gain's band, toward a stop its plan
   shows plan_drop m/s under the current speed at the end of the horizon. wander: add WANDER."""
   ctl = E2ESetSpeedController(params=FakeParams(ExperimentalModeSetSpeed=enabled), dt=DT)

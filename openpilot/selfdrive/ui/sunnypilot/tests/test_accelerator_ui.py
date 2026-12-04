@@ -71,15 +71,18 @@ class TestUIStateJetlinkView(UITest):
   @staticmethod
   def _with(sm, started=False):
     from openpilot.selfdrive.ui.ui_state import ui_state
-    saved = ui_state.sm, ui_state.started, ui_state.started_frame, ui_state.jetlink, ui_state.chestnut_present
-    ui_state.sm, ui_state.started, ui_state.started_frame = sm, started, 0
+    saved = (ui_state.sm, ui_state.started, ui_state._started_frame, ui_state.jetlink, ui_state.chestnut_present,
+             ui_state._device_chestnut_present)
+    ui_state.sm, ui_state.started, ui_state._started_frame = sm, started, 0
     ui_state.chestnut_present = sm.board
+    ui_state._device_chestnut_present = sm.board  # as update() copies it off deviceState
     return saved
 
   @staticmethod
   def _restore(saved):
     from openpilot.selfdrive.ui.ui_state import ui_state
-    ui_state.sm, ui_state.started, ui_state.started_frame, ui_state.jetlink, ui_state.chestnut_present = saved
+    (ui_state.sm, ui_state.started, ui_state._started_frame, ui_state.jetlink, ui_state.chestnut_present,
+     ui_state._device_chestnut_present) = saved
 
   def test_a_fitted_chestnut_never_asks_jetlink(self):
     """A board present is upstream's path byte for byte: no view, and nothing in the
@@ -166,7 +169,7 @@ class TestUIStateJetlinkView(UITest):
     try:
       for usb, link, expected in ((True, False, True), (True, True, False), (False, False, False)):
         ui_state.usb_connected = usb
-        with mock.patch("openpilot.sunnypilot.jetlink_adapter.link_on", return_value=link):
+        with mock.patch("openpilot.sunnypilot.jetlink_adapter.link_holds_port", return_value=link):
           assert ui_state.cable_may_be_chestnut() == expected
     finally:
       ui_state.usb_connected = saved
@@ -190,14 +193,14 @@ class TestUIStateJetlinkView(UITest):
   def _state(view, state='none', sm=None, started=False):
     """chestnut_state for jetlink's snapshot `view` and modeld's acceleratorState by name."""
     from openpilot.selfdrive.ui.ui_state import ui_state
-    saved = ui_state.sm, ui_state.started, ui_state.started_frame, ui_state.jetlink, ui_state._accelerator_state_name
-    ui_state.sm, ui_state.started, ui_state.started_frame = sm or FakeSM(), started, 0
+    saved = ui_state.sm, ui_state.started, ui_state._started_frame, ui_state.jetlink, ui_state._accelerator_state_name
+    ui_state.sm, ui_state.started, ui_state._started_frame = sm or FakeSM(), started, 0
     ui_state.jetlink, ui_state._accelerator_state_name = view, state
     try:
       ui_state._update_chestnut_state()
       return ui_state.chestnut_state
     finally:
-      ui_state.sm, ui_state.started, ui_state.started_frame, ui_state.jetlink, ui_state._accelerator_state_name = saved
+      ui_state.sm, ui_state.started, ui_state._started_frame, ui_state.jetlink, ui_state._accelerator_state_name = saved
 
   @staticmethod
   def _view(present=True, ready=False, progress=None):
@@ -386,6 +389,23 @@ class TestTiciModelsPanel(UITest):
         layout._refresh_accelerator_items()
         assert action.selected_button == index
         assert link_mode() == mode
+
+  def test_wifi_set_over_ssh_has_no_button_and_says_so(self):
+    from openpilot.selfdrive.ui.sunnypilot.accelerator_link import link_mode, link_status
+    with jetlink(present=False, transport='Wi-Fi (172.20.10.1:5599)'), \
+         mock.patch.object(ui_state_module().ui_state, "is_offroad", return_value=True):
+      layout = self._layout()
+      action = layout.accelerator_link_item.action_item
+      self.params.put("JetlinkLink", 3, block=True)
+      layout._refresh_accelerator_items()
+      assert link_mode() == "wifi"
+      assert len(action.buttons) == 3
+      assert not 0 <= action.selected_button < len(action.buttons)
+      assert link_status() == "Jetlink over Wi-Fi (172.20.10.1:5599), set over SSH."
+      assert layout.accelerator_link_item.description.endswith("set over SSH.")
+      action._update_state()   # following the param each frame keeps none highlighted
+      assert not 0 <= action.selected_button < len(action.buttons)
+    self.params.remove("JetlinkLink")
 
   def test_the_modes_are_inert_onroad(self):
     self.params.remove("JetlinkLink")

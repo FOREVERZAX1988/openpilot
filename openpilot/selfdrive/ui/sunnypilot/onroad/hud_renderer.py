@@ -76,7 +76,7 @@ class HudRendererSP(HudRenderer):
     self.speed_conv: float = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
 
   def _update_state(self) -> None:
-    if ui_state.sm.recv_frame["carState"] < ui_state.started_frame:
+    if not ui_state.received_since_started("carState"):
       return
 
     if ui_state.CP_SP is not None:
@@ -187,7 +187,7 @@ class HudRendererSP(HudRenderer):
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
 
-    if ui_state.has_longitudinal_control:
+    if ui_state.long_ready:
       button_x = rect.x + rect.width - UI_BORDER_SIZE - EXP_BUTTON_SIZE
       button_y = rect.y + UI_BORDER_SIZE
       self._speed_assist_button.render(rl.Rectangle(button_x, button_y, EXP_BUTTON_SIZE, EXP_BUTTON_SIZE))

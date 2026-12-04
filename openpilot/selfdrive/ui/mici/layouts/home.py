@@ -78,7 +78,7 @@ class AlertsPill(Widget):
 class NetworkIcon(Widget):
   def __init__(self):
     super().__init__()
-    self.set_rect(rl.Rectangle(0, 0, 60, 47))  # max size of all icons
+    self.set_rect(rl.Rectangle(0, 0, 60, 54))  # max size of all icons, plus the slash icon's offset below
     self._net_type = NetworkType.none
     self._net_strength = 0
 
@@ -128,6 +128,8 @@ class NetworkIcon(Widget):
 
 
 class MiciHomeLayout(Widget):
+  _set_chestnut_visibility: Callable[[], None]
+
   def __init__(self):
     super().__init__()
     self._on_settings_click: Callable | None = None
@@ -189,10 +191,8 @@ class MiciHomeLayout(Widget):
     self._alerts_pill.set_alert_count_callback(alert_count_callback, alert_icon_callback)
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
-    relative_x = mouse_pos.x - self.rect.x
-    has_alerts = self._alert_count_callback and self._alert_count_callback() > 0
-    if has_alerts and relative_x > self.rect.width - ALERTS_ZONE_WIDTH:
-      if self._on_alerts_click:
+    if mouse_pos.x - self.rect.x > self.rect.width - ALERTS_ZONE_WIDTH:
+      if self._on_alerts_click and self._alert_count_callback and self._alert_count_callback() > 0:
         self._on_alerts_click()
     elif self._on_settings_click:
       self._on_settings_click()
@@ -264,13 +264,14 @@ class MiciHomeLayout(Widget):
     if gui_app.sunnypilot_ui():
       self._set_chestnut_visibility()
     else:
-      self._usb_icon.set_visible(usb_connected and usb_unknown)
+      chestnut_failed = chestnut_state in (ChestnutState.UNCOMPILED, ChestnutState.FAILED)
+      self._usb_icon.set_visible(usb_connected and usb_unknown and not chestnut_failed)
       self._chestnut_icon.set_visible(not usb_unknown and chestnut_state not in
                                       (ChestnutState.LOADING, ChestnutState.UNCOMPILED, ChestnutState.FAILED) and
                                       (usb_connected or chestnut_state in (ChestnutState.READY, ChestnutState.ACTIVE)))
       self._chestnut_loading_icon.set_visible(not usb_unknown and chestnut_state == ChestnutState.LOADING)
       self._chestnut_loading_icon.set_opacity(0.35 + 0.65 * (0.5 - 0.5 * math.cos(rl.get_time() * 6.0)))
-      self._chestnut_failed_icon.set_visible(not usb_unknown and chestnut_state in (ChestnutState.UNCOMPILED, ChestnutState.FAILED))
+      self._chestnut_failed_icon.set_visible(chestnut_failed)
     self._mic_icon.set_visible(ui_state.recording_audio)
     self._body_icon.set_visible(bool(ui_state.is_body))
 

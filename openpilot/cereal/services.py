@@ -113,6 +113,8 @@ _services: dict[str, tuple] = {
   # Both services are already declared above with should_log=True; the duplicate
   # entries that used to shadow them here (navInstruction=(False, ...)) were an
   # accidental dict redefinition and never had the intended effect.
+  "gpsLocationSP": (True, 20., 20),
+
 
   # debug
   "uiDebug": (True, 0., 1),

@@ -608,7 +608,7 @@ def main() -> None:
         no_internal_panda_count = 0
         recover_attempts = 0
     # TODO: wrap all panda exceptions in a base panda exception
-    except (usb1.USBErrorNoDevice, usb1.USBErrorPipe):
+    except usb1.USBError:
       # a panda was disconnected while setting everything up. let's try again
       cloudlog.exception("Panda USB exception while setting up")
     except PandaProtocolMismatch:

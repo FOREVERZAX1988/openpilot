@@ -8,6 +8,7 @@ The planner's e2e candidate runs whenever openpilot drives the gas and brakes (c
 2026-11). Also the fixture the planner hook tests build on.
 """
 from openpilot.cereal import custom, messaging
+from openpilot.selfdrive.modeld.constants import ModelConstants
 from opendbc.car import structs
 from opendbc.car.interfaces import ACCEL_MAX
 from openpilot.common.test import OpenpilotTestCase, approx
@@ -34,7 +35,7 @@ class MockSubMaster(dict):
 
 def build_sm() -> MockSubMaster:
   services = {}
-  for service in ("radarState", "carStateSP", "liveMapDataSP", "gpsLocationExternal", "gpsLocation"):
+  for service in ("radarState", "carStateSP", "liveMapDataSP", "gpsLocationExternal", "gpsLocation", "vehicleParameters"):
     services[service] = getattr(messaging.new_message(service), service)
 
   # engaged on openpilot long: longcontrol running, so the planner does not reset
@@ -60,7 +61,9 @@ def build_sm() -> MockSubMaster:
   model.modelV2.orientationRate.z = [0.01] * 33  # nonzero: a straight path divides by zero in SCC vision
   model.modelV2.velocity.x = [V_EGO] * 33
   model.modelV2.position.x = [float(i) for i in range(33)]
+  model.modelV2.position.t = list(ModelConstants.T_IDXS)  # upstream's AccelBoost reads the plan's pace
   model.modelV2.action.desiredAcceleration = E2E_ACCEL
+  model.modelV2.init('leadsV3', 3)  # modeld always fills three; upstream's MPC reads the first two
   services['modelV2'] = model.modelV2.as_reader()
 
   return MockSubMaster(services)

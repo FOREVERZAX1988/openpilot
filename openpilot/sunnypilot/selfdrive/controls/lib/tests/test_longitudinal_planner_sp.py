@@ -13,9 +13,12 @@ import math
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal import custom
 from opendbc.car import structs
+from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
 

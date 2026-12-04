@@ -16,6 +16,7 @@ from opendbc.car.interfaces import ACCEL_MAX, ACCEL_MIN
 from openpilot.common.constants import CV
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
+from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
 from openpilot.sunnypilot.selfdrive.controls.lib.accel_boost import AccelBoostSP
 from openpilot.sunnypilot.selfdrive.controls.lib.force_stop import ForceStop, StopFrame, StopPlan, vehicle_tune
 from openpilot.common.realtime import DT_MDL
@@ -90,6 +91,14 @@ def _to_float(value, default: float = 0.0) -> float:
   return result
 
 
+class NoCurveSpeed:
+  def reset(self):
+    pass
+
+  def update(self, model, roll) -> float:
+    return 0.0
+
+
 class LongitudinalPlannerSP:
   # set by the host planner before the e2e candidate is built
   CP: structs.CarParams
@@ -107,8 +116,6 @@ class LongitudinalPlannerSP:
     self.lead_one = None
     self.events_sp = EventsSP()
     self.e2e_set_speed = E2ESetSpeedController()
-    self.lead_forecast = LeadForecast()
-    self.lead_forecast.install(mpc)
     self.scc = make_smart_cruise_control(CP)
     self.CP = CP
     self.CP_SP = CP_SP
@@ -775,7 +782,14 @@ class LongitudinalPlannerSP:
       return ACCEL_MAX, False
     return self.a_e2e, should_stop_model
 
+  def _update_curve_speed(self) -> None:
+    # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
+    scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
+    if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
+      self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
+
   def update(self, sm: messaging.SubMaster) -> None:
+    self._update_curve_speed()
     self.accel_controller.update()
     self.lead_one = sm['radarState'].leadOne
     if self.accel_boost_sp.update_params():
@@ -894,7 +908,6 @@ class LongitudinalPlannerSP:
     # zoompilot: experimental mode's Set Speed Assist, the model's lead forecast
     zoompilot = longitudinalPlanSP.zoompilot
     self.e2e_set_speed.fill(zoompilot.e2eSetSpeed)
-    self.lead_forecast.fill(zoompilot.leadForecast)
     # zoompilot's vision planner only; 0 tells the ICBM servo there is no lookahead
     zoompilot.sccVAheadMin = float(getattr(self.scc.vision, 'v_ahead_min', 0.))
 

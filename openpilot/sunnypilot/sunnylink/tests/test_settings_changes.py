@@ -12,6 +12,7 @@ and additive — they do not replace the broader test_settings_schema.py.
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 from typing import Any

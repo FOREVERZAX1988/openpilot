@@ -23,7 +23,7 @@ MODEL_ACCEL = 0.
 
 def lead_mpc(mpc, accel: float) -> None:
   """The MPC holding a lead's gap at a steady accel, below the cruise candidate."""
-  def update(radarstate, personality=None):
+  def update(model, radarstate, personality=None):
     mpc.v_solution = mpc.x0[1] + accel * T_IDXS_MPC
     mpc.a_solution = np.full(len(T_IDXS_MPC), accel)
     mpc.j_solution = np.zeros(len(T_IDXS_MPC) - 1)
@@ -51,8 +51,22 @@ def planner_sm():
   return sm
 
 
-def run_planner(enabled: bool, frames: int = 200) -> LongitudinalPlanner:
+class FixedBoost(AccelBoost):
+  """upstream's boost as a constant on the model's accel"""
+  def __init__(self, boost: float):
+    super().__init__()
+    self.boost = boost
+
+  def reset(self):
+    pass
+
+  def update(self, sm, output_a_target_e2e, curve_offset):
+    return output_a_target_e2e + self.boost
+
+
+def run_planner(enabled: bool, frames: int = 200, boost: float = 0.1) -> LongitudinalPlanner:
   planner = build_planner()
+  planner.accel_boost = FixedBoost(boost)
   no_lead_mpc(planner.mpc)
   planner.e2e_set_speed = E2ESetSpeedController(params=FakeParams(ExperimentalModeSetSpeed=enabled))
   sm = planner_sm()
