@@ -55,7 +55,7 @@ _ui_params_mod = _harness.build_fake_params()
 class _FakeUiState:
   params = _ui_params_mod.Params()
   started = True
-  started_frame = 0
+  _started_frame = 0
   is_metric = False
 
   @staticmethod

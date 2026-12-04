@@ -33,7 +33,7 @@ class DriverPreview(Widget):
     self._reset_expression()
 
   def _reset_expression(self):
-    self._started_frame = ui_state.started_frame
+    self._started_frame = ui_state._started_frame
     self._expression = None
     self._driver_side = None
     self._draw_time = 0.0
@@ -47,7 +47,7 @@ class DriverPreview(Widget):
   def draw_onroad(self, parent: rl.Rectangle, alert_visible: bool) -> bool:
     sm = ui_state.sm
     # Parent views may not call us at all while offroad.
-    if self._started_frame != ui_state.started_frame:
+    if self._started_frame != ui_state._started_frame:
       self._reset_expression()
     visible = (not self._closed and ui_state.started and
                (sm['selfdriveState'].enabled or ui_state.always_on_dm) and not alert_visible)
@@ -60,7 +60,7 @@ class DriverPreview(Widget):
   @staticmethod
   def _fresh(service: str, now: float) -> bool:
     sm = ui_state.sm
-    return (sm.valid[service] and sm.alive[service] and sm.recv_frame[service] > ui_state.started_frame and
+    return (sm.valid[service] and sm.alive[service] and sm.recv_frame[service] > ui_state._started_frame and
             sample_fresh(now, sm.logMonoTime[service] / 1e9))
 
   def _render(self, rect):

@@ -159,7 +159,7 @@ def preview(monkeypatch, compact):
       self.logMonoTime = {'driverMonitoringState': 10_000_000_000, 'driverStateV2': 10_000_000_000}
 
   sm = SM(driverMonitoringState=dm, driverStateV2=model, selfdriveState=NS(enabled=True))
-  ui = NS(sm=sm, started=True, started_frame=1, always_on_dm=False)  # No writable Params API.
+  ui = NS(sm=sm, started=True, _started_frame=1, always_on_dm=False)  # No writable Params API.
   for name, attrs in {
     'msgq.visionipc': {}, 'openpilot.selfdrive.ui.onroad.cameraview': {},  # Camera imports would fail.
     'openpilot.selfdrive.ui.ui_state': {'ui_state': ui},
@@ -278,7 +278,7 @@ def preview(monkeypatch, compact):
     p = self.preview
     p.inset.draw_onroad(p.rect, False)
     assert p.inset._expression.x > 0
-    p.ui.started_frame = 5
+    p.ui._started_frame = 5
     p.model.leftDriverData.faceOrientation = [0, 0.3, 0]
     p.inset.draw_onroad(p.rect, False)
     assert p.inset._expression.x < 0  # No blend with the previous session.

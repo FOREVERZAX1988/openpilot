@@ -112,7 +112,7 @@ class _FakeUiState:
     self.initial_cruise_speed = 0  # InitialCruiseSpeedKph default
     self.always_offroad = False
     self.status = 0
-    self.started_frame = 0
+    self._started_frame = 0
     self.started_time = 0.0
     self._experimental_mode_setting = False
     self.prime_state = _AnyAttr()

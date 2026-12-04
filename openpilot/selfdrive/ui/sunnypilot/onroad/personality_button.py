@@ -71,7 +71,7 @@ class PersonalityButton(Widget):
   def _update_state(self):
     self._refresh_params()
     sm = ui_state.sm
-    if sm.valid.get("selfdriveState", False) and sm.recv_frame["selfdriveState"] >= ui_state.started_frame:
+    if sm.valid.get("selfdriveState", False) and sm.recv_frame["selfdriveState"] >= ui_state._started_frame:
       # pycapnp >= 0.8: message-field enumerants come back as _DynamicEnum,
       # which raises on int(); only .raw yields the underlying ordinal
       self._personality = int(getattr(sm["selfdriveState"].personality, "raw", sm["selfdriveState"].personality))

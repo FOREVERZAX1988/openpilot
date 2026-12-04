@@ -153,7 +153,7 @@ class SpeedLimitRenderer(Widget, SpeedLimitAlertRenderer):
       self._panel_opacity = max(10, min(100, int(ui_state.params.get("CarrotPanelOpacity", 100))))
     except Exception:
       self._panel_opacity = 100
-    if sm.recv_frame["carState"] < ui_state.started_frame:
+    if sm.recv_frame["carState"] < ui_state._started_frame:
       self.set_speed = SET_SPEED_NA
       self.speed = 0.0
       return
