@@ -84,6 +84,7 @@ SHOW_FPS = os.getenv("SHOW_FPS") == "1"
 SHOW_TOUCHES = os.getenv("SHOW_TOUCHES") == "1"
 SCALE = float(os.getenv("SCALE", "1.0"))
 GRID_SIZE = int(os.getenv("GRID", "0"))
+STRICT_MODE = os.getenv("STRICT_MODE") == "1"  # fork: terminate UI on critical FPS drops
 PROFILE_RENDER = int(os.getenv("PROFILE_RENDER", "0"))
 PROFILE_STATS = int(os.getenv("PROFILE_STATS", "100"))  # Number of functions to show in profile output
 RECORD = os.getenv("RECORD") == "1"
@@ -541,6 +542,7 @@ class GuiApplication(GuiApplicationExt):
     self._textures: dict[str, rl.Texture] = {}
     self._target_fps: int = _DEFAULT_FPS
     self._frame = 0
+    self._last_fps_log_time: float = time.monotonic()  # fork: FPS-drop logging (see _monitor_fps)
     self._window_close_requested = False
     self._nav_stack: list[Widget] = []
     self._nav_stack_ticks: list[Callable[[], None]] = []
@@ -1081,6 +1083,27 @@ class GuiApplication(GuiApplicationExt):
           self._output_render_profile()
     except KeyboardInterrupt:
       pass
+
+  def _monitor_fps(self):
+    """Fork: log FPS drops at a throttled rate; terminate under STRICT_MODE.
+
+    The 20.7 merge dropped this method while keeping the render-loop call,
+    which crash-looped ui with AttributeError on every boot.
+    """
+    fps = rl.get_fps()
+
+    # Log FPS drop below threshold at regular intervals
+    if fps < self._target_fps * FPS_DROP_THRESHOLD:
+      current_time = time.monotonic()
+      if current_time - self._last_fps_log_time >= FPS_LOG_INTERVAL:
+        cloudlog.warning(f"FPS dropped below {self._target_fps}: {fps}")
+        self._last_fps_log_time = current_time
+
+    # Strict mode: terminate UI if FPS drops too much
+    if STRICT_MODE and fps < self._target_fps * FPS_CRITICAL_THRESHOLD:
+      cloudlog.error(f"FPS dropped critically below {fps}. Shutting down UI.")
+      self.close_ffmpeg()
+      os._exit(1)
 
   def font(self, font_weight: FontWeight = FontWeight.NORMAL) -> rl.Font:
     if font_weight not in self._fonts:
