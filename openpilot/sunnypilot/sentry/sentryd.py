@@ -28,7 +28,7 @@ only and publishes its own state message.
 import time
 
 from openpilot.common.swaglog import cloudlog
-from openpilot.common.messaging import SubMaster
+from openpilot.cereal.messaging import SubMaster
 from openpilot.common.params import Params
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
 from openpilot.sunnypilot.sentry.notifications import SentryNotifier

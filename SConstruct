@@ -303,6 +303,12 @@ SConscript([
   'openpilot/selfdrive/ui/SConscript',
 ])
 
+# Build sunnypilot fork services (transformations lib must export before locationd_llk)
+SConscript([
+  'openpilot/sunnypilot/common/transformations/SConscript',
+  'openpilot/sunnypilot/selfdrive/locationd/SConscript',
+])
+
 # Build desktop-only tools
 if GetOption('extras') and arch != "comma_arm64":
   SConscript([
