@@ -118,18 +118,23 @@ _DSI_IRQ_PANEL_MIN = 200
 
 
 def _dsi_irq_counts() -> dict[str, int]:
-  """Cumulative DSI-related IRQ counts since boot, summed over CPUs."""
+  """Cumulative DSI-related IRQ counts since boot, summed over CPUs.
+
+  /proc/interrupts rows look like ` 1069:  1  0 ... sde 4 Edge dsi_ctrl`:
+  the IRQ name is the trailing token, not the row prefix.
+  """
   counts = {}
   try:
     with open("/proc/interrupts") as f:
       for line in f:
-        name, _, rest = line.partition(":")
-        name = name.strip()
-        if "dsi" not in name.lower():
+        if "dsi" not in line.lower():
           continue
-        vals = [int(x) for x in rest.split() if x.isdigit()]
-        if vals:
-          counts[name] = sum(vals)
+        _, _, rest = line.partition(":")
+        tokens = rest.split()
+        vals = [int(x) for x in tokens if x.isdigit()]
+        if not vals:
+          continue
+        counts[tokens[-1]] = sum(vals)
   except (OSError, ValueError):
     pass
   return counts
