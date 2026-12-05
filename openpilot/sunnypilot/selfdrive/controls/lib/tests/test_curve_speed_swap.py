@@ -19,10 +19,28 @@ def _planner(vision_enabled: bool, openpilot_longitudinal: bool):
                          openpilot_longitudinal=openpilot_longitudinal, curve_speed=CurveSpeed(DT_MDL), dt=DT_MDL)
 
 
+def _planner_uninitialized(vision_enabled: bool, openpilot_longitudinal: bool):
+  # Reproduces the 20.7 merge regression: LongitudinalPlanner.__init__ calls
+  # LongitudinalPlannerSP.__init__ before setting self.dt, so the SP class
+  # cannot initialize curve_speed at construction time. The first update()
+  # sees an object with no curve_speed attribute at all.
+  return SimpleNamespace(scc=SimpleNamespace(vision=SimpleNamespace(enabled=vision_enabled)),
+                         openpilot_longitudinal=openpilot_longitudinal, dt=DT_MDL)
+
+
 class TestCurveSpeedSwap(OpenpilotTestCase):
   @parameterized.expand([(True, True, NoCurveSpeed), (True, False, CurveSpeed), (False, True, CurveSpeed), (False, False, CurveSpeed)])
   def test_swap(self, vision_enabled, openpilot_longitudinal, expected):
     planner = _planner(vision_enabled, openpilot_longitudinal)
+    LongitudinalPlannerSP._update_curve_speed(planner)
+    self.assertIsInstance(planner.curve_speed, expected)
+
+  @parameterized.expand([(True, True, NoCurveSpeed), (False, True, CurveSpeed), (True, False, CurveSpeed)])
+  def test_uninitialized_curve_speed(self, vision_enabled, openpilot_longitudinal, expected):
+    # Regression: plannerd crashed on first update() with AttributeError:
+    # 'LongitudinalPlanner' object has no attribute 'curve_speed'.
+    planner = _planner_uninitialized(vision_enabled, openpilot_longitudinal)
+    self.assertFalse(hasattr(planner, 'curve_speed'))
     LongitudinalPlannerSP._update_curve_speed(planner)
     self.assertIsInstance(planner.curve_speed, expected)
 
