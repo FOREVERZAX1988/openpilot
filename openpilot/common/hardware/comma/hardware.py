@@ -143,26 +143,31 @@ def _dsi_irq_counts() -> dict[str, int]:
 def _panel_pipeline_active() -> bool | None:
   """True if the display pipeline is actually being serviced by a panel.
 
+  Decision table (DSI IRQ counters are cumulative since boot):
+  - counters high  -> panel present (it has been clocking since splash)
+  - counters low + pipeline blanked -> assume panel present: a blanked
+    pipeline cannot tick even with a panel attached, so the signal is
+    meaningless (manager restart after the UI blanked the screen)
+  - counters low + pipeline enabled -> no panel: a real panel would be
+    clocking tear-effect/vsync interrupts continuously
+
   Returns None when /proc/interrupts has no DSI lines (non-tici kernel
   layout) so callers fall back to backlight-only detection instead of
   disabling the UI on a guess.
   """
-  first = _dsi_irq_counts()
-  if not first:
+  counts = _dsi_irq_counts()
+  if not counts:
     return None
-  if sum(first.values()) >= _DSI_IRQ_PANEL_MIN:
+  if sum(counts.values()) >= _DSI_IRQ_PANEL_MIN:
     return True
-  # manager can restart offroad after the UI blanked the pipeline; give the
-  # panel one chance to re-report before deciding the flex is disconnected
   try:
-    sudo_write("0", str(_PANEL_BACKLIGHT / "bl_power"))
-    max_bright = int((_PANEL_BACKLIGHT / "max_brightness").read_text().strip())
-    sudo_write(str(max(1, max_bright - 1)), str(_PANEL_BACKLIGHT / "brightness"))
-  except (OSError, ValueError):
-    pass
-  time.sleep(0.4)
-  second = _dsi_irq_counts()
-  return any(second.get(k, 0) > v for k, v in first.items())
+    bl_power = (_PANEL_BACKLIGHT / "bl_power").read_text().strip()
+  except OSError:
+    bl_power = ""
+  # nonzero bl_power = FB_BLANK_POWERDOWN: pipeline not clocking, signal unusable
+  if bl_power not in ("0", ""):
+    return True
+  return False
 
 
 @lru_cache(maxsize=1)
