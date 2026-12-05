@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import fcntl
+import glob
 import os
 import queue
 import struct
@@ -8,6 +9,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict, namedtuple
+from pathlib import Path
 
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
@@ -31,7 +33,7 @@ from openpilot.sunnypilot.system.hardware.hardwared_ext import HardwaredExt
 from openpilot.system.hardware.fan_controller import FanController
 from openpilot.system.hardware.chestnut.monitoring import chestnut_state_thread
 from openpilot.system.hardware.chestnut.status import ChestnutStatus
-from openpilot.common.version import get_build_metadata, terms_version, training_version, terms_version_sp
+from openpilot.common.version import terms_version, training_version, terms_version_sp
 
 ThermalStatus = log.DeviceState.ThermalStatus
 NetworkType = log.DeviceState.NetworkType
@@ -121,6 +123,24 @@ def set_offroad_alert_if_changed(offroad_alert: str, show_alert: bool, extra_tex
   prev_offroad_states[offroad_alert] = (show_alert, extra_text)
   set_offroad_alert(offroad_alert, show_alert, extra_text)
 
+def _find_touch_event() -> str | None:
+  # C3 exposes fts_ts through a by-path symlink; fajita has no by-path links at
+  # all and names its Synaptics panel "synaptics,s3320". Resolve by sysfs name
+  # instead of hardcoding the C3 i2c address.
+  candidates = sorted(glob.glob("/dev/input/event*"))
+  for path in candidates:
+    name_file = Path("/sys/class/input") / Path(path).name / "device" / "name"
+    try:
+      name = name_file.read_text().strip().lower()
+    except OSError:
+      continue
+    if any(token in name for token in ("touch", "fts_ts", "synaptics", "s3320")):
+      return path
+  # Fallback for C3, where the by-path symlink may be the only stable handle.
+  c3_path = "/dev/input/by-path/platform-894000.i2c-event"
+  return c3_path if os.path.exists(c3_path) else None
+
+
 def touch_thread(end_event):
   count = 0
 
@@ -138,7 +158,11 @@ def touch_thread(end_event):
   event_file = None
   while event_file is None and not end_event.is_set():
     try:
-      event_file = open("/dev/input/by-path/platform-894000.i2c-event", "rb")
+      touch_path = _find_touch_event()
+      if touch_path is None:
+        time.sleep(1)
+        continue
+      event_file = open(touch_path, "rb")
     except OSError:
       cloudlog.exception("touch event node unavailable, retrying")
       time.sleep(1)
@@ -272,12 +296,6 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
 
-  build_metadata = get_build_metadata()
-  is_unsupported_combo = COMMA_HARDWARE and HARDWARE.get_device_type() == "tici" and build_metadata.channel_type != "tici"
-  startup_conditions["not_tici"] = not is_unsupported_combo
-  onroad_conditions["not_tici"] = not is_unsupported_combo
-  set_offroad_alert_if_changed("Offroad_TiciSupport", is_unsupported_combo, extra_text=build_metadata.channel)
-
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)
 
@@ -285,7 +303,7 @@ def hardware_thread(end_event, hw_queue) -> None:
     peripheralState = sm['peripheralState']
 
     # handle requests to cycle system started state
-    if ext.update(started_ts is not None, onroad_conditions["ignition"]):
+    if ext.update(started_ts is not None):
       offroad_cycle_count = sm.frame
     onroad_conditions["not_onroad_cycle"] = (sm.frame - offroad_cycle_count) >= ONROAD_CYCLE_TIME * SERVICE_LIST['pandaStates'].frequency
 
@@ -337,6 +355,21 @@ def hardware_thread(end_event, hw_queue) -> None:
     msg.deviceState.modemTempC = last_hw_state.modem_temps
 
     msg.deviceState.screenBrightnessPercent = HARDWARE.get_screen_brightness()
+
+    # fajita (OnePlus 6T): the device runs on a real battery the UI should
+    # reflect; C3/C3X are externally powered and have no battery node, so
+    # leave the fields at defaults there. Units follow the upstream tici
+    # thermald convention: voltage mV, current mA, temp in Celsius. The
+    # fields live in the deprecated group (deviceState.deprecated.*).
+    if os.path.isdir("/sys/class/power_supply/battery"):
+      try:
+        ps_base = "/sys/class/power_supply/battery"
+        msg.deviceState.deprecated.batteryPercent = int(Path(f"{ps_base}/capacity").read_text().strip())
+        msg.deviceState.deprecated.batteryVoltage = int(float(Path(f"{ps_base}/voltage_now").read_text().strip()) / 1e3)  # uV -> mV
+        msg.deviceState.deprecated.batteryCurrent = int(float(Path(f"{ps_base}/current_now").read_text().strip()) / 1e3)  # uA -> mA
+        msg.deviceState.deprecated.batteryTempC = float(Path(f"{ps_base}/temp").read_text().strip()) / 10.                # tenths -> C
+      except (OSError, ValueError):
+        cloudlog.exception("hardwared: failed to read battery state")
 
     set_usb_state(msg.deviceState, last_hw_state.usb_state)
     chestnut.update(started_ts is None, last_hw_state.usb_state)
