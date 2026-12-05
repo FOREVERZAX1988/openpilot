@@ -106,7 +106,7 @@ class StreamSession:
   async def get_answer(self):
     return await self.stream.start()
 
-  def message_handler(self, message: bytes):
+  def message_handler(self, message: bytes | str):
     try:
       if self.raw and isinstance(message, bytes):
         service = messaging.log_from_bytes(message).which()
@@ -224,7 +224,7 @@ class ServerState:
     self.teardown: asyncio.TimerHandle | None = None
 
 
-def schedule_teardown(state: ServerState):
+def schedule_teardown(state: ServerState, delay: float = 5.0):
   if state.teardown is not None:
     state.teardown.cancel()
 
@@ -232,8 +232,8 @@ def schedule_teardown(state: ServerState):
     if not state.streams:
       Params().put_bool("IsLiveStreaming", False)
 
-  # if nothing connects for 5 seconds, tear down livestreaming processes
-  state.teardown = asyncio.get_running_loop().call_later(5.0, clear)
+  # if nothing connects for a while, tear down livestreaming processes
+  state.teardown = asyncio.get_running_loop().call_later(delay, clear)
 
 
 def _json_response(obj: Any, status: int = 200) -> tuple[int, bytes, str]:
@@ -297,6 +297,7 @@ async def handle_get_stream(state: ServerState, raw_body: bytes, content_type: s
       stream_dict.pop(session.identifier, None)
       schedule_teardown(state)
 
+    assert session.run_task is not None
     session.run_task.add_done_callback(remove_finished_session)
 
   return _json_response({"sdp": answer.sdp, "type": answer.type})
@@ -358,9 +359,11 @@ class WebrtcdHandler(BaseHTTPRequestHandler):
     return self.rfile.read(length) if length else b""
 
   def _run(self, coro) -> tuple[int, bytes, str]:
+    assert isinstance(self.server, WebrtcdHTTPServer)
     return asyncio.run_coroutine_threadsafe(coro, self.server.loop).result()
 
   def _dispatch_request(self) -> None:
+    assert isinstance(self.server, WebrtcdHTTPServer)
     parsed = urlparse(self.path)
     allowed = self._routes.get(parsed.path)
 
@@ -445,6 +448,8 @@ def webrtcd_thread(host: str, port: int):
   loop = asyncio.new_event_loop()
   asyncio.set_event_loop(loop)
   state = ServerState()
+  # athenad asks for a stream right after we're up, but the request can die with its athena session
+  loop.call_soon(schedule_teardown, state, 30.0)
 
   server = WebrtcdHTTPServer((host, port), WebrtcdHandler)
   server.state = state

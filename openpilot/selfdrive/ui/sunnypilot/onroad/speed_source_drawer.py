@@ -341,7 +341,7 @@ class SpeedSourceDrawerRenderer(Widget):
     sm = ui_state.sm
     if not sm.valid.get("longitudinalPlanSP", False):
       return None
-    if sm.recv_frame["longitudinalPlanSP"] < ui_state.started_frame:
+    if sm.recv_frame["longitudinalPlanSP"] < ui_state._started_frame:
       return None
 
     speed_conversion = CV.MS_TO_KPH if ui_state.is_metric else CV.MS_TO_MPH
@@ -367,7 +367,7 @@ class SpeedSourceDrawerRenderer(Widget):
     # Shown as an extra drawer row only while the phone link is valid and the
     # advisory is positive; label/colour come pre-resolved from carrot_man.
     carrot_sl, carrot_label, carrot_color_mode, carrot_active = 0.0, "", 0, False
-    if sm.valid.get("carrotManSP", False) and sm.recv_frame["carrotManSP"] >= ui_state.started_frame:
+    if sm.valid.get("carrotManSP", False) and sm.recv_frame["carrotManSP"] >= ui_state._started_frame:
       cm = sm["carrotManSP"]
       desired_speed_kph = float(getattr(cm, "desiredSpeed", 0) or 0)
       if desired_speed_kph > 0:

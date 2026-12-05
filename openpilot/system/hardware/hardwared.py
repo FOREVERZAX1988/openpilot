@@ -31,7 +31,7 @@ from openpilot.sunnypilot.system.hardware.hardwared_ext import HardwaredExt
 from openpilot.system.hardware.fan_controller import FanController
 from openpilot.system.hardware.chestnut.monitoring import chestnut_state_thread
 from openpilot.system.hardware.chestnut.status import ChestnutStatus
-from openpilot.common.version import terms_version, training_version, terms_version_sp
+from openpilot.common.version import get_build_metadata, terms_version, training_version, terms_version_sp
 
 ThermalStatus = log.DeviceState.ThermalStatus
 NetworkType = log.DeviceState.NetworkType
@@ -252,6 +252,8 @@ def hardware_thread(end_event, hw_queue) -> None:
   in_car = False
   engaged_prev = False
   pwrsave = False
+  runner_voltage_prev: bool | None = None
+  network_metered_prev: bool | None = None
   offroad_cycle_count = 0
 
   params = Params()
@@ -270,6 +272,12 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
 
+  build_metadata = get_build_metadata()
+  is_unsupported_combo = COMMA_HARDWARE and HARDWARE.get_device_type() == "tici" and build_metadata.channel_type != "tici"
+  startup_conditions["not_tici"] = not is_unsupported_combo
+  onroad_conditions["not_tici"] = not is_unsupported_combo
+  set_offroad_alert_if_changed("Offroad_TiciSupport", is_unsupported_combo, extra_text=build_metadata.channel)
+
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)
 
@@ -277,7 +285,7 @@ def hardware_thread(end_event, hw_queue) -> None:
     peripheralState = sm['peripheralState']
 
     # handle requests to cycle system started state
-    if ext.update(started_ts is not None):
+    if ext.update(started_ts is not None, onroad_conditions["ignition"]):
       offroad_cycle_count = sm.frame
     onroad_conditions["not_onroad_cycle"] = (sm.frame - offroad_cycle_count) >= ONROAD_CYCLE_TIME * SERVICE_LIST['pandaStates'].frequency
 
@@ -448,9 +456,12 @@ def hardware_thread(end_event, hw_queue) -> None:
     # Offroad power monitoring
     voltage = None if peripheralState.pandaType == log.PandaState.PandaType.unknown else peripheralState.voltage
 
-    # GitHub runner auto off: 9V is used as the threshold because most desktop runners
-    # will rarely exceed 5V so 9V is set as our buffer between desk use and car use.
-    params.put_bool("GithubRunnerSufficientVoltage", ((voltage or 0) and voltage > 9000))
+    # zoompilot: the GitHub runner takes jobs only on desk power. 9V is the buffer between desk use, which
+    # rarely exceeds 5V, and car use. Written on change only, so the 2 Hz loop holds no params lock
+    runner_voltage = bool(voltage is not None and voltage > 9000)
+    if runner_voltage != runner_voltage_prev:
+      params.put_bool("GithubRunnerSufficientVoltage", runner_voltage)
+      runner_voltage_prev = runner_voltage
 
     power_monitor.calculate(voltage, onroad_conditions["ignition"])
     msg.deviceState.offroadPowerUsageUwh = power_monitor.get_power_used()
@@ -514,7 +525,10 @@ def hardware_thread(end_event, hw_queue) -> None:
         except Exception:
           cloudlog.exception("failed to save offroad status")
 
-    params.put_bool("NetworkMetered", msg.deviceState.networkMetered)
+    # a param write is a file write and two fsyncs, which keep the storage from going idle. only write on change
+    if msg.deviceState.networkMetered != network_metered_prev:
+      params.put_bool("NetworkMetered", msg.deviceState.networkMetered)
+      network_metered_prev = msg.deviceState.networkMetered
 
     now_ts = time.monotonic()
     if off_ts:

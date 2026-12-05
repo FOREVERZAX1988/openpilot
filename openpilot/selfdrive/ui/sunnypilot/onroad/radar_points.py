@@ -57,7 +57,7 @@ class RadarPointsRenderer:
     if not sm.valid['modelV2']:
       return
 
-    points = select_radar_display_points(sm, RADAR_POINTS_LEVEL, started_frame=ui_state.started_frame)
+    points = select_radar_display_points(sm, RADAR_POINTS_LEVEL, started_frame=ui_state._started_frame)
     if not points:
       return
 

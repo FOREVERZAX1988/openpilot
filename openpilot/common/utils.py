@@ -189,7 +189,7 @@ def tabulate(tabular_data, headers=(), tablefmt="simple", floatfmt="g", stralign
       widths[i] = len(hdrs[i])
   for row in formatted:
     for i in range(ncols):
-      widths[i] = max(widths[i], max(len(ln) for ln in row[i].split('\n')))
+      widths[i] = max(widths[i], *(len(ln) for ln in row[i].split('\n')))
 
   def _align(s, w):
     if stralign == "center":
@@ -247,13 +247,15 @@ def retry(attempts=3, delay=1.0, ignore_failure=False):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
       last_exc: Exception | None = None
-      for _ in range(attempts):
+      for i in range(attempts):
         try:
           return func(*args, **kwargs)
         except Exception as e:
           last_exc = e
           print(f"{func.__name__} failed, trying again: {e!r}")
           time.sleep(delay)
+          if i == attempts - 1 and not ignore_failure:
+            raise Exception(f"{func.__name__} failed after retry") from e
 
       if ignore_failure:
         print(f"{func.__name__} failed after retry: {last_exc!r}")

@@ -102,6 +102,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     startupMaster @64;
     startupCruiseCanceled @105;
     fcw @65;
+    sleepWarning @106;
     steerSaturated @66;
     belowEngageSpeed @67;
     noGps @68;
@@ -146,7 +147,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     impactDashcamReboot @109;
     # Moderate model frame drops (clustered one-frame resyncs, controller not
     # starved). Informational permanent alert only - never soft-disable.
-    modeldLaggingMild @106;
+    modeldLaggingMild @112;  # @106 is sleepWarning; upstream 20.7 collided with our ordinal
 
     lowBatteryDEPRECATED @40;
     soundsUnavailableDEPRECATED @47;
@@ -2312,6 +2313,13 @@ struct DriverMonitoringState {
     pose @5 :Pose;
     wheeltouchFallbackPercent @6 :Int8;
     uncertainOffroadAlertPercent @7 :Int8;
+    alwaysOnSleep @8 :AlwaysOnSleep;
+
+    struct AlwaysOnSleep {
+      warning @0 :Bool;
+      validCount @1 :UInt32;
+      cooldownCount @2 :UInt32;
+    }
 
     struct DistractedTypes {
       pose @0: Bool;
@@ -2751,6 +2759,8 @@ struct Event {
     imuCalibrationSP @140 :Custom.ImuCalibrationSP;
     carrotNaviSP @141 :Custom.CarrotNaviStateSP;
     carrotNaviMediaSP @142 :Custom.CarrotNaviMediaSP;
+    gpsLocationSP @155 :Custom.GpsLocationSP;  # @154 is liveTracks (carrot radarcan)
+    liveLocationKalman @156 :LiveLocationKalman;  # fork: published by locationd_llk (sunnypilot native localizer); upstream 20.7 renamed the @72 member, ordinals must not be reused
     customReserved17 @143 :Custom.CustomReserved17;
     customReserved18 @144 :Custom.CustomReserved18;
     customReserved19 @145 :Custom.CustomReserved19;
@@ -2797,7 +2807,7 @@ struct Event {
     lateralPlanDEPRECATED @64 :LateralPlan;
     navModelDEPRECATED @104 :Deprecated.NavModelData;
     uiPlanDEPRECATED @106 :UiPlan;
-    liveLocationKalman @72 :LiveLocationKalman;
+    liveLocationKalmanDEPRECATED @72 :LiveLocationKalman;
     liveTracksDEPRECATED @16 :List(Deprecated.LiveTracksDEPRECATED);
     onroadEventsDEPRECATED @68: List(Car.OnroadEventDEPRECATED);
     gyroscope2DEPRECATED @100 :SensorEventData;

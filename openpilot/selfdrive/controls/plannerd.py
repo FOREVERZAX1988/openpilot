@@ -53,9 +53,14 @@ def main():
   fast_radar = FastRadarOverlay(front_radar_delay_s=front_radar_distance_delay_s(CP))
   live_tracks_services = ['liveTracks'] if fast_radar_enabled else []
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance', 'longitudinalPlanSP'])
+  # No deviceMotion here: nothing in the planner chain reads it, and leaving it
+  # non-ignored gates longitudinalPlan/driverAssistance validity on locationd's
+  # filter_valid (msg.valid = filter_initialized and filter_time_valid) — a
+  # locationd warm-up or filter hiccup then cascaded into a spurious
+  # "进程间通信问题" via selfdrived. Neither upstream nor carrot subscribes it.
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'vehicleParameters', 'radarState', 'modelV2', 'selfdriveState',
                             'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', 'carrotManSP', 'carrotNaviSP',
-                            'navInstructionCarrotSP', 'deviceMotion', gps_location_service] + live_tracks_services,
+                            'navInstructionCarrotSP', gps_location_service] + live_tracks_services,
                            poll='modelV2', ignore_alive=ignore_services + live_tracks_services,
                            ignore_avg_freq=ignore_services + live_tracks_services,
                            ignore_valid=ignore_services + live_tracks_services)

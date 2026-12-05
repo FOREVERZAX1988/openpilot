@@ -269,7 +269,7 @@ class FakeUiState:
     self.params = FakeParams()
     self.sm = FakeSubMaster()
     self.started = True
-    self.started_frame = 1
+    self._started_frame = 1
     self.is_metric = True
     self.status = 'engaged'
     self.has_longitudinal_control = True

@@ -181,7 +181,7 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info, bool encode
 
       // do rotation if required
       const int frames_per_seg = SEGMENT_LENGTH * MAIN_FPS;
-      if (!encode_on_demand && cur_seg >= 0 && extra.frame_id >= ((cur_seg + 1) * frames_per_seg) + s->start_frame_id) {
+      if (!live && !encode_on_demand && cur_seg >= 0 && extra.frame_id >= ((cur_seg + 1) * frames_per_seg) + s->start_frame_id) {
         for (auto &e : encoders) {
           e->encoder_close();
           e->encoder_open();

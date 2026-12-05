@@ -44,7 +44,6 @@ class ReviewTermsPage(TermsPage, NavScroller):
 class ReviewTrainingGuide(TrainingGuide):
   def show_event(self):
     super().show_event()
-    self._update_toggles()
     device.set_override_interactive_timeout(300)
 
   def hide_event(self):

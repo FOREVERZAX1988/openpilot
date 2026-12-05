@@ -4,8 +4,9 @@ Copyright (c) 2026-, Zeph Leggett.
 This file is part of zoompilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
-Only measured brands run zoompilot's curve planners; every other brand gets sunnypilot's own,
-wrapped only for the Curve Speed profile.
+zoompilot's curve planners run on openpilot long for every brand, and on stock ACC only for the
+measured brands; every other stock ACC brand gets sunnypilot's own, wrapped only for the Curve Speed
+profile.
 """
 import unittest
 

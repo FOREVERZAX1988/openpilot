@@ -186,7 +186,7 @@ class DeveloperSidebar(Widget):
     if not self._visible:
       return
 
-    if ui_state.sm.frame < ui_state.started_frame + 2:
+    if ui_state.sm.frame < ui_state._started_frame + 2:
       self.reset_variables()
 
     self._active_ids = [val for val in self._cached_metrics if val > 0]

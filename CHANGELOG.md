@@ -1,3 +1,76 @@
+zoompilot vUNRELEASED
+========================
+* 2026-12-03
+  * Synced with openpilot and sunnypilot of 2026-12-03.
+  * openpilot
+    * comma 4: driving personality shows on screen when you change it.
+    * comma 4: snappier swipe between home and camera.
+  * Neural network lateral control: no more sudden full steering at walking speed.
+  * Volkswagen MQB, PQ and MLB: Intelligent Cruise Button Management.
+  * Volkswagen MEB (ID.4): fixed Alpha Longitudinal not engaging or setting a cruise speed.
+  * Jetlink: fixed the large model not loading after the 2026-12-02 update.
+* 2026-12-02
+  * Synced with openpilot 0.11.3 and sunnypilot of 2026-12-02; updating installs AGNOS 20.7.
+  * openpilot 0.11.3
+    * Starts sooner when the car ahead pulls away: the model predicts the lead's speed.
+    * Sleep warning also while openpilot is disengaged.
+    * comma 4: path and lead hide again while disengaged.
+  * Lane change: new option to use nudgeless above a certain speed, revised settings UI
+  * sunnylink
+    * fixed map downloads work again.
+    * Always Offroad and Alpha Longitudinal can be set from sunnylink.
+  * Volkswagen MEB (ID.4)
+    * Restore ability to use stock ACC that was removed by openpilot
+    * Stock ACC is now the default; turn on Alpha Longitudinal to keep openpilot longitudinal.
+    * Speed limit from the car's sign recognition.
+    * Speed limit assist on stock ACC.
+    * The driver assist button can be used to enable lateral.
+    * emergency braking integration.
+* 2026-11-29
+  * Synced with openpilot of 2026-11-27 and sunnypilot of 2026-11-27.
+  * openpilot changes
+    * Standard accelerates quicker on a clear road, like Aggressive; Set Speed Assist off only.
+  * sunnypilot changes
+    * MADS: pause on brake also works if the brake is already held when engaging.
+  * Speed limit prompt waits until you stop pressing + or -, so a tap can't push the set speed past what you set.
+  * Speed dial no longer flashes at the start of a drive.
+  * Fixed sunnylink SSH.
+  * Camera offset applies from the start of a drive.
+  * jetlink
+    * Frames reach the big model sooner.
+    * Wi-Fi link to an iPhone hotspot, set over SSH.
+  * Mazda
+    * Radar takeover: speed dial instead of car and distance bars until longitudinal is ready; distance button does nothing until then.
+    * Car and distance bars no longer stay up while parked.
+    * Radar takeover alerts renamed: Longitudinal Enabling, Ready, Not Ready, Disabling, Failed.
+    * Alpha long without a head-up display: no more empty chime for hands-on-wheel.
+* 2026-11-26
+  * Synced with openpilot of 2026-11-25.
+  * Acceleration and following distance tuning per personality (openpilot).
+  * comma 4: speed dial on stock ACC (openpilot).
+  * Lane change smoothing: fixed slower levels drifting across lane lines.
+  * Mazda alpha long: restore hands-on-wheel message on the dash during alerts
+* 2026-11-22
+  * comma 4: fixed the rainbow path drawing left of the lane lines.
+* 2026-11-21
+  * comma 4: the driving personality alert is back.
+
+zoompilot v2026.11.21-22
+========================
+* comma 3X: fixed "Low Communication Rate" errors caused by openpilot's UI refactor.
+* Synced with openpilot of 2026-11-20.
+* openpilot changes
+  * New driver monitoring model.
+  * Gentle slowdown for upcoming curves.
+  * Aggressive personality accelerates quicker again; here only with Set Speed Assist off.
+  * Fixed false excessive actuation alerts.
+  * comma 4: lane-wide stop bar; the wheel starts centered.
+* Slow for Curves
+  * zoompilot's curve planning now runs on every openpilot longitudinal car, not only Mazda.
+  * Banked curves are taken a little faster, off-camber ones slower.
+* Set Speed Assist: gentler pickup when engaging and when returning to your set speed.
+* Auto lane change: fixed so it only changes one lane per blinker cycle.
+
 zoompilot v2026.11.19-20
 ========================
 * Synced with openpilot of 2026-11-15 and sunnypilot of 2026-11-14; updating installs AGNOS 20.6.

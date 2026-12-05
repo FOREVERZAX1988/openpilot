@@ -47,7 +47,8 @@ class TestSetpointReconcile:
     self.v_cruise_helper = VCruiseHelper(self.CP, self.CP_SP)
     self.is_metric = False  # the dash unit; kph-valued fixtures below scale by MPH or 1
 
-  def set_regime(self, source='cruise', icbm_state='inactive', sla_state='disabled', limit_kph=0.):
+  def limit_plan(self, limit_kph, source='cruise', icbm_state='inactive', sla_state='disabled'):
+    # the resolver's limit and the plan regime, leaving the arbiter's session to run itself
     LP_SP = custom.LongitudinalPlanSP()
     LP_SP.longitudinalPlanSource = source
     LP_SP.speedLimit.assist.state = sla_state
@@ -58,6 +59,9 @@ class TestSetpointReconcile:
     CC_SP.intelligentCruiseButtonManagement.state = icbm_state
     self.v_cruise_helper.update_speed_limit_assist(self.is_metric, LP_SP)
     self.v_cruise_helper.update_plan_regime(LP_SP, CC_SP)
+
+  def set_regime(self, source='cruise', icbm_state='inactive', sla_state='disabled', limit_kph=0.):
+    self.limit_plan(limit_kph, source, icbm_state, sla_state)
     # the arbiter owns the session now: an "SLA active" regime is arbiter state, not
     # a longitudinalPlanSP echo
     arb = self.v_cruise_helper.cruise_arbiter
@@ -77,10 +81,10 @@ class TestSetpointReconcile:
     self.run_frames(make_car_state(dash_kph=dash_kph), n=5, enabled=True)
     assert abs(self.v_cruise_helper.v_cruise_kph - dash_kph) < 0.1
 
-  def press(self, button_type, dash_kph):
-    CS = make_car_state(dash_kph=dash_kph, button_events=[ButtonEvent(type=button_type, pressed=True)])
-    self.run_frames(CS, n=2)
-    CS = make_car_state(dash_kph=dash_kph, button_events=[ButtonEvent(type=button_type, pressed=False)])
+  def press(self, button_type, dash_kph, gas=False, hold=2):
+    CS = make_car_state(dash_kph=dash_kph, gas_pressed=gas, button_events=[ButtonEvent(type=button_type, pressed=True)])
+    self.run_frames(CS, n=hold)
+    CS = make_car_state(dash_kph=dash_kph, gas_pressed=gas, button_events=[ButtonEvent(type=button_type, pressed=False)])
     self.run_frames(CS, n=1)
 
   def test_adopts_trailing_ecu_increment(self):

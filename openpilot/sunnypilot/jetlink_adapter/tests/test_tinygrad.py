@@ -173,7 +173,7 @@ class Client:
   def report_stages(self, means):
     # the comma's own half of the frame, once a second (jetlink client)
     self.stage_reports.append(dict(means))
-  def infer_begin(self, data, packed, frame_id, reset=False, want_state=False, skip_if_busy=False):
+  def infer_begin(self, data, packed, frame_id, reset=False, want_state=False, skip_if_busy=False, preloaded=False):
     self.sent.append((bytes(data), np.array(packed), reset, want_state))
     return frame_id
   def infer_end(self, seq, deadline=None, hold=None):

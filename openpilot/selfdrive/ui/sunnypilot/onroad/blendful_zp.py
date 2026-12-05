@@ -16,8 +16,7 @@ import numpy as np
 import raylib_nb as rl
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import DT_MDL
-from openpilot.selfdrive.ui.mici.onroad.status import status_fade
-from openpilot.selfdrive.ui.mici.onroad.torque_bar import TORQUE_ANGLE_SPAN, TorqueBar, arc_bar_pts
+from openpilot.selfdrive.ui.mici.onroad.torque_bar import TORQUE_ANGLE_SPAN, TORQUE_VIEW_W, TorqueBar, arc_bar_pts
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.sunnypilot.onroad.blendful import BLENDFUL_COLOR, FULL_BAR, BlendfulRenderer
 from openpilot.selfdrive.ui.sunnypilot.ui_state import UIStateSP
@@ -31,7 +30,6 @@ COLOR_FULL = 0.2  # m of push for full color; sqrt, so a 5 cm push is already ha
 
 # TorqueBar._render keeps its geometry as locals: mirror any change to it here
 TORQUE_RADIUS = 1200  # px at scale 1
-TORQUE_VIEW_W = 476  # px, the camera view width its span is laid out for
 TORQUE_CENTER_SHIFT = 8  # px right of the view's middle
 TORQUE_OFFSET = 22  # px, its track's inner edge above the bottom of the view at rest; it only grows upward
 # the gauge, just under that track
@@ -116,7 +114,7 @@ class TorqueBarZP(TorqueBar):
     if not self._active:
       return
     # TorqueBar's circle, so the gauge runs parallel to its track and grows from the same middle
-    fade = self._torque_line_alpha_filter.x * (1 - status_fade.weight(UIStatus.DISENGAGED, UIStatus.LONG_ONLY))
+    fade = self._torque_line_alpha_filter.x * (1 - self._status.weight(UIStatus.DISENGAGED) - self._status.weight(UIStatus.LONG_ONLY))
     half_span = fade * TORQUE_ANGLE_SPAN * min(1.0, rect.width / (TORQUE_VIEW_W * self._scale)) / 2
     radius = TORQUE_RADIUS * self._scale
     center = np.array([rect.x + rect.width / 2 + TORQUE_CENTER_SHIFT, rect.y + rect.height + radius - TORQUE_OFFSET * self._scale],

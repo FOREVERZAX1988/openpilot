@@ -55,7 +55,7 @@ _ui_params_mod = _harness.build_fake_params()
 class _FakeUiState:
   params = _ui_params_mod.Params()
   started = True
-  started_frame = 0
+  _started_frame = 0
   is_metric = False
 
   @staticmethod
@@ -65,6 +65,10 @@ class _FakeUiState:
   @staticmethod
   def update_params() -> None:
     return None
+
+  @staticmethod
+  def received_since_started(service: str) -> bool:
+    return True
 
 
 _ui_mod.ui_state = _FakeUiState()

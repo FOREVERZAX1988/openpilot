@@ -62,11 +62,12 @@ _EXTRA_PANEL_NAMES = [
     "TRIPS",
     "VEHICLE",
 ]
-OP.PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignment]
+PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignment]
   "PanelType",
   _BASE_PANEL_NAMES + [n for n in _EXTRA_PANEL_NAMES if n not in _BASE_PANEL_NAMES],
   start=0,
 )
+OP.PanelType = PanelType  # type: ignore[assignment] # ty: ignore[invalid-assignment]
 
 
 @dataclass

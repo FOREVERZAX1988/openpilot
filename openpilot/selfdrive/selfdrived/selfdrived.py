@@ -143,7 +143,7 @@ class SelfdriveD:
     # scheduling blip otherwise makes all_checks() fail on a live 10 Hz feed and
     # raises the spurious "进程间通信问题: carrotManSP" comm issue mid-drive.
     # driverMonitoringState is read-only here (DM lockout/alert fields); its
-    # valid flag mirrors dmonitoringd's own sm.all_checks() across 8 inputs,
+    # valid flag mirrors dmonitoringd's own sm.all_checks() over its 6 core inputs,
     # so a momentary cabin-camera or radar hiccup downstream publishes an
     # invalid DM state and selfdrived raised "进程间通信问题" (SOFT_DISABLE)
     # for it 334 times in one 14-minute drive on the C4. Upstream does not
@@ -163,7 +163,15 @@ class SelfdriveD:
     # still caught via processNotRunning below (message content, not aliveness).
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'liveTracks'] \
              + ['modelDataV2SP', 'longitudinalPlanSP', 'carStateSP', 'carrotManSP', 'carrotNaviSP'] \
-             + ['driverMonitoringState', 'managerState']
+             + ['driverMonitoringState', 'managerState'] \
+             + ['liveLocationKalman']
+    # liveLocationKalman serves the impact-dashcam advisory only; it must not
+    # gate controls readiness. Its msg.valid derives from locationd's *entire*
+    # input set (cameraOdometry, GPS sanity, IMU, carState via allValid()) plus
+    # filter init, so a GPS glitch or cameraOdometry blip on any car used to
+    # raise commIssue ~10 s later with no controls-path fault at all. The
+    # dashcam path re-checks the raw self.sm.valid flag plus in-message
+    # inputsOK/sensorsOK and a 0.2 s freshness window, which survives ignoring.
     disable_dm = is_dm_disabled(self.params)
     if SIMULATION or disable_dm:
       ignore += ['cabinCameraState']
@@ -179,7 +187,11 @@ class SelfdriveD:
                                    'controlsState', 'carControl', 'driverAssistance', 'alertDebug', 'userBookmark',
                                    'lateralManeuverPlan', 'modelDataV2SP', 'longitudinalPlanSP', 'carStateSP',
                                    # 灯效观测层（selfdrived/indicator_layer.py）的输入：模型帧 + 导航帽。
-                                   'carState', 'carrotManSP',
+                                   # No 'carState' here: CS comes from car_state_sock above (upstream
+                                   # parity — conflate/health gating on carState.valid is exactly the
+                                   # coupling the upstream TODO avoids), and CS.canValid must never
+                                   # reach the commIssue gate through SubMaster health checks.
+                                   'carrotManSP',
                                    # carrot navigation lane fusion: exit-convergence advisory source.
                                    'carrotNaviSP',
                                    # ManualTurnIndicator 的实测横摆角速度源（cp modeld 同源 angularVelocityDevice.z）。
@@ -192,6 +204,8 @@ class SelfdriveD:
     self.is_metric = self.params.get_bool("IsMetric")
     self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
     self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+    self.chestnut_loading = self.params.get_bool("ChestnutLoading")
+    self.chestnut_active = self.params.get("ChestnutActive")
     openpilot_enabled = self.params.get_bool("OpenpilotEnabledToggle")
 
     car_recognized = self.CP.brand != 'mock'
@@ -261,7 +275,11 @@ class SelfdriveD:
     # Macan(MLB) only: 车距档 ↔ LongitudinalPersonality 双向同步。其他车保持上游
     # "按车距键循环递减" 的语义，避免我们的 Macan 行为改写别人的车。
     self.macan_personality_sync = (getattr(self.CP, "carFingerprint", None) == "PORSCHE_MACAN_MK1")
-    self.personality = get_sanitize_int_param(
+    # _personality_param mirrors the params copy; params_thread only overwrites
+    # self.personality when the on-disk param differs from this cache. Every fork
+    # write to self.personality must update both, or the Macan gap-sync value is
+    # rolled back within 100 ms.
+    self.personality = self._personality_param = get_sanitize_int_param(
       "LongitudinalPersonality",
       min(log.LongitudinalPersonality.schema.enumerants.values()),
       max(log.LongitudinalPersonality.schema.enumerants.values()),
@@ -283,7 +301,7 @@ class SelfdriveD:
       else:
         self._zeitluecke = 3
         if self.personality != 1:
-          self.personality = 1
+          self.personality = self._personality_param = 1
           self.params.put("LongitudinalPersonality", 1)
 
     self.recalibrating_seen = False
@@ -354,14 +372,14 @@ class SelfdriveD:
       self.events.add(EventName.joystickDebug)
       self.startup_event = None
 
-    loading = self.params.get_bool("ChestnutLoading")
+    loading = self.chestnut_loading
     if self.big_model_loading and not loading:
       self.big_model_ready_t = time.monotonic()
     self.big_model_loading = loading
     if self.big_model_loading:
       self.events.add(EventName.bigModelLoading)
 
-    big_active = self.params.get("ChestnutActive")
+    big_active = self.chestnut_active
     chestnut_present = self.sm['deviceState'].chestnutPresent
     model_unavailable = big_active is True and self.sm.seen['modelV2'] and not self.sm.alive['modelV2']
     big_failed = big_active is False or model_unavailable or (self.big_model_active and not chestnut_present)
@@ -425,6 +443,9 @@ class SelfdriveD:
       if self.sm['driverMonitoringState'].lockout or self.sm['driverMonitoringState'].alwaysOnLockout:
         self.events.add(EventName.tooDistracted)
       # Alerts
+      if self.sm.updated['driverMonitoringState'] and self.sm['driverMonitoringState'].visionPolicyState.alwaysOnSleep.warning and \
+         self.sm['driverMonitoringState'].alertLevel == AlertLevel.none:
+        self.events.add(EventName.sleepWarning)
       vision_dm = self.sm['driverMonitoringState'].activePolicy == MonitoringPolicy.vision
       if self.sm['driverMonitoringState'].alertLevel == AlertLevel.one:
         self.events.add(EventName.driverDistracted1 if vision_dm else EventName.driverUnresponsive1)
@@ -857,7 +878,9 @@ class SelfdriveD:
     # switch is on. Runs before selfdrived_zp so its 1 s param re-read picks the new value up.
     self.conditional_experimental.update(CS, self.sm)
 
-    self.personality = self.selfdrived_zp.update(CS, self.sm['carStateSP'], self.events, self.events_sp, self.icbm, self.personality)
+    zp_personality = self.selfdrived_zp.update(CS, self.sm['carStateSP'], self.events, self.events_sp, self.icbm, self.personality)
+    if zp_personality != self.personality:
+      self.personality = self._personality_param = zp_personality
 
     # Decrement personality on distance button press
     if self.CP.openpilotLongitudinalControl:
@@ -884,7 +907,7 @@ class SelfdriveD:
       elif any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents) and self.selfdrived_zp.gap_release_steps:
         new_personality = (self.personality - 1) % 3
       if new_personality is not None and new_personality != self.personality:
-        self.personality = new_personality
+        self.personality = self._personality_param = new_personality
         self.params.put('LongitudinalPersonality', self.personality)
         self.events.add(EventName.personalityChanged)
 
@@ -980,6 +1003,15 @@ class SelfdriveD:
                and sample.source in (log.SensorEventData.SensorSource.lsm6ds3,
                                      log.SensorEventData.SensorSource.lsm6ds3trc)
                and self.sm.all_checks(['liveLocationKalman', 'extrinsicsCalibration'])
+               # liveLocationKalman sits in ALL of this SubMaster's ignore
+               # lists (ignore_alive/ignore_avg_freq/ignore_valid), so
+               # all_checks above silently skips it and only really checks
+               # extrinsicsCalibration. The two explicit checks below are
+               # therefore NOT duplicates of all_checks — they are the only
+               # checks actually applied to liveLocationKalman: sm.valid is
+               # the raw per-message flag and sm.alive the local receive
+               # window, neither of which the ignore lists touch.
+               and self.sm.valid['liveLocationKalman']
                and pose.orientationNED.valid and pose.inputsOK and pose.sensorsOK
                and self.sm.alive['liveLocationKalman']
                and 0 <= now - self.sm.logMonoTime['liveLocationKalman'] / 1e9 < 0.2
@@ -1170,8 +1202,11 @@ class SelfdriveD:
 
     self.CS_prev = CS
 
+  # file reads can block for 100+ ms when the disk is busy, so keep them off the 100 Hz loop
   def params_thread(self, evt):
     while not evt.is_set():
+      self.chestnut_loading = self.params.get_bool("ChestnutLoading")
+      self.chestnut_active = self.params.get("ChestnutActive")
       self.is_metric = self.params.get_bool("IsMetric")
       self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
@@ -1186,7 +1221,9 @@ class SelfdriveD:
       # as the coordination constraint, so an off param means zero behavior
       # change — no alert, no constraint.
       self.nav_lane_coordination_enabled = read_bool(self.params, "CarrotNavLaneCoordination")
-      self.personality = self.params.get("LongitudinalPersonality", return_default=True)
+      personality = self.params.get("LongitudinalPersonality", return_default=True)
+      if personality != self._personality_param:
+        self.personality = self._personality_param = personality
 
       self.mads.read_params()
       time.sleep(0.1)

@@ -366,5 +366,105 @@ class TestGitmodulesParsing(unittest.TestCase):
       self.assertEqual(upstream_urls_from_gitmodules(d), {})
 
 
+class TestThroughputVerification(unittest.TestCase):
+  """A latency winner that cannot move real bytes must not win the fetch.
+
+  An observed proxy answered ls-remote in 300ms but trickled the pack at
+  11KB/s; the depth-1 clone of a ~200MB tip exposes that in seconds.
+  """
+
+  @staticmethod
+  def _result(url, median_ms):
+    return ProbeResult(url=url, ok=True, median_ms=median_ms, samples=[median_ms], error="")
+
+  def test_a_latency_winner_that_cannot_transfer_is_skipped(self):
+    import openpilot.sunnypilot.system.updated.git_proxy as mod
+
+    official = "https://cnb.cool/x/y.git"
+    fast_dud = f"https://slow.example.dev/{official}"
+    ranked = [(self._result(fast_dud, 300), "https://slow.example.dev/"),
+              (self._result(official, 1200), "")]
+
+    def fake_throughput(url, cwd=None, budget_s=mod.VERIFY_BUDGET_S):
+      return url == official  # the fast-responding proxy cannot move bytes
+
+    original = mod.throughput_ok
+    mod.throughput_ok = fake_throughput
+    try:
+      picked = mod.verify_ranked(ranked, ".")
+    finally:
+      mod.throughput_ok = original
+
+    self.assertIsNotNone(picked)
+    best, prefix = picked
+    self.assertEqual(best.url, official)
+    self.assertEqual(prefix, "")
+
+  def test_no_source_that_can_transfer_returns_none(self):
+    import openpilot.sunnypilot.system.updated.git_proxy as mod
+
+    official = "https://cnb.cool/x/y.git"
+    proxy = f"https://p.example.dev/{official}"
+    ranked = [(self._result(proxy, 300), "https://p.example.dev/"),
+              (self._result(official, 900), "")]
+
+    def fake_throughput(url, cwd=None, budget_s=mod.VERIFY_BUDGET_S):
+      return False
+
+    original = mod.throughput_ok
+    mod.throughput_ok = fake_throughput
+    try:
+      picked = mod.verify_ranked(ranked, ".")
+    finally:
+      mod.throughput_ok = original
+
+    self.assertIsNone(picked)
+
+  def test_verification_walks_at_most_the_top_candidates(self):
+    import openpilot.sunnypilot.system.updated.git_proxy as mod
+
+    official = "https://cnb.cool/x/y.git"
+    ranked = [(self._result(f"https://a.example.dev/{official}", 300), "https://a.example.dev/"),
+              (self._result(f"https://b.example.dev/{official}", 600), "https://b.example.dev/"),
+              (self._result(official, 900), "")]
+
+    probed = []
+
+    def fake_throughput(url, cwd=None, budget_s=mod.VERIFY_BUDGET_S):
+      probed.append(url)
+      return False
+
+    original = mod.throughput_ok
+    mod.throughput_ok = fake_throughput
+    try:
+      picked = mod.verify_ranked(ranked, ".", max_candidates=2)
+    finally:
+      mod.throughput_ok = original
+
+    self.assertIsNone(picked)
+    # the third candidate (official) is never reached
+    self.assertEqual(len(probed), 2)
+
+  def test_a_clone_that_times_out_is_rejected(self):
+    import subprocess
+
+    import openpilot.sunnypilot.system.updated.git_proxy as mod
+
+    class FakeTimeout(Exception):
+      pass
+
+    def fake_run(*args, **kwargs):
+      raise subprocess.TimeoutExpired(cmd="git", timeout=kwargs.get("timeout", 90))
+
+    original = mod.subprocess.run
+    mod.subprocess.run = fake_run
+    try:
+      ok = mod.throughput_ok("https://cnb.cool/x/y.git")
+    finally:
+      mod.subprocess.run = original
+
+    self.assertFalse(ok)
+
+
 if __name__ == "__main__":
   unittest.main()

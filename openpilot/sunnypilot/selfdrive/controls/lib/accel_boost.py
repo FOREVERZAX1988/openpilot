@@ -38,6 +38,13 @@ class AccelBoostSP:
     self.boost = 0.0
     self.total_boost = 0.0
 
+  def reset(self):
+    # LongitudinalPlannerSP.update() swaps self.accel_boost to this instance when the
+    # SP toggle is on; the shared reset_state path calls .reset(), so mirror AccelBoost's
+    # surface here. Clear the boost state but keep enabled/frame (params cadence/toggle).
+    self.boost = 0.0
+    self.total_boost = 0.0
+
   def update_params(self):
     self.frame += 1
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) != 0:

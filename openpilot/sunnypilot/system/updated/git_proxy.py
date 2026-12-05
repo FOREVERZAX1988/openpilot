@@ -14,10 +14,16 @@ HEAD probe picks a source that cannot actually be fetched from.
 
 Every source is sampled more than once and judged on its median, because a
 single sample on a flaky link misreports a dead source as healthy.
+
+Latency alone is not enough: a proxy can answer ls-remote quickly and still
+trickle the pack at 11KB/s, stalling a 1.2GB submodule fetch for a day. The
+ranked winner therefore also has to survive a bounded real pack transfer
+(a shallow clone of the tip) before the updater rewrites every remote to it.
 """
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -48,6 +54,16 @@ PROXY_PREFIXES = (
 
 # A source slower than this is treated as unusable rather than merely slow.
 MAX_ACCEPTABLE_MS = 15000
+
+# A latency winner that cannot move real bytes stalls the actual fetch for
+# hours: one observed proxy answered ls-remote in 300ms but trickled the
+# pack at 11KB/s. Verify the ranked winner with a bounded real pack
+# transfer before trusting it.
+VERIFY_BUDGET_S = 90
+
+# How many ranked candidates the throughput verification may walk through
+# before giving up and letting the caller keep the official remotes.
+VERIFY_MAX_CANDIDATES = 2
 
 # Samples per source. The median of these decides the winner.
 PROBE_SAMPLES = 3
@@ -207,6 +223,39 @@ def probe_source(url: str, cwd: str | None = None, samples: int = PROBE_SAMPLES,
     return ProbeResult(url=url, ok=False, median_ms=median_ms, samples=timings, error=last_error or "failed")
 
   return ProbeResult(url=url, ok=True, median_ms=median_ms, samples=timings, error="")
+
+
+def throughput_ok(url: str, cwd: str | None = None, budget_s: int = VERIFY_BUDGET_S) -> bool:
+  """Bounded real-transfer test: a shallow bare clone of the tip.
+
+  ls-remote measures reachability, not throughput - a proxy can answer
+  refs quickly and still trickle a pack at 11KB/s, which turns a
+  ~1.2GB submodule fetch into a day-long stall. A depth-1 clone of the
+  official repo moves a couple hundred MB on this fork, so finishing
+  inside the budget proves the source sustains a real download, while a
+  timeout proves it cannot.
+  """
+  base = "/data/tmp" if os.path.isdir("/data") else tempfile.gettempdir()
+  os.makedirs(base, exist_ok=True)
+  tmp_dir = tempfile.mkdtemp(prefix="git_proxy_verify_", dir=base)
+  try:
+    proc = subprocess.run(
+      ["git", "clone", "--bare", "--depth=1", "--single-branch", url, tmp_dir],
+      cwd=cwd,
+      stdout=subprocess.PIPE,
+      stderr=subprocess.STDOUT,
+      encoding="utf-8",
+      errors="replace",
+      timeout=budget_s,
+      env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"},
+    )
+    return proc.returncode == 0
+  except subprocess.TimeoutExpired:
+    return False
+  except Exception:
+    return False
+  finally:
+    shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def select_best(results: list[ProbeResult], max_ms: int = MAX_ACCEPTABLE_MS) -> ProbeResult | None:
@@ -459,6 +508,25 @@ def measure_and_select(root: str, upstream_url: str, use_proxies: bool = True,
     return None, ""
   best, prefix = ranked[0]
   return best, prefix
+
+
+def verify_ranked(ranked: list[tuple[ProbeResult, str]], root: str,
+                  max_candidates: int = VERIFY_MAX_CANDIDATES,
+                  budget_s: int = VERIFY_BUDGET_S) -> tuple[ProbeResult, str] | None:
+  """Walk the latency ranking and return the first source that moves real bytes.
+
+  The latency probe cannot see throughput, so the ranked winner is verified
+  with a bounded shallow clone before the updater rewrites every remote to
+  it. A winner that times out under a real transfer is skipped in favour of
+  the next candidate; when nothing verifies, the caller keeps the current
+  (official) remotes - a slow origin is still better than a trickling proxy.
+  """
+  for result, prefix in ranked[:max_candidates]:
+    if throughput_ok(result.url, cwd=root, budget_s=budget_s):
+      cloudlog.info(f"git_proxy: throughput verified {result.url}")
+      return result, prefix
+    cloudlog.warning(f"git_proxy: throughput verify FAILED for {result.url}; trying the next source")
+  return None
 
 
 def which_git() -> str | None:

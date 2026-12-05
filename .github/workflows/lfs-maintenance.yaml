@@ -18,6 +18,8 @@ name: Sync LFS to CNB
 # `push --all`: --all walks the full history reachable from the refs and fails
 # on any object missing locally, which a HEAD-only fetch guarantees.
 
+# Mirrors the LFS objects of upstream's tip from comma's HF bucket into sunnypilot's,
+# so lfs.py clients (devices, CI) find every object in one bucket.
 env:
   CNB_REPO: 'https://cnb.cool/mouxancnb/openpilot.git'
   HF_LFS_URL: 'https://huggingface.co/sunnypilot/sunnypilot-lfs.git/info/lfs'

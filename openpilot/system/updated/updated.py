@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import sys
 import os
 import re
 import datetime
@@ -712,7 +713,15 @@ class Updater:
     self._source_prefixes = [prefix for _, prefix in ranked]
     self._source_applied = True
 
-    best, best_prefix = ranked[0]
+    # A latency winner can still trickle bytes at 11KB/s and stall the
+    # fetch for hours; require the winner to survive a bounded real
+    # transfer before rewriting every remote to it.
+    verified = git_proxy.verify_ranked(ranked, OVERLAY_MERGED)
+    if verified is None:
+      cloudlog.warning("git_proxy: no source could move real bytes; keeping the current remotes")
+      return False
+
+    best, best_prefix = verified
     if best_prefix:
       reserve = len(ranked) - 1
       cloudlog.info(f"git_proxy: using proxy {best_prefix} ({best.median_ms}ms), {reserve} more source(s) in reserve")

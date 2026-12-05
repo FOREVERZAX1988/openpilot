@@ -1,10 +1,7 @@
 import colorsys
 import numpy as np
 import raylib_nb as rl
-from openpilot.cereal import messaging
-from opendbc.car.structs import car
 from dataclasses import dataclass, field
-from openpilot.common.params import Params
 from openpilot.selfdrive.locationd.calibrationd import HEIGHT_INIT
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app, FontWeight
@@ -95,7 +92,6 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     Widget.__init__(self)
     ChevronMetrics.__init__(self)
     ModelRendererSP.__init__(self)
-    self._longitudinal_control = False
     self._lane_line_probs = np.zeros(4, dtype=np.float32)
     self._road_edge_stds = np.zeros(2, dtype=np.float32)
     self._lead_vehicles = [LeadVehicle(), LeadVehicle()]
@@ -106,6 +102,8 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     # Tire-track overlay (cp parity, CarrotTireTrajectory): refresh in the 60-frame param block.
     self._carrot_tire_trajectory = 0
     self._tire_font = gui_app.font(FontWeight.BOLD)
+    self._path_half_width = 0.9  # m
+
     # Initialize ModelPoints objects
     self._path = ModelPoints()
     self._lane_lines = [ModelPoints() for _ in range(4)]
@@ -115,7 +113,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     # Transform matrix (3x3 for car space to screen space)
     self._car_space_transform = np.zeros((3, 3), dtype=np.float32)
     self._transform_dirty = True
-    self._clip_region = None
+    self._clip_region = rl.Rectangle(0, 0, 0, 0)
 
     self._path_gradient = Gradient(
       start=(0.0, 1.0),  # Bottom of path
@@ -123,11 +121,6 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       colors=[],
       stops=[],
     )
-
-    # Get longitudinal control setting from car parameters
-    if car_params := Params().get("CarParams"):
-      cp = messaging.log_from_bytes(car_params, car.CarParams)
-      self._longitudinal_control = cp.openpilotLongitudinalControl
 
   def set_transform(self, transform: np.ndarray):
     self._car_space_transform = transform.astype(np.float32)
@@ -140,8 +133,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     sm = ui_state.sm
 
     # Check if data is up-to-date
-    if (sm.recv_frame["extrinsicsCalibration"] < ui_state.started_frame or
-        sm.recv_frame["modelV2"] < ui_state.started_frame):
+    if not ui_state.received_since_started("extrinsicsCalibration") or not ui_state.received_since_started("modelV2"):
       return
 
     # Set up clipping region
@@ -158,14 +150,12 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       self._preview = ui_state.params.get_bool("IsOnroadPreview")
       self._carrot_tire_trajectory = ui_state.params.get_int("CarrotTireTrajectory")
     self._counter += 1
-
-    if sm.updated['carParams']:
-      self._longitudinal_control = sm['carParams'].openpilotLongitudinalControl
+    self._path_half_width = self._get_path_half_width()
 
     model = sm['modelV2']
     radar_state = sm['radarState'] if sm.valid['radarState'] else None
     lead_one = radar_state.leadOne if radar_state else None
-    render_lead_indicator = self._longitudinal_control and radar_state is not None
+    render_lead_indicator = ui_state.long_ready and radar_state is not None
 
     # Update model data when needed
     model_updated = sm.updated['modelV2']
@@ -261,13 +251,13 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
     path_points = extend_polyline(self._path.raw_points, max_distance) if self._preview else self._path.raw_points
     max_idx = self._get_path_length_idx(path_points[:, 0], max_distance)
     self._path.projected_points = self._map_line_to_polygon(
-      path_points, self._get_path_half_width(), self._path_offset_z, max_idx, max_distance, allow_invert=False
+      path_points, self._path_half_width, self._path_offset_z, max_idx, max_distance, allow_invert=False
     )
 
     self._update_path_gradient()
 
   def _update_path_gradient(self):
-    if not self._longitudinal_control:
+    if not ui_state.long_ready:
       return
 
     path_pts = self._path.projected_points + self._draw_offset()
@@ -361,7 +351,7 @@ class ModelRenderer(Widget, ChevronMetrics, ModelRendererSP):
       self.rainbow_path.draw_rainbow_path(self._rect, self._path)
       return
 
-    if not self._longitudinal_control:
+    if not ui_state.long_ready:
       draw_polygon(self._rect, self._path.projected_points, gradient=STOCK_PATH_GRADIENT)
     elif len(self._path_gradient.colors) > 1:
       draw_polygon(self._rect, self._path.projected_points, gradient=self._path_gradient)

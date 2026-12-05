@@ -23,7 +23,7 @@ class CommaApi:
       resp_json = resp.json()
       if isinstance(resp_json, dict) and resp_json.get('error'):
         if resp.status_code in [401, 403]:
-          raise UnauthorizedError('Unauthorized. Authenticate with openpilot/tools/lib/auth.py')
+          raise UnauthorizedError('Unauthorized. Authenticate with op auth')
 
         e = APIError(str(resp.status_code) + ":" + resp_json.get('description', str(resp_json['error'])))
         e.status_code = resp.status_code
@@ -37,7 +37,7 @@ class CommaApi:
     return self.request('POST', endpoint, **kwargs)
 
 class APIError(Exception):
-  pass
+  status_code: int
 
 class UnauthorizedError(Exception):
   pass

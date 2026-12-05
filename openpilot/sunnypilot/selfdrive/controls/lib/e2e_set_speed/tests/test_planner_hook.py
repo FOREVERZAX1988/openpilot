@@ -54,8 +54,22 @@ def planner_sm():
   return sm
 
 
-def run_planner(enabled: bool, frames: int = 200) -> LongitudinalPlanner:
+class FixedBoost(AccelBoost):
+  """upstream's boost as a constant on the model's accel"""
+  def __init__(self, boost: float):
+    super().__init__()
+    self.boost = boost
+
+  def reset(self):
+    pass
+
+  def update(self, sm, output_a_target_e2e, curve_offset):
+    return output_a_target_e2e + self.boost
+
+
+def run_planner(enabled: bool, frames: int = 200, boost: float = 0.1) -> LongitudinalPlanner:
   planner = build_planner()
+  planner.accel_boost = FixedBoost(boost)
   no_lead_mpc(planner.mpc)
   planner.e2e_set_speed = E2ESetSpeedController(params=FakeParams(ExperimentalModeSetSpeed=enabled))
   sm = planner_sm()

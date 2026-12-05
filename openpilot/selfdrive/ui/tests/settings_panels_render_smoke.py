@@ -112,7 +112,7 @@ class _FakeUiState:
     self.initial_cruise_speed = 0  # InitialCruiseSpeedKph default
     self.always_offroad = False
     self.status = 0
-    self.started_frame = 0
+    self._started_frame = 0
     self.started_time = 0.0
     self._experimental_mode_setting = False
     self.prime_state = _AnyAttr()
@@ -219,7 +219,13 @@ def install() -> None:
   ui_mod.device = _FakeDevice()
   ui_mod.ChestnutState = ChestnutState
   ui_mod.PrimeState = _AnyAttr
-  ui_mod.UIStatus = _AnyAttr  # mici cameraview imports it; panels never construct it
+  class _UIStatusStub(_enum.Enum):
+    DISENGAGED = 'disengaged'
+    ENGAGED = 'engaged'
+    OVERRIDE = 'override'
+    LAT_ONLY = 'lat_only'
+    LONG_ONLY = 'long_only'
+  ui_mod.UIStatus = _UIStatusStub  # mici/onroad/status.py does tuple(UIStatus)
   sys.modules["openpilot.selfdrive.ui.ui_state"] = ui_mod
 
   sys.modules["pyray"] = build_fake_pyray()
@@ -325,6 +331,10 @@ def install() -> None:
         raise AttributeError(name)
       # nested struct access (DeviceState.NetworkType) yields another stub
       return _CapnpEnumStub()
+
+    def __int__(self):
+      # personality_button.py does int(log.LongitudinalPersonality.aggressive)
+      return 0
 
   cereal_log = types.ModuleType("openpilot.cereal.log")
   cereal_log.EventName = _CapnpEnumStub()

@@ -242,11 +242,11 @@ class PipSideCamera(Widget):
     """Blind-spot state for a vehicle side, carrot hints included."""
     sm = ui_state.sm
     car_blind = False
-    if sm.valid.get("carState", False) and sm.recv_frame["carState"] >= ui_state.started_frame:
+    if sm.valid.get("carState", False) and sm.recv_frame["carState"] >= ui_state._started_frame:
       car_state = sm["carState"]
       car_blind = bool(car_state.leftBlindspot) if side == "left" else bool(car_state.rightBlindspot)
     carrot_hint = False
-    if sm.valid.get("carStateSP", False) and sm.recv_frame["carStateSP"] >= ui_state.started_frame:
+    if sm.valid.get("carStateSP", False) and sm.recv_frame["carStateSP"] >= ui_state._started_frame:
       car_state_sp = sm["carStateSP"]
       carrot_hint = bool(car_state_sp.carrotLeftBlindHint) if side == "left" else bool(car_state_sp.carrotRightBlindHint)
     return car_blind or carrot_hint
@@ -265,7 +265,7 @@ class PipSideCamera(Widget):
       return []
 
     sm = ui_state.sm
-    if not sm.valid.get("carState", False) or sm.recv_frame["carState"] < ui_state.started_frame:
+    if not sm.valid.get("carState", False) or sm.recv_frame["carState"] < ui_state._started_frame:
       return []
 
     car_state = sm["carState"]

@@ -83,7 +83,7 @@ void can_send_thread(Panda *panda, Panda *aux_panda, bool dual_can, bool fake_se
   subscriber->setTimeout(100);
 
   // run as fast as messages come in
-  while (!do_exit && check_connected(panda)) {
+  while (!do_exit) {
     std::unique_ptr<Message> msg(subscriber->receive());
     if (!msg) {
       continue;
@@ -118,11 +118,12 @@ void can_send_thread(Panda *panda, Panda *aux_panda, bool dual_can, bool fake_se
 void can_recv(Panda *panda, PubMaster *pm, uint8_t src_offset = 0U) {
   std::vector<can_frame> raw_can_data;
   {
-    bool comms_healthy = panda->can_receive(raw_can_data);
+    raw_can_data.clear();
+    bool valid = panda->can_receive(raw_can_data);
 
     MessageBuilder msg;
     auto evt = msg.initEvent();
-    evt.setValid(comms_healthy);
+    evt.setValid(valid);
     auto canData = evt.initCan(raw_can_data.size());
     for (size_t i = 0; i < raw_can_data.size(); ++i) {
       canData[i].setAddress(raw_can_data[i].address);
@@ -318,7 +319,6 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
   // build msg
   MessageBuilder msg;
   auto evt = msg.initEvent();
-  evt.setValid(panda->comms_healthy());
 
   auto ps = evt.initPeripheralState();
   ps.setPandaType(panda->hw_type);
@@ -338,14 +338,6 @@ void process_panda_state(Panda *panda, Panda *peripheral_panda, PubMaster *pm, b
   if (!ignition_opt) {
     LOGE("Failed to get ignition_opt");
     return;
-  }
-
-  // check if we should have pandad reconnect
-  if (!ignition_opt.value()) {
-    if (!panda->comms_healthy()) {
-      LOGE("Reconnecting, communication to panda not healthy");
-      do_exit = true;
-    }
   }
 
   panda->send_heartbeat(engaged, engaged_mads);
@@ -474,7 +466,7 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
   bool always_offroad = false;
 
   // Main loop: receive CAN first, then process lower priority panda and peripheral state.
-  while (!do_exit && check_connected(panda)) {
+  while (!do_exit) {
     can_recv(panda, &pm);
 
     // Process peripheral state at 20 Hz

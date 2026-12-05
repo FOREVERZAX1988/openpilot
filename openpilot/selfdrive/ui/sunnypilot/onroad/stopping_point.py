@@ -96,7 +96,7 @@ class StoppingPointRenderer(Widget):
     sm = ui_state.sm
     if not sm.valid.get("longitudinalPlanSP", False):
       return False
-    if sm.recv_frame["longitudinalPlanSP"] < ui_state.started_frame:
+    if sm.recv_frame["longitudinalPlanSP"] < ui_state._started_frame:
       return False
     plan_sp = sm["longitudinalPlanSP"]
     return int(getattr(plan_sp, "signalAssistAction", 0)) == SIGNAL_ASSIST_RED
@@ -110,7 +110,7 @@ class StoppingPointRenderer(Widget):
     estimate. Braking comfortably starts around 0.6 m/s^2; standstill shows 0.
     """
     sm = ui_state.sm
-    if not sm.valid.get("carState", False) or sm.recv_frame["carState"] < ui_state.started_frame:
+    if not sm.valid.get("carState", False) or sm.recv_frame["carState"] < ui_state._started_frame:
       return 0.0
     car_state = sm["carState"]
     if car_state.standstill:
