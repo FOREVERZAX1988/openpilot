@@ -259,6 +259,12 @@ class SubMaster:
         continue
 
       s = msg.which()
+      # Ignore messages this SubMaster did not subscribe to. A stale publisher
+      # (e.g. a native daemon built against the pre-20.7 schema still tagging
+      # liveLocationKalman as @72, now named liveLocationKalmanDEPRECATED)
+      # otherwise raises KeyError here and kills the whole daemon.
+      if s not in self.freq_tracker:
+        continue
       self.seen[s] = True
       self.updated[s] = True
 

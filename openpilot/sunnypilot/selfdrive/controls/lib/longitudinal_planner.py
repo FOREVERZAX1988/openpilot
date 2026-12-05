@@ -785,7 +785,13 @@ class LongitudinalPlannerSP:
   def _update_curve_speed(self) -> None:
     # with Smart Cruise Control vision on, curve slowdown is its job, not upstream's e2e curve offset
     scc_curves = self.scc.vision.enabled and self.openpilot_longitudinal
-    if scc_curves != isinstance(self.curve_speed, NoCurveSpeed):
+    # The 20.7 merge dropped curve_speed initialization: upstream's
+    # LongitudinalPlanner.__init__ sets self.dt *after* calling into this
+    # class, so initializing here on first use is the only order-independent
+    # option. Without this, plannerd crashed on its first update() with
+    # AttributeError: 'LongitudinalPlanner' object has no attribute 'curve_speed'.
+    curve_speed = getattr(self, 'curve_speed', None)
+    if curve_speed is None or scc_curves != isinstance(curve_speed, NoCurveSpeed):
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
   def update(self, sm: messaging.SubMaster) -> None:
