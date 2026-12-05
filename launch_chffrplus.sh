@@ -1273,6 +1273,14 @@ launch() {
   fi
 
   cd openpilot/system/manager
+  # The prebuilt marker only means "the last build succeeded". If an OTA
+  # artifact carry only half-landed (marker kept, pandad binary whiteouted),
+  # pandad.py crashloops with FileNotFoundError './pandad' and the car cannot
+  # engage. Verify the essential artifact before trusting the marker.
+  if [ -f "$DIR/prebuilt" ] && [ ! -x "$DIR/openpilot/selfdrive/pandad/pandad" ]; then
+    echo "[build] prebuilt marker present but pandad binary missing, forcing rebuild"
+    rm -f "$DIR/prebuilt"
+  fi
   if [ ! -f "$DIR/prebuilt" ]; then
     if ! ./build.py; then
       echo "[warn] build.py failed, UI resources may be missing"
