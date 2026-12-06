@@ -34,8 +34,16 @@ def main():
   # carrotManSP / carrotNaviSP / navInstructionCarrotSP are only
   # published while CarrotEnabled is on, so they must not fail all_checks
   # when that daemon is absent.
+  # vehicleParameters is health-ignored here although plannerd does read its
+  # data (steeringAngleDeg - angleOffsetDeg): paramsd publishes on every
+  # deviceMotion frame, so a camerad/sensord hiccup coupled into this feed's
+  # frequency window and — via msg.valid = sm.all_checks() on both planner
+  # outputs — cascaded into a spurious selfdrived commIssue with no planning
+  # fault. Real paramsd failure stays covered by selfdrived's own
+  # vehicleParameters alive+valid gates (plus paramsdTemporaryError), which
+  # this does not touch.
   ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", "carrotManSP", "carrotNaviSP",
-                     "navInstructionCarrotSP", gps_location_service]
+                     "navInstructionCarrotSP", gps_location_service, "vehicleParameters"]
 
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP, CP_SP)

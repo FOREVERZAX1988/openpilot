@@ -827,7 +827,11 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.NO_ENTRY: NoEntryAlert("自驾车进程滞后：请重启设备"),
   },
 
-  # Thrown when manager detects a service exited unexpectedly while driving
+  # Thrown when manager detects a service exited unexpectedly while driving.
+  # Normally unreachable: manager reaps and restarts a dead process within one
+  # loop, before its managerState pass publishes, so the published frame
+  # already reflects the restarted process - the death frame only slips
+  # through in a millisecond-level race window.
   EventName.processNotRunning: {
     ET.NO_ENTRY: process_not_running_alert,
     ET.SOFT_DISABLE: soft_disable_alert("进程未运行"),

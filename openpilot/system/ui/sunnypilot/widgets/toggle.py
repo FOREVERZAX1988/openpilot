@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 import raylib_nb as rl
 from openpilot.common.params import Params
+from openpilot.sunnypilot.common.safety_guards import is_ui_write_allowed_onroad
 from openpilot.system.ui.lib.application import MousePos
 from openpilot.system.ui.widgets.toggle import Toggle
 from openpilot.system.ui.sunnypilot.lib.styles import style
@@ -30,6 +31,12 @@ class ToggleSP(Toggle):
   def _handle_mouse_release(self, mouse_pos: MousePos):
     super()._handle_mouse_release(mouse_pos)
     if self._enabled and self.param_key:
+      if not is_ui_write_allowed_onroad(self.param_key, self.params.get_bool("IsOnroad")):
+        # the base class already flipped the visual state; snap it back to the
+        # persisted value so the toggle does not show a state that was refused
+        self._state = self.params.get_bool(self.param_key)
+        self._target = 1.0 if self._state else 0.0
+        return
       self.params.put_bool(self.param_key, self._state)
 
   def _render(self, rect: rl.Rectangle):

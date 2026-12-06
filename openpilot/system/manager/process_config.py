@@ -185,16 +185,45 @@ def enable_cluster_hud(started: bool, params: Params, CP: car.CarParams) -> bool
   # handles device checks internally.
   return cluster_hud_active(params)
 
+# Latched EnableRadarTracks decision, shared by the complementary
+# radar_tracks_enabled / radar_tracks_disabled gates. Re-read only while the
+# car is offroad (or on manager boot, before the first started pass): an
+# onroad write - server API, settings UI, adb, anything - must NOT re-evaluate
+# these gates mid-drive, because the manager would swap radard for
+# radard_dpath+radarcan (or back) on its next loop and the replacement's
+# python startup blows straight through radarState's 0.5 s alive window,
+# raising a spurious commIssue disengage. Latching makes every write path
+# lazy: it lands on the next offroad period, by construction, regardless of
+# which of the many write surfaces was used.
+_RADAR_TRACKS_LATCH: bool | None = None
+
+
+def _radar_tracks_latched(started: bool, params: Params) -> bool:
+  global _RADAR_TRACKS_LATCH
+  if not started or _RADAR_TRACKS_LATCH is None:
+    _RADAR_TRACKS_LATCH = params.get_bool("EnableRadarTracks")
+  return _RADAR_TRACKS_LATCH
+
+
 def radar_tracks_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
   """Carrot radar stack: radarcan (CAN -> liveTracks) and the dPath radard.
 
   Off by default - upstream radard/card keep publishing radarTracks, so the
-  stock path is untouched unless EnableRadarTracks is on.
+  stock path is untouched unless EnableRadarTracks is on. The decision is
+  latched while started (see _radar_tracks_latched): an onroad write takes
+  effect on the next offroad period, never mid-drive.
   """
-  return started and params.get_bool("EnableRadarTracks")
+  # Evaluate the latch unconditionally: `started and _radar_tracks_latched(...)`
+  # would short-circuit while offroad and never refresh the latch, so an onroad
+  # write would stay frozen until a manager restart instead of the next offroad.
+  latched = _radar_tracks_latched(started, params)
+  return started and latched
 
 def radar_tracks_disabled(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return started and not params.get_bool("EnableRadarTracks")
+  # Complementary gate of radar_tracks_enabled; both MUST consult the same
+  # latch so the swap is decided once per offroad period, not per gate.
+  latched = _radar_tracks_latched(started, params)
+  return started and not latched
 
 def signal_color_observer(started: bool, params: Params, CP: car.CarParams) -> bool:
   """Signal-light observation trial; opt-in through a local artifact install."""
