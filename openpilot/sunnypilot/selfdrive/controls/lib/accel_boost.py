@@ -38,6 +38,14 @@ class AccelBoostSP:
     self.boost = 0.0
     self.total_boost = 0.0
 
+  def reset(self):
+    # LongitudinalPlanner.update() calls accel_boost.reset() on every
+    # reset_state (lead gone / disengage). This instance replaces the base
+    # AccelBoost when AccelBoostSP is enabled, so it must honor the same
+    # interface. Clear only the accumulated boost - never "enabled", which
+    # is owned by Params. Clearing can only reduce requested accel.
+    self.boost = self.total_boost = 0.0
+
   def update_params(self):
     self.frame += 1
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) != 0:
