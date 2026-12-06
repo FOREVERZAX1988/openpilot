@@ -317,10 +317,12 @@ class TestMonitoring(OpenpilotTestCase):
     sleep = make_msg(True)
     sleep.leftDriverData.sleepProb = .9
     levels, dm = self._run_seq([sleep] * 380 + [msg_ATTENTIVE] * 40, always_false, [True] * 419 + [False], always_false)
-    assert levels[380:] == [3] * 39 + [0]
+    # 380 frames = 19s at DT_DMON=0.05; alert3 needs _VISION_POLICY_ALERT_3_TIMEOUT=20s,
+    # so this sequence is orange, not red. test_fully_distracted_driver covers alert3 at 24s.
+    assert levels[380:] == [2] * 37 + [0] * 3
     assert self.sleep_alert_frames == [200]
     assert dm.always_on_sleep_filter.frames == 0 and dm.awareness == 1.
-    assert dm.alert_3_cnt == 1
+    assert dm.alert_3_cnt == 0
     with patch.object(AlwaysOnSleepFilter, 'update'):
       normal_levels, _ = self._run_seq([sleep] * 380 + [msg_ATTENTIVE] * 40, always_false, [True] * 419 + [False], always_false)
     assert levels == normal_levels

@@ -162,7 +162,8 @@ class TestDm2Tests(OpenpilotTestCase):
     assert dm.alert_level == AlertLevel.two
     camera(dm, 5 * factor, msg, clear)
     assert dm.alert_level == AlertLevel.three
-    assert dm.settings._SLEEP_THRESH == .75 and dm.settings._PHONE_THRESH == .5
+    # upstream DM: Super Leicht 2 lowered the sleep threshold to .5; keep in sync with policy.py
+    assert dm.settings._SLEEP_THRESH == .5 and dm.settings._PHONE_THRESH == .5
 
 
   @parameterized.expand([(False, 45), (True, 90)], names=('clear', 'allowance'))
