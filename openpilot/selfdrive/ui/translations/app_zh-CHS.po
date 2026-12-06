@@ -9379,3 +9379,220 @@ msgstr "恢复中..."
 #: openpilot/system/ui/mici_setup.py
 msgid "slide to install\nopenpilot"
 msgstr "滑动以安装\nopenpilot"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "In aggressive mode, sunnypilot will follow lead cars closer and more confidently accelerate towards the max speed. Relaxed lets the driving model decide your speed, regardless of max speed. Relaxed is recommended. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr "激进模式下，sunnypilot 会更贴近前车，并更有信心地加速至最高速度。放松模式下，驾驶模型将自行决定车速，不受最高速度限制，推荐使用放松模式。在支持的车型上，可通过方向盘车距按钮循环切换驾驶风格。"
+
+# 20.7 merge: concatenated description strings (mici settings)
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. The center line turns blue as it nudges; Lane Center UI in Visuals adds a gauge."
+msgstr "在模型自身转向的基础上，向车道中心施加柔和的居中辅助，车道线清晰时力度更强，遇到障碍物时会让行。辅助生效时中心线变蓝；在“视觉”中的车道居中界面可显示量表。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Alpha. Nudges the car toward the middle of the lane.\nStronger when the lane lines are clear. Yields around obstacles.\nThe center line turns blue as it nudges."
+msgstr "实验功能。将车辆向车道中央轻推。\n车道线清晰时力度更强，遇到障碍物时会让行。\n辅助生效时中心线变蓝。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Assist: when the limit changes, press - or + to set your speed to match.\nInfo and warn show the sign on a comma 3X only."
+msgstr "辅助：限速变化时，按 - 或 + 将车速调整为一致。\n提示与警告仅在 comma 3X 上显示标志。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Auto follows the limit your car shows, and the map where it shows none.\nThe map also slows you before a lower limit ahead.\nCar or map uses only that one."
+msgstr "自动采用车辆显示的限速；车辆无显示时采用地图限速。\n地图还会在前方限速降低时提前减速。\n车辆或地图，仅采用其中一方的数据。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Below this speed, push the wheel to change lanes.\nAbove it, the car changes lanes itself.\nOff: no push needed at any speed."
+msgstr "低于此速度时，需拨动方向盘才能变道。\n高于此速度时，车辆自动变道。\n关闭：任何速度下都无需拨动。"
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
+msgid "Below this speed, push the wheel to change lanes. Above it, the car changes lanes by itself. Off: no push needed at any speed."
+msgstr "低于此速度时，需拨动方向盘才能变道。高于此速度时，车辆自动变道。关闭：任何速度下都无需拨动。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Blocks a lane change toward a road edge the model sees.\nSilent shows the alert without the chime."
+msgstr "模型识别到目标侧有道路边缘时，阻止变道。\n静音模式仅显示提示，不响铃。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Chimes when the light you're stopped at turns green with no car ahead.\nOnly while cruise is not engaged. Check the road before you go."
+msgstr "停车等红灯时，若前方无车且灯变绿，则发出提示音。\n仅在巡航未激活时生效。出发前请先观察路况。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Chimes when you're stopped and the car ahead pulls away.\nOnly while cruise is not engaged. Check the road before you go."
+msgstr "停车时若前车起步驶离，则发出提示音。\n仅在巡航未激活时生效。出发前请先观察路况。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Choose the driving model. Small models run on the comma.\nBig models run on a Chestnut or over Jetlink."
+msgstr "选择驾驶模型。小模型在 comma 设备本地运行。\n大模型在 Chestnut 设备上或通过 Jetlink 运行。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Connects to sunnylink for backups, map downloads and remote settings.\nOff stops all sunnylink requests."
+msgstr "连接 sunnylink 以使用备份、地图下载和远程设置。\n关闭后将停止所有 sunnylink 请求。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Deletes downloaded models to free up space.\nYour selected small and big models are kept."
+msgstr "删除已下载的模型以释放空间。\n您已选择的小模型和大模型会保留。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Draws the driving path as a rainbow.\nIt does not change how the car drives."
+msgstr "将行驶路径绘制为彩虹色。\n不会改变车辆的实际驾驶方式。"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Enable to use sunnypilot driver assistance.\nDisable to use your car's stock driver assistance."
+msgstr "开启以使用 sunnypilot 驾驶辅助。\n关闭以使用您车辆的原厂驾驶辅助。"
+
+#: openpilot/selfdrive/ui/layouts/settings/firehose.py
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card.\n\n\nFrequently Asked Questions\n\nDoes it matter how or where I drive? Nope, just drive as you normally would.\n\nDo all of my segments get pulled in Firehose Mode? No, we selectively pull a subset of your segments.\n\nWhat's a good USB-C adapter? Any fast phone or laptop charger should be fine.\n\nDoes it matter which software I run? Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr "为获得最佳效果，请将设备带回室内，每周连接质量可靠的 USB-C 适配器并接入 Wi-Fi。\n\n若设备连接了热点或不限流量 SIM 卡，消防水带模式也可在行驶中工作。\n\n\n常见问题\n\n驾驶方式或地点有影响吗？没有，像平常一样驾驶即可。\n\n消防水带模式会上传我的所有路段吗？不会，我们会有选择地抽取部分路段。\n\n什么样的 USB-C 适配器合适？任何快充手机或笔记本充电器都可以。\n\n运行的软件版本有影响吗？有，只有上游 openpilot（及特定分支）的数据可用于训练。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Gives big models the small models' steering smoothing.\nCan calm small side-to-side wiggles on straight roads."
+msgstr "让大模型具备小模型的转向平滑效果。\n可缓解直路上轻微的左右摆动。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "How long settings stay open without a touch.\nOffroad, the screen then turns off, or the screen saver starts.\nDefault keeps the stock timing."
+msgstr "无触摸操作时设置界面保持打开的时间。\n离路状态下，超时后屏幕熄灭或启动屏保。\n默认保留原厂计时。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "How much steering friction the controller pushes through first.\nHigher values add more torque for small corrections."
+msgstr "控制器需先克服的转向摩擦量。\n数值越高，小幅修正时的扭矩越大。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings/settings.py
+msgid "Keeps the device offroad while the car is on, so zoompilot won't engage.\nSettings that need the car off can be changed."
+msgstr "车辆通电时让设备保持离路状态，zoompilot 不会激活。\n可更改需要车辆断电才能调整的设置。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Lateral acceleration factor: how much the car turns per unit of torque.\nHigher values steer with less torque."
+msgstr "横向加速度系数：每单位扭矩对应的转向量。\n数值越高，所需转向扭矩越小。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Learns how your car steers as you drive and tunes to match.\nIt learns each speed range separately."
+msgstr "在您驾驶时学习车辆的转向特性并自动调校匹配。\n会分别学习各个速度区间。"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Let the driving model control gas and brakes.\nIncludes stopping for red lights and stop signs.\nSet speed is a maximum, not a target.\nThese are alpha features. Expect mistakes.\nThe path colors show acceleration and braking."
+msgstr "由驾驶模型控制油门和刹车。\n包括红灯和停车标志前停车。\n设定速度为上限，而非目标车速。\n这些是实验功能，可能出现失误。\n路径颜色表示加速和制动。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "Lets zoompilot control the gas and brakes instead of stock cruise.\nThis may turn off Automatic Emergency Braking (AEB)."
+msgstr "让 zoompilot 接管油门和刹车，替代原厂巡航。\n这可能会关闭自动紧急制动（AEB）。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Lets zoompilot steer while cruise control is off.\nWhen off, steering and cruise engage and disengage together."
+msgstr "允许 zoompilot 在巡航关闭时仍可转向。\n关闭时，转向与巡航同时激活和退出。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Live learns how long your car takes to respond to steering, as stock openpilot does.\nA number is a fixed software delay instead. Default is live."
+msgstr "像原厂 openpilot 一样，实时学习车辆对转向的响应时间。\n填写数值则改为固定的软件延迟。默认为实时学习。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Looks ahead at planned steering to reduce sudden corrections.\nThe wheel moves more smoothly through turns."
+msgstr "预判规划中的转向，减少突然的修正。\n转弯时方向盘转动更平顺。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Makes lane changes slower and smoother.\nOff is stock. Every other pace is slower."
+msgstr "让变道更缓慢、更平顺。\n关闭为原厂表现，其余档位均更慢。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Neural Network Lateral Control.\nSteers with a neural network instead of the torque controller."
+msgstr "神经网络横向控制。\n使用神经网络而非扭矩控制器来转向。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Nudge: signal, then push the wheel to change lanes.\nNudgeless: signal and the car changes lanes itself.\nOff: the car never changes lanes for you."
+msgstr "轻拨：打灯后拨动方向盘变道。\n免拨：打灯后车辆自动变道。\n关闭：车辆不会为您自动变道。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Play the green light and lead depart chimes even while cruise is engaged\nand holding at a standstill. Without it they only chime while cruise\nis off. Check the road before you go."
+msgstr "即使巡航已激活且处于静止状态，也播放绿灯与前车驶离提示音。\n关闭时，仅在巡航未激活时提示。出发前请先观察路况。"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Record microphone audio while driving.\nAudio is included in dashcam videos in sunnylink."
+msgstr "行驶时录制麦克风音频。\n音频会包含在 sunnylink 的行车记录视频中。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Restores your settings from your last sunnylink backup.\nRestart to apply them."
+msgstr "从最近的 sunnylink 备份恢复您的设置。\n重启后生效。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Runs big models on a computer or phone plugged into the comma.\nUSB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\nTurns off ADB. The small model drives until the big model is ready."
+msgstr "在连接 comma 的电脑或手机上运行大模型。\nMac、Jetson、Linux PC 或 Android 用 USB；iPhone 或 iPad 用 iOS。\n会关闭 ADB。大模型就绪前由小模型驾驶。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "Screen brightness while driving, after the brightness delay.\nAuto (dark) lets auto brightness go dimmer.\nAlerts brighten the screen again."
+msgstr "亮度延时结束后，行驶中的屏幕亮度。\n自动（暗）允许自动亮度进一步变暗。\n告警时屏幕会重新变亮。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Self-tune learns from fewer samples.\nIt accepts values further from the car's defaults."
+msgstr "自调校使用更少的样本进行学习。\n可接受与车辆默认值差距更大的数值。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Setting or resuming a cruise speed also turns steering on.\nSteering then stays on until you switch it off or turn off the car."
+msgstr "设定或恢复巡航速度时同时开启转向。\n此后转向保持开启，直到您手动关闭或熄火。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Shifts where the model thinks the camera sits.\nPositive moves the car left, negative right."
+msgstr "调整模型认为摄像头所处的位置。\n正值使车辆视觉中心左移，负值右移。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Shows a QR code to sponsor sunnypilot, the project behind sunnylink.\nSponsors get early access to new sunnylink features."
+msgstr "显示二维码，用于赞助 sunnypilot（sunnylink 背后的项目）。\n赞助者可提前体验 sunnylink 新功能。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Slows for curves in map data, then resumes your set speed.\nDownload maps in sunnylink first."
+msgstr "根据地图数据在弯道前减速，之后恢复到设定车速。\n请先在 sunnylink 中下载地图。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Slows for curves the camera sees, then resumes your set speed.\nWorks alone or with slow for curves: map."
+msgstr "根据摄像头识别到的弯道减速，之后恢复到设定车速。\n可单独使用，也可与“地图弯道减速”同时使用。"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Standard is recommended.\nAggressive follows closer, with firmer gas and braking.\nRelaxed leaves more space.\nUse the steering wheel distance button on supported cars."
+msgstr "推荐使用标准模式。\n激进模式跟车更近，加速与制动更果断。\n放松模式保持更大车距。\n支持的车型可用方向盘车距按钮切换。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Steers with torque control, using zoompilot's tunes.\nThe tune version, self tune and custom tune settings need it on."
+msgstr "使用扭矩控制转向，采用 zoompilot 的调校。\n调校版本、自调校和自定义调校设置均需开启此功能。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Steers with your values at every speed, ignoring self-tune.\nChanges apply within a few seconds, even while driving."
+msgstr "在所有速度下均使用您设定的数值转向，忽略自调校。\n更改会在几秒内生效，行驶中也可调整。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "The driving model often cruises below your set speed and follows farther back.\nThis drives toward them whenever the model holds back.\nThe model still makes every slowdown.\nLong press home or hold the distance button to switch it."
+msgstr "驾驶模型常以低于设定车速巡航，且跟车距离较远。\n当模型刻意保守时，此功能会主动拉近跟车距离。\n所有减速仍由模型决定。\n长按主页或长按车距按钮可切换。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "The wheel's TJA button becomes the only steering switch.\nThe MRCC button then only controls cruise.\nTurn on only if your car has the button."
+msgstr "方向盘上的 TJA 按钮将成为唯一的转向开关。\n此时 MRCC 按钮仅控制巡航。\n仅当您的车辆配有该按钮时才开启。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Time between your signal and the lane change.\nInstant starts as soon as you signal."
+msgstr "打转向灯到开始变道之间的时间。\n立即模式在打灯瞬间即开始变道。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Turning cruise on with its on/off button also turns steering on.\nCars without a lane keep button need this on to steer."
+msgstr "用开/关按钮开启巡航时，同时开启转向。\n没有车道保持按钮的车型需开启此项才能转向。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Uploads your driving data to sunnylink servers.\nA test for the highest sponsor tiers. It does nothing for you yet."
+msgstr "将您的驾驶数据上传到 sunnylink 服务器。\n这是面向最高赞助等级的测试功能，目前对您没有实际作用。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Use your own lateral acceleration and friction as the starting tune.\nSelf-tune still learns from there unless manual realtime is on."
+msgstr "以您自己的横向加速度和摩擦值作为起始调校。\n除非开启手动实时，否则自调校仍会在此基础上继续学习。"
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Warn when you drift across a detected lane line.\nOnly above 31 mph (50 km/h), with no turn signal."
+msgstr "当车辆偏离识别到的车道线时发出警告。\n仅在车速高于 31 mph（50 km/h）且未打转向灯时生效。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "What steering does when you press the brake.\nRemain keeps steering. Pause resumes it when you let go.\nDisengage turns steering off."
+msgstr "踩下制动踏板时转向的行为。\n保持：继续转向。暂停：松开刹车后恢复。\n退出：关闭转向。"
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "With the blinker on below this speed, plans the turn that way.\nStops the car picking the wrong turn at a red light."
+msgstr "车速低于此值且打灯时，按转向意图规划转弯。\n可避免车辆在红灯处选错转弯方向。"
+
+#: openpilot/selfdrive/ui/layouts/settings/firehose.py
+msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr "sunnypilot 通过观察像您一样的人类驾驶来学习驾驶。\n\n消防水带模式可让您最大化上传训练数据，以改进 openpilot 的驾驶模型。数据越多，模型越大，实验模式的表现也就越好。"
