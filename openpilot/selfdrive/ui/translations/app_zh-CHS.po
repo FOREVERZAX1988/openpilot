@@ -9596,3 +9596,11 @@ msgstr "车速低于此值且打灯时，按转向意图规划转弯。\n可避�
 #: openpilot/selfdrive/ui/layouts/settings/firehose.py
 msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
 msgstr "sunnypilot 通过观察像您一样的人类驾驶来学习驾驶。\n\n消防水带模式可让您最大化上传训练数据，以改进 openpilot 的驾驶模型。数据越多，模型越大，实验模式的表现也就越好。"
+
+#: openpilot/selfdrive/ui/layouts/training_guide.py
+msgid "Next"
+msgstr "下一步"
+
+#: webui/onboarding
+msgid "Skip"
+msgstr "跳过"
