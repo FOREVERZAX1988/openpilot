@@ -661,6 +661,20 @@ class HardwareComma(HardwareBase):
       sudo_write("1000", "/sys/class/kgsl/kgsl-3d0/idle_timer")
       sudo_write("performance", "/sys/class/kgsl/kgsl-3d0/devfreq/governor")
       sudo_write("710", "/sys/class/kgsl/kgsl-3d0/max_clock_mhz")
+    else:
+      # Headless unit: the kernel splash keeps the DSI pipeline enabled (and the
+      # backlight node at a nonzero brightness) against a physically absent
+      # panel, so the display controller clocks never gate. Power the pipeline
+      # down. Only do this when the touchscreen is gone too — a panel with a
+      # glitchy touch driver must not get blanked (it still shows output).
+      _panel_backlight = Path('/sys/class/backlight/panel0-backlight')
+      if not _has_panel_touch() and _panel_backlight.is_dir():
+        try:
+          sudo_write("0", str(_panel_backlight / "brightness"))
+          sudo_write("4", str(_panel_backlight / "bl_power"))  # FB_BLANK_POWERDOWN
+          _log.info("headless: powered down DSI pipeline (no panel, no touch)")
+        except (OSError, ValueError):
+          pass
 
     # setup governors
     sudo_write("performance", "/sys/class/devfreq/soc:qcom,cpubw/governor")
