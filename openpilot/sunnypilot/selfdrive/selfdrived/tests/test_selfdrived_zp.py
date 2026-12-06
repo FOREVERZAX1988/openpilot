@@ -8,7 +8,7 @@ import unittest
 
 from openpilot.cereal import custom, log, messaging
 from opendbc.car import structs
-from openpilot.selfdrive.selfdrived.events import EVENTS, EventName, Events
+from openpilot.selfdrive.selfdrived.events import EventName, Events
 from openpilot.sunnypilot.selfdrive.car.tests.fakes import FakeParams
 from openpilot.sunnypilot.selfdrive.controls.lib.relc import RoadEdgeMode
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
@@ -224,14 +224,49 @@ class TestDistanceFarther(unittest.TestCase):
     assert sd.icbm.activations == [True, False, True]
 
 
-class TestRoadEdgeAlert(unittest.TestCase):
-  def test_silent_drops_only_the_chime(self):
-    for mode, audible in [(RoadEdgeMode.AUDIBLE, AudibleAlert.prompt), (RoadEdgeMode.SILENT, AudibleAlert.none)]:
-      with self.subTest(mode=mode):
-        sd = Selfdrived()
-        sd.params.put("RoadEdgeLaneChangeEnabled", mode)
-        for _ in range(PARAMS_READ_FRAMES):
-          sd.step()
-        alert = EVENTS_SP_ZP[EventNameSP.laneChangeRoadEdge][ET.WARNING](None, None, None, False, 0, 0)
-        assert alert.audible_alert == audible
-        assert alert.alert_size == AlertSize.small, "the on-screen alert is the same in both modes"
+# before the takeover, and after the hand-back (which engages normally but is not ours)
+NOT_OWNED = ["starting", "restored"]
+
+
+class TestStockEcuNotOwned:
+  """Before the takeover (and after a hand-back) the car is lateral-only to the driver: the
+  distance buttons change nothing and nothing is announced."""
+
+  @pytest.mark.parametrize("state", NOT_OWNED)
+  def test_buttons_change_nothing(self, state):
+    sd = Selfdrived(stock_ecu=state)
+    sd.hold_gap(1)
+    assert sd.personality == 1 and not sd.events.has(EventName.personalityChanged)
+    sd.step(farther=True)
+    sd.step()
+    assert sd.personality == 1 and not sd.events.has(EventName.personalityChanged)
+    sd.hold_gap(DISTANCE_LONG_PRESS)
+    assert sd.params.get_bool("ExperimentalModeSetSpeed") and not sd.events_sp.zp.has(EventNameZP.speedAssistSwitched)
+    assert sd.params.get("LongitudinalPersonality") is None
+
+  @pytest.mark.parametrize("state", NOT_OWNED)
+  def test_a_switch_from_the_ui_is_not_announced(self, state):
+    sd = Selfdrived(stock_ecu=state)
+    sd.params.put_bool("ExperimentalModeSetSpeed", False)
+    for _ in range(PARAMS_READ_FRAMES):
+      sd.step()
+      assert not sd.events_sp.zp.has(EventNameZP.speedAssistSwitched)
+
+  def test_buttons_work_from_ready(self):
+    sd = Selfdrived(stock_ecu="starting")
+    sd.hold_gap(1)
+    sd.stock_ecu = "ready"
+    sd.hold_gap(1)
+    assert sd.personality == 0 and sd.events.has(EventName.personalityChanged)
+
+
+class TestRoadEdgeAlert:
+  @pytest.mark.parametrize("mode, audible", [(RoadEdgeMode.AUDIBLE, AudibleAlert.prompt), (RoadEdgeMode.SILENT, AudibleAlert.none)])
+  def test_silent_drops_only_the_chime(self, mode, audible):
+    sd = Selfdrived()
+    sd.params.put("RoadEdgeLaneChangeEnabled", mode)
+    for _ in range(PARAMS_READ_FRAMES):
+      sd.step()
+    alert = EVENTS_SP_ZP[EventNameSP.laneChangeRoadEdge][ET.WARNING](None, None, None, False, 0, 0)
+    assert alert.audible_alert == audible
+    assert alert.alert_size == AlertSize.small, "the on-screen alert is the same in both modes"
