@@ -88,15 +88,20 @@ class TestPlannerLeadWiring(OpenpilotTestCase):
 
   @staticmethod
   def _planner():
+    from types import SimpleNamespace
     from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
 
     planner = LongitudinalPlannerSP.__new__(LongitudinalPlannerSP)
     planner.accel_controller = AccelController()
     planner.accel_controller_active = False
     planner.lead_one = None
-    # update() now also drives lead_forecast (added by the c3 port); give the
-    # __new__-bypassed planner a no-op sink like events_sp/e2e_alerts_helper.
-    planner.lead_forecast = _Sink()
+    # update() calls _update_curve_speed() and accel_boost_sp.update_params();
+    # give the __new__-bypassed planner no-op stand-ins. LeadForecast was
+    # retired in 393814a55b, so no lead_forecast sink is needed.
+    planner.scc = SimpleNamespace(vision=SimpleNamespace(enabled=True))
+    planner.openpilot_longitudinal = True
+    planner.dt = 0.01
+    planner.accel_boost_sp = SimpleNamespace(update_params=lambda: False, enabled=False)
     return planner
 
   @staticmethod

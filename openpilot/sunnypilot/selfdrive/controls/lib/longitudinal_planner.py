@@ -33,7 +33,6 @@ from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_preview import (
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.approach import approach_accel
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_set_speed.controller import E2ESetSpeedController
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_alerts_helper import E2EAlertsHelper
-from openpilot.sunnypilot.selfdrive.controls.lib.lead_forecast.forecast import LeadForecast
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.zoompilot import make_smart_cruise_control
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.assist_mirror import SpeedLimitAssistMirror
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.helpers import pcm_machine_owns_sla
@@ -802,7 +801,6 @@ class LongitudinalPlannerSP:
       self.accel_boost = self.accel_boost_sp if self.accel_boost_sp.enabled and self.openpilot_longitudinal else AccelBoost()
 
     self.events_sp.clear()
-    self.lead_forecast.update(sm)
     self.e2e_alerts_helper.update(sm, self.events_sp)
 
   def publish_longitudinal_plan_sp(self, sm: messaging.SubMaster, pm: messaging.PubMaster) -> None:
@@ -826,16 +824,9 @@ class LongitudinalPlannerSP:
     accel_controller.active = bool(self.accel_controller_active)
     accel_controller.profile = int(self.accel_controller.profile)
 
-    # Lead forecast: how much of each lead the MPC took from the model's forecast, and the
-    # trajectory it got (sunnypilot/selfdrive/controls/lib/lead_forecast)
-    leadForecast = longitudinalPlanSP.leadForecast
-    for report, weight, inhibit, lead_xv in zip((leadForecast.leadOne, leadForecast.leadTwo), self.lead_forecast.weights,
-                                                self.lead_forecast.inhibits, self.lead_forecast.lead_xv, strict=True):
-      report.weight = float(weight)
-      report.inhibit = inhibit
-      if lead_xv is not None:
-        report.x = lead_xv[:, 0].tolist()
-        report.v = lead_xv[:, 1].tolist()
+    # LeadForecast was retired in 393814a55b: 20.7 fuses the model's lead into the
+    # long MPC upstream. The cereal struct stays for older logs, but no report is
+    # written here (the 20.7 merge left these uses behind without the initializer).
 
     # e2e assists: what each added to the model's acceleration and, when nothing, why
     # Set Speed Assist's lift lands in boost (the retired authority field is no
