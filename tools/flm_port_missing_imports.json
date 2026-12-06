@@ -1,0 +1,250 @@
+[
+ {
+  "file": "controller_replay.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    418,
+    "openpilot.starpilot.lateral.gain_runtime",
+    "install_fixed_kp"
+   ]
+  ]
+ },
+ {
+  "file": "event_controller_replay.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    273,
+    "openpilot.starpilot.lateral.torque_extension",
+    "TorqueExtension"
+   ],
+   [
+    274,
+    "openpilot.starpilot.lateral.ioniq6_policy",
+    "Ioniq6TorquePolicy"
+   ]
+  ]
+ },
+ {
+  "file": "gm_recommend.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    118,
+    "openpilot.starpilot.lateral.torque_runtime",
+    "factor_edit_supported"
+   ]
+  ]
+ },
+ {
+  "file": "learning_source.py",
+  "toplevel_missing": [
+   [
+    14,
+    "openpilot.starpilot.lateral.torque_runtime",
+    "factor_edit_supported"
+   ]
+  ],
+  "lazy_missing": [
+   [
+    112,
+    "openpilot.starpilot.lateral.delay_preferences",
+    "KEY as DELAY_KEY, LIMIT as DELAY_LIMIT, read_delay"
+   ]
+  ]
+ },
+ {
+  "file": "live.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    11,
+    "openpilot.starpilot.lateral.torque_runtime",
+    "gm_manual_supported_cp"
+   ],
+   [
+    12,
+    "openpilot.starpilot.lateral.bolt_policy",
+    "BOLT_GENERATIONS"
+   ]
+  ]
+ },
+ {
+  "file": "local_logs.py",
+  "toplevel_missing": [
+   [
+    10,
+    "openpilot.starpilot.galaxy.drive_history",
+    "MAX_SEGMENT_ENTRIES, SEGMENT_NAME"
+   ]
+  ],
+  "lazy_missing": []
+ },
+ {
+  "file": "offroad_checks.py",
+  "toplevel_missing": [
+   [
+    9,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_Incomplete, _closed_source"
+   ]
+  ],
+  "lazy_missing": []
+ },
+ {
+  "file": "offroad_daemon.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    442,
+    "openpilot.starpilot.drive_state.evidence",
+    "PhysicalSource"
+   ],
+   [
+    443,
+    "openpilot.starpilot.drive_state.owner",
+    "DriveStateOwner, Mode"
+   ],
+   [
+    446,
+    "openpilot.starpilot.storage",
+    "starpilot_storage_root"
+   ]
+  ]
+ },
+ {
+  "file": "offroad_history.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    279,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_selected, _route_names, _closed_source"
+   ]
+  ]
+ },
+ {
+  "file": "offroad_partial.py",
+  "toplevel_missing": [
+   [
+    14,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_route_names, _closed_source, _Incomplete"
+   ],
+   [
+    15,
+    "openpilot.starpilot.galaxy.drive_history",
+    "_segment_files, DIR_FLAGS, SEGMENT_NAME, MAX_ROOT_ENTRIES"
+   ]
+  ],
+  "lazy_missing": []
+ },
+ {
+  "file": "offroad_prior_inputs.py",
+  "toplevel_missing": [
+   [
+    17,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_selected, _route_names, _closed_source"
+   ]
+  ],
+  "lazy_missing": []
+ },
+ {
+  "file": "offroad_route.py",
+  "toplevel_missing": [
+   [
+    12,
+    "openpilot.starpilot.galaxy.drive_history",
+    "DriveHistory, DriveHistoryUnavailable"
+   ],
+   [
+    13,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_Incomplete, _selected, _route_names, _closed_source"
+   ]
+  ],
+  "lazy_missing": [
+   [
+    99,
+    "openpilot.starpilot.galaxy.drive_history",
+    "MAX_ROOT_ENTRIES"
+   ]
+  ]
+ },
+ {
+  "file": "offroad_runtime.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    107,
+    "openpilot.starpilot.lateral.delay_preferences",
+    "read_delay"
+   ],
+   [
+    328,
+    "openpilot.starpilot.vehicle_preferences",
+    "VehicleStartupPreferences"
+   ],
+   [
+    334,
+    "openpilot.starpilot.lateral.gain_runtime",
+    "create_gain_owner"
+   ]
+  ]
+ },
+ {
+  "file": "offroad_stable_bridge.py",
+  "toplevel_missing": [
+   [
+    28,
+    "openpilot.starpilot.galaxy.drive_analysis",
+    "_closed_source"
+   ]
+  ],
+  "lazy_missing": []
+ },
+ {
+  "file": "pid_controller_replay.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    92,
+    "openpilot.starpilot.lateral.gain_runtime",
+    "install_fixed_kp"
+   ]
+  ]
+ },
+ {
+  "file": "runtime_adapter_registry.py",
+  "toplevel_missing": [],
+  "lazy_missing": [
+   [
+    117,
+    "openpilot.starpilot.aol.runtime",
+    "current_native"
+   ],
+   [
+    118,
+    "openpilot.starpilot.aol.transport_pause",
+    "_healthy_transport_native"
+   ],
+   [
+    119,
+    "openpilot.starpilot.aol.wire",
+    "decode_safety"
+   ],
+   [
+    291,
+    "openpilot.starpilot.lateral.gain_runtime",
+    "fixed_kp_from_profile"
+   ],
+   [
+    330,
+    "openpilot.starpilot.lateral.delay_preferences",
+    "read_delay"
+   ]
+  ]
+ }
+]

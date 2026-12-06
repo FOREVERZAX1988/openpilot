@@ -1,0 +1,1020 @@
+{
+ "adaptive_profile.py": [
+  "event_bounded_ridge",
+  "event_mean_evidence",
+  "full_surface_profile"
+ ],
+ "effect_admission_cache.py": [
+  "canonical_surface_adapter",
+  "full_surface_profile"
+ ],
+ "effect_trace.py": [
+  "canonical_surface_adapter",
+  "effect_admission_cache",
+  "full_surface_profile"
+ ],
+ "event_collection.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "clipping_quality",
+  "controller_replay",
+  "effect_current_probe",
+  "event_activation",
+  "event_objective",
+  "event_storage",
+  "full_surface_profile",
+  "fullrate_collector",
+  "learner_factory",
+  "original_context_receipts",
+  "original_source_capture",
+  "restore_activation",
+  "runtime_adapter_registry",
+  "source_plant_runtime"
+ ],
+ "event_evaluate.py": [
+  "adaptive_profile",
+  "event_controller_replay",
+  "event_mean_evidence",
+  "full_surface_profile"
+ ],
+ "event_fit_factory.py": [
+  "adaptive_profile",
+  "clipping_quality",
+  "controller_replay",
+  "event_activation",
+  "event_controller_replay",
+  "event_objective",
+  "event_raw_fit",
+  "event_restore_fit",
+  "full_surface_profile",
+  "restore_activation",
+  "runtime_adapter_registry",
+  "torque_adapter",
+  "torque_emission_replay",
+  "torque_raw_fit"
+ ],
+ "event_raw_fit.py": [
+  "adaptive_profile",
+  "clipping_quality",
+  "event_activation",
+  "event_episodes",
+  "event_evaluate",
+  "event_mean_evidence",
+  "event_physical",
+  "event_windows",
+  "feedback_replay",
+  "full_surface_profile",
+  "normalized_trace_archive",
+  "physical_response",
+  "runtime_adapter_registry",
+  "source_plant_fit",
+  "torque_eligibility",
+  "torque_emission_replay",
+  "torque_raw_fit"
+ ],
+ "event_restore_fit.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "clipping_quality",
+  "event_activation",
+  "event_evaluate",
+  "event_physical",
+  "event_raw_fit",
+  "event_windows",
+  "feedback_replay",
+  "full_surface_profile",
+  "normalized_trace_archive",
+  "physical_response",
+  "restore_activation",
+  "restore_support",
+  "runtime_adapter_registry",
+  "source_plant_fit",
+  "torque_eligibility",
+  "torque_emission_replay",
+  "torque_raw_fit"
+ ],
+ "full_surface_store.py": [
+  "canonical_surface_adapter",
+  "full_surface_profile",
+  "learned_lifecycle"
+ ],
+ "global_runtime.py": [
+  "adaptive_profile",
+  "calibration_lifecycle",
+  "canonical_surface_adapter",
+  "controller_replay",
+  "effect_admission_cache",
+  "event_objective",
+  "full_surface_profile",
+  "fullrate_collector",
+  "learned_lifecycle",
+  "learning_wire",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_owner",
+  "live_trial_store",
+  "live_trial_wire",
+  "native_baseline",
+  "native_refinement_wire",
+  "offroad_runtime",
+  "pid_stages",
+  "route_recording",
+  "runtime_adapter_registry",
+  "selected_effects",
+  "torque_adapter",
+  "torque_observation"
+ ],
+ "learner_factory.py": [
+  "adaptive_profile",
+  "clipping_quality",
+  "controller_replay",
+  "event_collection",
+  "event_fit_factory",
+  "event_objective",
+  "evidence_noise",
+  "full_surface_profile",
+  "native_baseline",
+  "offroad_surface",
+  "physical_response",
+  "pid_collection",
+  "pid_controller_replay",
+  "route_recording",
+  "runtime_adapter_registry",
+  "source_plant_pipeline",
+  "torque_adapter",
+  "torque_raw_fit"
+ ],
+ "learning_wire.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "effect_admission_cache",
+  "effect_trace",
+  "full_surface_profile",
+  "fullrate_collector",
+  "native_refinement_wire",
+  "projection_wire",
+  "route_recording",
+  "runtime_adapter_registry"
+ ],
+ "live_tracking_bootstrap.py": [
+  "candidate_feedback",
+  "controller_replay",
+  "event_mean_evidence",
+  "feedback_replay",
+  "full_surface_profile",
+  "live_tracking_bootstrap_cohorts",
+  "live_tracking_response",
+  "live_trial_contract",
+  "normalized_trace_archive",
+  "original_context_receipts",
+  "plant_lag",
+  "primitive_source_memo",
+  "source_plant_fit",
+  "source_plant_pipeline",
+  "torque_adapter"
+ ],
+ "live_tracking_probe.py": [
+  "canonical_surface_adapter",
+  "clipping_quality",
+  "controller_replay",
+  "effect_trace",
+  "full_surface_profile",
+  "fullrate_collector",
+  "learner_factory",
+  "live_tracking_response",
+  "live_trial_contract",
+  "native_baseline",
+  "native_primitives",
+  "original_context_receipts",
+  "pid_controller_replay",
+  "pid_stages",
+  "runtime_adapter_registry",
+  "selected_effects",
+  "torque_adapter",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "normalized_trace_archive.py": [
+  "canonical_surface_adapter",
+  "effect_trace",
+  "flm",
+  "full_surface_profile"
+ ],
+ "restore_activation.py": [
+  "clipping_quality",
+  "event_activation",
+  "full_surface_profile"
+ ],
+ "selected_effects.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "effect_admission_cache",
+  "effect_trace",
+  "full_surface_profile",
+  "live_trial_owner",
+  "manual_coordinates",
+  "offroad_runtime"
+ ],
+ "source_plant_pipeline.py": [
+  "candidate_feedback",
+  "clipping_quality",
+  "controller_replay",
+  "event_activation",
+  "event_controller_replay",
+  "event_fit_factory",
+  "event_mean_evidence",
+  "event_objective",
+  "event_raw_fit",
+  "event_restore_fit",
+  "event_storage",
+  "event_windows",
+  "feedback_replay",
+  "full_surface_profile",
+  "learner_factory",
+  "normalized_trace_archive",
+  "original_context_receipts",
+  "plant_lag",
+  "primitive_source_memo",
+  "restore_activation",
+  "source_plant_fit",
+  "source_plant_runtime",
+  "torque_adapter"
+ ],
+ "clipping_quality.py": [
+  "event_mean_evidence",
+  "feedback_replay"
+ ],
+ "event_controller_replay.py": [
+  "adaptive_profile",
+  "candidate_feedback",
+  "canonical_surface_adapter",
+  "clipping_quality",
+  "controller_replay",
+  "event_activation",
+  "event_mean_evidence",
+  "event_objective",
+  "feedback_replay",
+  "flm",
+  "normalized_trace_archive",
+  "pid_controller_replay",
+  "restore_activation",
+  "runtime_adapter_registry",
+  "selected_effects",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "source_plant_runtime.py": [
+  "candidate_feedback",
+  "clipping_quality",
+  "controller_replay",
+  "event_controller_replay",
+  "event_mean_evidence",
+  "event_storage",
+  "event_windows",
+  "feedback_archive",
+  "feedback_replay",
+  "flm",
+  "fullrate_collector",
+  "learner_factory",
+  "live_tracking_response",
+  "live_trial_contract",
+  "normalized_trace_archive",
+  "original_source_capture",
+  "physical_observation",
+  "primitive_source_memo",
+  "runtime_adapter_registry",
+  "source_observation_report",
+  "source_plant_fit",
+  "source_plant_pipeline",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "application_wire.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "live_trial_owner",
+  "live_trial_wire"
+ ],
+ "canonical_surface_adapter.py": [
+  "adaptive_profile",
+  "flm",
+  "pid_stages"
+ ],
+ "centre_objective.py": [
+  "adaptive_profile",
+  "physical_response"
+ ],
+ "controller_replay.py": [
+  "adaptive_profile",
+  "centre_objective",
+  "effect_trace",
+  "flm",
+  "native_primitives",
+  "native_refinement_wire",
+  "normalized_trace_archive",
+  "offroad_surface",
+  "pid_controller_replay",
+  "primitive_source_memo",
+  "route_recording",
+  "runtime_adapter_registry",
+  "selected_effects",
+  "torque_adapter",
+  "torque_eligibility",
+  "torque_emission_replay",
+  "torque_stages"
+ ],
+ "event_bounded_ridge.py": [
+  "adaptive_profile"
+ ],
+ "event_collector.py": [
+  "adaptive_profile",
+  "event_objective",
+  "fullrate_collector",
+  "source_plant_runtime"
+ ],
+ "event_mean_evidence.py": [
+  "adaptive_profile",
+  "automatic",
+  "event_controller_replay",
+  "event_windows",
+  "feedback_replay",
+  "physical_input_observation"
+ ],
+ "fullrate_collector.py": [
+  "adaptive_profile",
+  "effect_trace",
+  "event_collection",
+  "native_refinement_wire",
+  "original_source_capture",
+  "producer_clock_equivalence",
+  "torque_eligibility",
+  "torque_emission_replay",
+  "unchanged_output"
+ ],
+ "learned_lifecycle.py": [
+  "adaptive_profile",
+  "full_surface_store",
+  "offroad_store",
+  "runtime_adapter_registry"
+ ],
+ "torque_adapter.py": [
+  "adaptive_profile",
+  "torque_stages"
+ ],
+ "torque_raw_fit.py": [
+  "adaptive_profile",
+  "canonical_surface_adapter",
+  "effect_trace",
+  "evidence_phases",
+  "fullrate_collector",
+  "normalized_trace_archive",
+  "physical_response",
+  "runtime_adapter_registry",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "live_tracking_actor.py": [
+  "canonical_surface_adapter",
+  "learner_cpu",
+  "live_tracking",
+  "live_tracking_bootstrap_producer",
+  "live_tracking_ingress",
+  "live_tracking_probe_process",
+  "live_tracking_probe_worker",
+  "live_tracking_requalification",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_owner",
+  "native_primitives",
+  "original_context_receipts",
+  "pid_stages",
+  "runtime_adapter_registry",
+  "source_stall_log"
+ ],
+ "live_tracking_ingress.py": [
+  "canonical_surface_adapter",
+  "live_tracking",
+  "live_tracking_episodes",
+  "live_tracking_response",
+  "live_trial_owner"
+ ],
+ "live_trial_store.py": [
+  "canonical_surface_adapter",
+  "live_tracking_requalification",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_owner"
+ ],
+ "live_trial_wire.py": [
+  "learning_wire",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_owner",
+  "runtime_adapter_registry"
+ ],
+ "steerlearnerd.py": [
+  "calibration_lifecycle",
+  "clipping_quality",
+  "event_collector",
+  "feedback_archive",
+  "feedback_replay",
+  "fullrate_collector",
+  "learner_cpu",
+  "learner_factory",
+  "learning_wire",
+  "live_tracking_actor",
+  "live_tracking_probe_process",
+  "live_tracking_requalification",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_store",
+  "live_trial_wire",
+  "native_health",
+  "original_source_capture",
+  "persistence_module",
+  "physical_observation",
+  "runtime_adapter_registry",
+  "source_plant_fit",
+  "source_plant_runtime",
+  "source_stall_log",
+  "training_report"
+ ],
+ "training_report.py": [
+  "application_wire",
+  "live_tracking_report",
+  "live_tracking_response",
+  "live_trial_wire",
+  "source_observation_report"
+ ],
+ "effect_current_probe.py": [
+  "canonical_surface_adapter",
+  "controller_replay",
+  "effect_trace",
+  "normalized_trace_archive",
+  "selected_effects"
+ ],
+ "event_objective.py": [
+  "canonical_surface_adapter"
+ ],
+ "full_surface_profile.py": [
+  "canonical_surface_adapter"
+ ],
+ "live_tracking.py": [
+  "automatic",
+  "canonical_surface_adapter",
+  "live_tracking_response",
+  "live_trial_contract",
+  "pid_stages"
+ ],
+ "live_tracking_episodes.py": [
+  "canonical_surface_adapter",
+  "effect_trace",
+  "fullrate_collector",
+  "live_tracking",
+  "live_tracking_probe",
+  "live_tracking_response",
+  "live_trial_contract",
+  "original_source_capture",
+  "pid_stages",
+  "torque_eligibility"
+ ],
+ "live_tracking_report.py": [
+  "canonical_surface_adapter"
+ ],
+ "live_trial_contract.py": [
+  "canonical_surface_adapter",
+  "live_tracking_response"
+ ],
+ "live_trial_owner.py": [
+  "canonical_surface_adapter",
+  "effect_trace",
+  "live_tracking_response",
+  "live_trial_contract",
+  "live_trial_store"
+ ],
+ "manual_coordinates.py": [
+  "canonical_surface_adapter",
+  "offroad_surface",
+  "runtime_adapter_registry"
+ ],
+ "offroad_analysis.py": [
+  "canonical_surface_adapter",
+  "offroad_coordinate_policy",
+  "offroad_evidence",
+  "offroad_history",
+  "offroad_tracking"
+ ],
+ "offroad_checks.py": [
+  "canonical_surface_adapter",
+  "learning_wire",
+  "log_decode",
+  "offroad_controller_checks",
+  "offroad_coordinate_policy",
+  "offroad_route",
+  "offroad_stable_bridge",
+  "offroad_tracking",
+  "runtime_adapter_registry"
+ ],
+ "offroad_coordinate_policy.py": [
+  "canonical_surface_adapter",
+  "offroad_store",
+  "offroad_surface",
+  "offroad_tracking",
+  "pid_stages"
+ ],
+ "offroad_daemon.py": [
+  "canonical_surface_adapter",
+  "diagnostic_state",
+  "fullrate_collector",
+  "offroad_cache",
+  "offroad_route",
+  "offroad_source",
+  "offroad_surface",
+  "offroad_worker",
+  "training_report"
+ ],
+ "offroad_processor.py": [
+  "canonical_surface_adapter",
+  "offroad_analysis",
+  "offroad_baseline_windows",
+  "offroad_control_metadata",
+  "offroad_evidence",
+  "offroad_history",
+  "offroad_observed",
+  "offroad_residual",
+  "offroad_route",
+  "route_recording",
+  "runtime_adapter_registry"
+ ],
+ "offroad_stable_bridge.py": [
+  "canonical_surface_adapter",
+  "log_decode",
+  "offroad_coordinate_policy",
+  "offroad_evidence",
+  "offroad_observed",
+  "offroad_prior_inputs",
+  "offroad_processor",
+  "offroad_route",
+  "offroad_stable_policy",
+  "offroad_surface"
+ ],
+ "offroad_stable_policy.py": [
+  "canonical_surface_adapter",
+  "offroad_store",
+  "offroad_surface",
+  "pid_stages"
+ ],
+ "offroad_store.py": [
+  "canonical_surface_adapter",
+  "learned_lifecycle",
+  "offroad_saved_history",
+  "offroad_surface",
+  "pid_stages"
+ ],
+ "offroad_surface.py": [
+  "canonical_surface_adapter",
+  "selected_effects"
+ ],
+ "offroad_tracking.py": [
+  "canonical_surface_adapter",
+  "offroad_evidence",
+  "offroad_history"
+ ],
+ "persistence_module.py": [
+  "canonical_surface_adapter",
+  "learned_lifecycle"
+ ],
+ "pid_collection.py": [
+  "canonical_surface_adapter",
+  "event_collection",
+  "pid_controller_replay",
+  "pid_stages"
+ ],
+ "pid_stages.py": [
+  "canonical_surface_adapter",
+  "selected_effects"
+ ],
+ "route_recording.py": [
+  "canonical_surface_adapter",
+  "offroad_runtime",
+  "offroad_surface"
+ ],
+ "automatic.py": [
+  "gm_evidence"
+ ],
+ "gm_recommend.py": [
+  "gm_evidence",
+  "live",
+  "manual_trial",
+  "torque_surface"
+ ],
+ "learning_producer.py": [
+  "automatic",
+  "gm_evidence",
+  "learning_source"
+ ],
+ "candidate_feedback.py": [
+  "event_controller_replay",
+  "feedback_observation",
+  "feedback_replay",
+  "torque_emission_replay"
+ ],
+ "feedback_observation.py": [
+  "event_controller_replay",
+  "fullrate_collector",
+  "learning_wire",
+  "original_context_receipts",
+  "physical_input_observation",
+  "runtime_adapter_registry",
+  "torque_eligibility",
+  "torque_raw_fit"
+ ],
+ "feedback_replay.py": [
+  "candidate_feedback",
+  "controller_replay",
+  "event_controller_replay",
+  "feedback_archive",
+  "feedback_archive_codec",
+  "feedback_observation",
+  "normalized_trace_archive",
+  "pid_controller_replay",
+  "torque_raw_fit"
+ ],
+ "original_context_receipts.py": [
+  "clipping_quality",
+  "controller_replay",
+  "effect_trace",
+  "event_controller_replay",
+  "event_storage",
+  "fullrate_collector",
+  "learner_factory",
+  "native_baseline",
+  "native_refinement_wire",
+  "normalized_trace_archive",
+  "pid_controller_replay",
+  "primitive_source_memo",
+  "runtime_adapter_registry",
+  "selected_effects",
+  "torque_emission_replay",
+  "torque_raw_fit"
+ ],
+ "physical_input_observation.py": [
+  "controller_replay",
+  "event_controller_replay",
+  "fullrate_collector",
+  "native_primitives",
+  "normalized_trace_archive",
+  "plant_lag",
+  "runtime_adapter_registry",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "source_plant_fit.py": [
+  "controller_replay",
+  "event_controller_replay",
+  "event_windows",
+  "flm",
+  "fullrate_collector",
+  "live_tracking_bootstrap_cohorts",
+  "normalized_trace_archive",
+  "original_context_receipts",
+  "original_source_capture",
+  "physical_input_observation",
+  "physical_response",
+  "runtime_adapter_registry",
+  "torque_eligibility",
+  "torque_emission_replay",
+  "torque_raw_fit"
+ ],
+ "live_tracking_bootstrap_cohorts.py": [
+  "controller_replay",
+  "fullrate_collector",
+  "live_tracking_response",
+  "original_source_capture",
+  "plant_lag",
+  "runtime_adapter_registry",
+  "source_plant_fit",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "live_tracking_bootstrap_producer.py": [
+  "controller_replay",
+  "fullrate_collector",
+  "live_tracking_bootstrap",
+  "live_tracking_bootstrap_cohorts",
+  "original_source_capture",
+  "source_plant_fit",
+  "source_plant_runtime",
+  "torque_emission_replay"
+ ],
+ "live_tracking_probe_process.py": [
+  "controller_replay",
+  "fit_process",
+  "fullrate_collector",
+  "learner_factory",
+  "live_tracking_probe",
+  "live_tracking_response",
+  "live_trial_contract",
+  "native_primitives",
+  "original_context_receipts",
+  "pid_controller_replay",
+  "runtime_adapter_registry",
+  "torque_adapter",
+  "torque_emission_replay"
+ ],
+ "live_tracking_probe_worker.py": [
+  "controller_replay",
+  "effect_trace",
+  "fullrate_collector",
+  "live_tracking_probe",
+  "live_tracking_probe_process",
+  "live_tracking_response",
+  "live_trial_contract",
+  "runtime_adapter_registry",
+  "torque_emission_replay"
+ ],
+ "live_tracking_requalification.py": [
+  "live_tracking_response",
+  "original_source_capture",
+  "runtime_adapter_registry",
+  "torque_emission_replay"
+ ],
+ "live_tracking_response.py": [
+  "controller_replay",
+  "flm",
+  "fullrate_collector",
+  "live_trial_contract",
+  "original_source_capture",
+  "physical_response",
+  "runtime_adapter_registry",
+  "source_plant_fit",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "offroad_controller_checks.py": [
+  "controller_replay",
+  "learner_factory",
+  "offroad_surface",
+  "pid_controller_replay",
+  "route_recording",
+  "torque_adapter",
+  "torque_eligibility",
+  "torque_emission_replay"
+ ],
+ "feedback_archive.py": [
+  "feedback_archive_codec",
+  "feedback_observation",
+  "feedback_wire",
+  "fullrate_collector",
+  "normalized_trace_archive",
+  "physical_input_observation"
+ ],
+ "feedback_archive_codec.py": [
+  "feedback_observation"
+ ],
+ "feedback_wire.py": [
+  "feedback_observation"
+ ],
+ "test_log_decode.py": [
+  "flm"
+ ],
+ "pid_controller_replay.py": [
+  "controller_replay",
+  "physical_response",
+  "pid_stages",
+  "runtime_adapter_registry",
+  "selected_effects"
+ ],
+ "event_activation.py": [
+  "clipping_quality",
+  "physical_response"
+ ],
+ "event_episodes.py": [
+  "controller_replay",
+  "physical_response"
+ ],
+ "event_physical.py": [
+  "physical_response"
+ ],
+ "event_windows.py": [
+  "controller_replay",
+  "physical_response"
+ ],
+ "original_source_capture.py": [
+  "controller_replay",
+  "normalized_trace_archive",
+  "primitive_source_memo",
+  "producer_clock_equivalence"
+ ],
+ "torque_emission_replay.py": [
+  "clipping_quality",
+  "torque_eligibility"
+ ],
+ "unchanged_output.py": [
+  "fullrate_collector",
+  "torque_eligibility"
+ ],
+ "offroad_control_metadata.py": [
+  "native_refinement_wire",
+  "route_recording"
+ ],
+ "offroad_runtime.py": [
+  "controller_replay",
+  "global_runtime",
+  "manual_coordinates",
+  "native_baseline",
+  "offroad_cache",
+  "offroad_store",
+  "offroad_surface",
+  "pid_controller_replay",
+  "runtime_adapter_registry",
+  "vehicle_identity"
+ ],
+ "torque_stages.py": [
+  "selected_effects"
+ ],
+ "native_baseline.py": [
+  "runtime_adapter_registry"
+ ],
+ "native_health.py": [
+  "runtime_adapter_registry"
+ ],
+ "offroad_partial.py": [
+  "log_decode",
+  "offroad_evidence",
+  "offroad_processor",
+  "offroad_route",
+  "runtime_adapter_registry"
+ ],
+ "offroad_prior_inputs.py": [
+  "log_decode",
+  "offroad_analysis",
+  "offroad_baseline_windows",
+  "offroad_evidence",
+  "offroad_processor",
+  "offroad_route",
+  "runtime_adapter_registry"
+ ],
+ "offroad_route.py": [
+  "log_decode",
+  "offroad_evidence",
+  "runtime_adapter_registry"
+ ],
+ "offroad_source.py": [
+  "calibration_lifecycle",
+  "learning_wire",
+  "offroad_cache",
+  "offroad_quality",
+  "runtime_adapter_registry"
+ ],
+ "offroad_worker.py": [
+  "learned_lifecycle",
+  "log_decode",
+  "manual_coordinates",
+  "native_primitives",
+  "offroad_cache",
+  "offroad_checks",
+  "offroad_daemon",
+  "offroad_history",
+  "offroad_partial",
+  "offroad_processor",
+  "offroad_quality",
+  "offroad_residual",
+  "offroad_route",
+  "offroad_runtime",
+  "offroad_saved_history",
+  "offroad_stable_bridge",
+  "offroad_store",
+  "offroad_surface",
+  "offroad_tracking",
+  "review_settings",
+  "runtime_adapter_registry"
+ ],
+ "offroad_observed.py": [
+  "offroad_processor",
+  "offroad_store",
+  "offroad_surface"
+ ],
+ "offroad_quality.py": [
+  "offroad_cache",
+  "offroad_evidence",
+  "offroad_runtime",
+  "offroad_store",
+  "offroad_surface"
+ ],
+ "runtime_adapter_registry.py": [
+  "calibration_lifecycle",
+  "fullrate_collector",
+  "identity_transition",
+  "learner_factory",
+  "native_primitives",
+  "offroad_surface",
+  "original_pose_brackets",
+  "original_source_capture",
+  "physical_observation",
+  "producer_clock_equivalence",
+  "source_observation_report",
+  "steering_compatibility",
+  "vehicle_identity"
+ ],
+ "fit_worker.py": [
+  "learner_factory",
+  "native_primitives"
+ ],
+ "live_tracking_response_worker.py": [
+  "live_tracking_bootstrap",
+  "live_tracking_response_policy",
+  "native_primitives"
+ ],
+ "primitive_source_memo.py": [
+  "native_primitives"
+ ],
+ "diagnostic_state.py": [
+  "offroad_cache"
+ ],
+ "offroad_history.py": [
+  "log_decode",
+  "offroad_analysis",
+  "offroad_cache",
+  "offroad_evidence",
+  "offroad_processor",
+  "offroad_route"
+ ],
+ "offroad_saved_history.py": [
+  "learned_lifecycle",
+  "offroad_cache",
+  "offroad_store"
+ ],
+ "event_storage.py": [
+  "controller_replay",
+  "event_windows"
+ ],
+ "evidence_noise.py": [
+  "controller_replay"
+ ],
+ "producer_clock_equivalence.py": [
+  "original_source_capture"
+ ],
+ "evidence_hooks.py": [
+  "fullrate_collector",
+  "learning_wire"
+ ],
+ "original_pose_brackets.py": [
+  "fullrate_collector"
+ ],
+ "plant_lag.py": [
+  "physical_input_observation",
+  "producer_clock_equivalence"
+ ],
+ "learning_source.py": [
+  "automatic",
+  "live"
+ ],
+ "projection_wire.py": [
+  "learning_wire"
+ ],
+ "live_tracking_response_policy.py": [
+  "live_tracking_response"
+ ],
+ "gm_evidence.py": [
+  "gm_recommend"
+ ],
+ "live.py": [
+  "torque_surface"
+ ],
+ "torque_surface.py": [
+  "manual_trial"
+ ],
+ "identity_transition.py": [
+  "steering_compatibility"
+ ],
+ "live_tracking_bootstrap_process.py": [
+  "fit_process",
+  "live_tracking_bootstrap_worker"
+ ],
+ "live_tracking_response_process.py": [
+  "fit_process",
+  "live_tracking_response_policy"
+ ],
+ "live_tracking_bootstrap_worker.py": [
+  "live_tracking_bootstrap"
+ ],
+ "offroad_evidence.py": [
+  "live_tracking_episodes"
+ ],
+ "offroad_baseline_windows.py": [
+  "offroad_evidence"
+ ],
+ "offroad_residual.py": [
+  "offroad_analysis",
+  "offroad_evidence",
+  "offroad_history"
+ ],
+ "review_settings.py": [
+  "manual_coordinates",
+  "vehicle_identity"
+ ],
+ "source_stall_log.py": [
+  "source_observation_report"
+ ]
+}
