@@ -7,9 +7,8 @@ See the LICENSE.md file in the root directory for more details.
 from types import SimpleNamespace
 from unittest import mock
 
-import pytest
-
 from openpilot.cereal import log
+from openpilot.common.test import OpenpilotTestCase, approx
 from openpilot.sunnypilot.modeld_v2.model_settings import BIG_MODEL_LAT_SMOOTH_SECONDS, PARAMS_FRAMES, ModelSettings
 
 
@@ -27,7 +26,7 @@ def _params(values: dict):
   return params
 
 
-class TestModelSettings:
+class TestModelSettings(OpenpilotTestCase):
   def test_refresh_reads_params_every_params_frames(self):
     settings, model = ModelSettings(), SimpleNamespace(lat_delay=0.0)
     params = _params({"Blendful": True, "CameraOffset": 0.1, "LagdToggle": True})
@@ -70,17 +69,17 @@ class TestModelSettings:
     prev = log.ModelDataV2.Action(desiredCurvature=0.0)
     action = log.ModelDataV2.Action(desiredCurvature=0.01)
     ModelSettings.smooth_curvature(action, prev, 0.1)
-    assert action.desiredCurvature == pytest.approx(smooth_value(0.01, 0.0, 0.1))
+    assert action.desiredCurvature == approx(smooth_value(0.01, 0.0, 0.1))
     assert 0.0 < action.desiredCurvature < 0.01
 
   def test_smooth_curvature_leaves_the_action_alone_when_off(self):
     action = log.ModelDataV2.Action(desiredCurvature=0.01)
     ModelSettings.smooth_curvature(action, log.ModelDataV2.Action(desiredCurvature=0.0), 0.0)
-    assert action.desiredCurvature == pytest.approx(0.01)
+    assert action.desiredCurvature == approx(0.01)
 
   def test_smooth_curvature_keeps_a_held_curvature(self):
     """Below the lateral control speed the action holds the previous curvature; smoothing keeps it."""
     prev = log.ModelDataV2.Action(desiredCurvature=0.004)
     action = log.ModelDataV2.Action(desiredCurvature=0.004)
     ModelSettings.smooth_curvature(action, prev, 0.1)
-    assert action.desiredCurvature == pytest.approx(0.004)
+    assert action.desiredCurvature == approx(0.004)

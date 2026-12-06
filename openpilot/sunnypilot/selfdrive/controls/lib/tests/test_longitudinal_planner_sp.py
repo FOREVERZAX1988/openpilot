@@ -13,8 +13,6 @@ import math
 import unittest
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal import custom
 from opendbc.car import structs
@@ -34,6 +32,7 @@ def make_planner(op_long=True):
   planner.resolver.update = MagicMock()
   planner.resolver.distance = 0.
   planner.sla.update = MagicMock()
+  planner.carrot_source.update = MagicMock()  # the sources are exercised in their own tests
   sm = {'carState': messaging.new_message('carState').carState,
         'carControl': messaging.new_message('carControl').carControl,
         'carStateSP': messaging.new_message('carStateSP').carStateSP}
@@ -117,6 +116,7 @@ class TestSccNeedsLongOrIcbm(unittest.TestCase):
     planner.resolver.update = MagicMock()
     planner.resolver.distance = 0.
     planner.sla.update = MagicMock()
+    planner.carrot_source.update = MagicMock()  # this class tests the SCC gate, not carrot's source
     cc = messaging.new_message('carControl').carControl
     cc.enabled = True
     sm = {'carState': messaging.new_message('carState').carState, 'carControl': cc,
@@ -185,7 +185,7 @@ class TestCarrotSpeedSource(unittest.TestCase):
 
 
 
-class TestCarrotMaxAccelGate:
+class TestCarrotMaxAccelGate(unittest.TestCase):
   """carrot turn-accel / cutin-predecel caps are default-OFF and only lower."""
 
   def _planner(self, turn: bool, cutin: bool = False):

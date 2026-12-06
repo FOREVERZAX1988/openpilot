@@ -25,6 +25,7 @@ class MockSubMaster(dict):
   def __init__(self, services: dict):
     super().__init__(services)
     self.valid = dict.fromkeys(services, True)
+    self.alive = dict.fromkeys(services, True)
     self.logMonoTime = dict.fromkeys(services, 0)
     self.updated = dict.fromkeys(services, True)
     self.recv_frame = dict.fromkeys(services, 1)
@@ -53,6 +54,9 @@ def build_sm() -> MockSubMaster:
   selfdrive_state.selfdriveState.enabled = True
   services['selfdriveState'] = selfdrive_state.selfdriveState.as_reader()
 
+  selfdrive_state_sp = messaging.new_message('selfdriveStateSP')
+  services['selfdriveStateSP'] = selfdrive_state_sp.selfdriveStateSP.as_reader()
+
   car_control = messaging.new_message('carControl')
   car_control.carControl.enabled = True
   services['carControl'] = car_control.carControl.as_reader()
@@ -73,6 +77,10 @@ def build_planner(op_long: bool = True) -> LongitudinalPlanner:
   CP = structs.CarParams()
   CP.longitudinalActuatorDelay = 0.2
   CP.openpilotLongitudinalControl = op_long
+  # get_cruise_accel divides by steerRatio * wheelbase to bound accel by lateral grip;
+  # the default-zero CarParams would raise ZeroDivisionError on the non-e2e path.
+  CP.steerRatio = 15.0
+  CP.wheelbase = 2.7
   CP_SP = custom.CarParamsSP.new_message().as_reader()
   return LongitudinalPlanner(CP, CP_SP, init_v=V_EGO)
 

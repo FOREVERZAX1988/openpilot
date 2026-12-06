@@ -9,9 +9,9 @@ See the LICENSE.md file in the root directory for more details.
 # skipped it and sat a side panel's width left of the lane lines.
 
 import numpy as np
-import pytest
 import raylib_nb as rl
 
+from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH, model_renderer
 from openpilot.selfdrive.ui.onroad.model_renderer import ModelPoints
 from openpilot.selfdrive.ui.sunnypilot.onroad.rainbow_path import RainbowPath
@@ -20,7 +20,6 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 PATH = np.array([[100, 200], [110, 100], [150, 100], [160, 200]], dtype=np.float32)
 
 
-@pytest.fixture
 def draw(monkeypatch):
   renderer = object.__new__(model_renderer.ModelRenderer)  # _draw_path alone, without a window
   renderer._rect = rl.Rectangle(SIDE_PANEL_WIDTH, 0, 464, 240)
@@ -40,12 +39,12 @@ def draw(monkeypatch):
   return _draw
 
 
-def test_rainbow_path_draws_where_the_path_does(draw):
-  points, _ = draw(rainbow=True)
-  np.testing.assert_array_equal(points, draw(rainbow=False)[0])
-  np.testing.assert_array_equal(points, PATH + (SIDE_PANEL_WIDTH, 0))
+class TestRainbowPath(OpenpilotTestCase):
+  def test_rainbow_path_draws_where_the_path_does(self, draw):
+    points, _ = draw(rainbow=True)
+    np.testing.assert_array_equal(points, draw(rainbow=False)[0])
+    np.testing.assert_array_equal(points, PATH + (SIDE_PANEL_WIDTH, 0))
 
-
-def test_rainbow_path_fades_with_the_path(draw):
-  full, half = draw(rainbow=True)[1], draw(rainbow=True, visible=0.5)[1]
-  assert [c.a for c in half.colors] == [round(c.a * 0.5) for c in full.colors]
+  def test_rainbow_path_fades_with_the_path(self, draw):
+    full, half = draw(rainbow=True)[1], draw(rainbow=True, visible=0.5)[1]
+    assert [c.a for c in half.colors] == [round(c.a * 0.5) for c in full.colors]

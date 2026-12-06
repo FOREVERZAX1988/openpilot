@@ -7,10 +7,12 @@ See the LICENSE.md file in the root directory for more details.
 Vision controller: road bank. The ceiling moves only by a curve's departure from the typical
 bank for its speed, read from the road roll now plus the model's predicted change ahead.
 """
+import unittest
+
 import numpy as np
-import pytest
 
 from openpilot.common.constants import ACCELERATION_DUE_TO_GRAVITY as G
+from openpilot.common.test import approx
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.zoompilot import vision_controller as vc
 from openpilot.sunnypilot.selfdrive.controls.lib.smart_cruise_control.zoompilot.tests.vision_harness import (
   VisionCase, curve_at, model_for_road, vehicle_params)
@@ -19,7 +21,12 @@ HIGHWAY_KAPPA = 0.004  # r = 250 m, a ~49 mph curve: typical bank +0.48 m/s2
 TYPICAL_ROLL = float(np.interp(float(vc.curve_speed(HIGHWAY_KAPPA)), vc._BANK_TYPICAL_BP, vc._BANK_TYPICAL)) / G
 
 
-class TestBank(VisionCase):
+class TestBank(VisionCase, unittest.TestCase):
+  # VisionCase is a plain mixin (its setup_method is a pytest-era hook), so make this
+  # class a real TestCase for tools/test_runner.py and drive that hook from setUp.
+  def setUp(self):
+    super().setUp()
+    self.setup_method()
 
   def near_min(self, roll, kappa=HIGHWAY_KAPPA):
     """v_near_min driving a constant curve (sign of kappa = side) at its allowed speed."""
@@ -29,31 +36,31 @@ class TestBank(VisionCase):
     return scc.v_near_min
 
   def test_typical_bank_plans_as_without_a_roll_reading(self):
-    assert self.near_min(TYPICAL_ROLL) == pytest.approx(self.near_min(None), rel=1e-6)
+    assert self.near_min(TYPICAL_ROLL) == approx(self.near_min(None), rel=1e-6)
 
   def test_flat_curve_slows_and_adverse_camber_slows_more(self):
     typical, flat, adverse = self.near_min(TYPICAL_ROLL), self.near_min(0.), self.near_min(-0.03)
     assert adverse < flat < typical
     # flat: the ceiling gives up the typical bank's carry
     a_flat = flat ** 2 * HIGHWAY_KAPPA
-    assert a_flat == pytest.approx(typical ** 2 * HIGHWAY_KAPPA - TYPICAL_ROLL * G * vc._PLAN_MARGIN, rel=1e-3)
+    assert a_flat == approx(typical ** 2 * HIGHWAY_KAPPA - TYPICAL_ROLL * G * vc._PLAN_MARGIN, rel=1e-3)
 
   def test_steep_bank_lets_through_up_to_the_cap(self):
     typical = self.near_min(TYPICAL_ROLL)
     steeper = self.near_min(TYPICAL_ROLL + 0.02)
     capped = self.near_min(vc._ROLL_MAX)
     assert typical < steeper < capped
-    assert capped ** 2 * HIGHWAY_KAPPA == pytest.approx(typical ** 2 * HIGHWAY_KAPPA + vc._BANK_SHIFT_MAX * vc._PLAN_MARGIN, rel=1e-3)
+    assert capped ** 2 * HIGHWAY_KAPPA == approx(typical ** 2 * HIGHWAY_KAPPA + vc._BANK_SHIFT_MAX * vc._PLAN_MARGIN, rel=1e-3)
 
   def test_roll_carries_by_the_curve_side(self):
     # positive roll banks a left curve and tilts a right one the wrong way
     assert self.near_min(TYPICAL_ROLL, -HIGHWAY_KAPPA) < self.near_min(0., HIGHWAY_KAPPA)
-    assert self.near_min(-TYPICAL_ROLL, -HIGHWAY_KAPPA) == pytest.approx(self.near_min(TYPICAL_ROLL, HIGHWAY_KAPPA), rel=1e-6)
+    assert self.near_min(-TYPICAL_ROLL, -HIGHWAY_KAPPA) == approx(self.near_min(TYPICAL_ROLL, HIGHWAY_KAPPA), rel=1e-6)
 
   def test_ceiling_keeps_its_floor(self):
     a_lat = float(np.interp(HIGHWAY_KAPPA, *vc.curve_table()))
     shifted = vc.curve_speed(HIGHWAY_KAPPA, shift=-10.)
-    assert float(shifted) ** 2 * HIGHWAY_KAPPA == pytest.approx(vc._BANK_FLOOR * a_lat)
+    assert float(shifted) ** 2 * HIGHWAY_KAPPA == approx(vc._BANK_FLOOR * a_lat)
 
   def test_predicted_bank_ahead_raises_the_plan(self):
     """A flat approach to a curve the model sees banked: the plan takes the predicted bank."""

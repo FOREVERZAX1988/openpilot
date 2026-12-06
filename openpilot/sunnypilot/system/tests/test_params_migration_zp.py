@@ -6,14 +6,12 @@ See the LICENSE.md file in the root directory for more details.
 """
 from pathlib import Path
 
-import pytest
-
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Policy
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.source_auto import AUTO
-from openpilot.sunnypilot.system.params_migration_zp import E2E_ASSISTS, E2E_ASSISTS_MIGRATED, OLD_LANE_CENTER_READOUT, \
-  run_migration_zp
+from openpilot.sunnypilot.system.params_migration_zp import E2E_ASSISTS, E2E_ASSISTS_MIGRATED, LANE_CENTER_MIGRATED, \
+  OLD_LANE_CENTER_READOUT, run_migration_zp
 
 
 class TestE2EAssistsMigration(OpenpilotTestCase):
@@ -71,6 +69,8 @@ class TestLaneCenterDefault(OpenpilotTestCase):
 
   def test_stays_as_stored(self):
     params = Params()
+    # this is an existing install: the one-time default-on migration already ran
+    params.put_bool(LANE_CENTER_MIGRATED, True, block=True)
     for on in (False, True):
       params.put_bool("Blendful", on, block=True)
       run_migration_zp(params)
@@ -105,7 +105,7 @@ class TestLaneCenterUIMigration(OpenpilotTestCase):
     assert not params.get_bool("LaneCenterUI")
 
   def test_old_key_is_gone(self):
-    with pytest.raises(UnknownKeyName):
+    with self.assertRaises(UnknownKeyName):
       Params().get(OLD_LANE_CENTER_READOUT)
 
 

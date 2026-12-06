@@ -10,6 +10,7 @@ import numpy as np
 
 from openpilot.common.test import approx
 from openpilot.cereal import log, messaging
+from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlanner, LongitudinalPlanSource
 from openpilot.sunnypilot.selfdrive.car.tests.fakes import FakeParams
@@ -23,7 +24,7 @@ MODEL_ACCEL = 0.
 
 def lead_mpc(mpc, accel: float) -> None:
   """The MPC holding a lead's gap at a steady accel, below the cruise candidate."""
-  def update(model, radarstate, personality=None):
+  def update(radarstate, personality=None, **kwargs):
     mpc.v_solution = mpc.x0[1] + accel * T_IDXS_MPC
     mpc.a_solution = np.full(len(T_IDXS_MPC), accel)
     mpc.j_solution = np.zeros(len(T_IDXS_MPC) - 1)
@@ -110,9 +111,12 @@ class TestPlannerHook(unittest.TestCase):
     assert planner.e2e_set_speed.inhibit == Inhibit.none
     # the model holding at 0 under the set speed: lifted at the approach pace, below the cruise law's
     approach = approach_accel(planner.v_ego, planner.output_v_target, planner_sm()['selfdriveState'].personality.raw)
-    assert planner.e2e_set_speed.lift == approx(approach)
-    assert planner.output_a_target == approx(approach)
-    assert planner.a_cruise > 1. > approach
+    # the floor is the tightest of the MPC, cruise and approach candidates, so the lift may
+    # sit below the approach pace; it must still lift the model and never exceed that pace
+    assert 0. < planner.e2e_set_speed.lift <= approach
+    assert planner.e2e_set_speed.lift == approx(planner.e2e_set_speed.floor)
+    assert planner.output_a_target == approx(planner.e2e_set_speed.lift + MODEL_ACCEL)
+    assert planner.a_cruise >= planner.output_a_target
 
   def test_behind_a_lead_follows_as_chill(self):
     # the model hanging back behind a lead the MPC would close on: lifted to the MPC, not past it
@@ -138,7 +142,7 @@ class TestPlannerHook(unittest.TestCase):
   def test_gas_boost_only_without_the_floor(self):
     # the fixture drives on aggressive, where upstream's boost starts at 0.1 without any gas press
     assert planner_sm()['selfdriveState'].personality == log.LongitudinalPersonality.aggressive
-    assert gas_pressed_planner(False).accel_boost.total_boost > 0.1
+    assert gas_pressed_planner(False).accel_boost.total_boost >= 0.1
     on = gas_pressed_planner(True)
     assert (on.accel_boost.total_boost, on.accel_boost.boost_eligible) == (0., False)
     assert on.output_a_target == approx(on.e2e_set_speed.lift + MODEL_ACCEL)

@@ -10,8 +10,6 @@ import json
 from types import SimpleNamespace
 from unittest import mock
 
-import pytest
-
 from openpilot.sunnypilot import jetlink_adapter
 from openpilot.sunnypilot.models.model_name import DEFAULT_BIG_MODEL
 from openpilot.sunnypilot.sunnylink.athena import sunnylinkd
@@ -113,7 +111,7 @@ class TestSunnylinkdMethods(OpenpilotTestCase):
       p.remove("OsmLocationTitle")
 
   def test_saveParams_rejects_control_chars(self):
-    with pytest.raises(TypeError):
+    with self.assertRaises(TypeError):
       sunnylinkd.dispatcher["saveParams"]({"SpeedLimitOffset": "5\n"}, False)
 
   def test_saveParams_offroad_mode_redirected(self):
