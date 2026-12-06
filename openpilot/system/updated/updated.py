@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-import sys
 import os
 import re
 import datetime
@@ -710,16 +709,19 @@ class Updater:
       cloudlog.warning("git_proxy: no source answered, keeping the current remotes")
       return False
 
-    self._source_prefixes = [prefix for _, prefix in ranked]
-    self._source_applied = True
-
     # A latency winner can still trickle bytes at 11KB/s and stall the
     # fetch for hours; require the winner to survive a bounded real
-    # transfer before rewriting every remote to it.
+    # transfer before rewriting every remote to it. Keep the applied state
+    # and the retry list unset until that transfer check passes: caching the
+    # unranked prefixes here made a later fetch retry every source that had
+    # just been rejected, and _source_applied skipped re-probing forever.
     verified = git_proxy.verify_ranked(ranked, OVERLAY_MERGED)
     if verified is None:
       cloudlog.warning("git_proxy: no source could move real bytes; keeping the current remotes")
       return False
+
+    self._source_prefixes = [prefix for _, prefix in ranked]
+    self._source_applied = True
 
     best, best_prefix = verified
     if best_prefix:

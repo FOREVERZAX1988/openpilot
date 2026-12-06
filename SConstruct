@@ -303,11 +303,12 @@ SConscript([
   'openpilot/selfdrive/ui/SConscript',
 ])
 
-# Build sunnypilot fork services (transformations lib must export before locationd_llk)
-SConscript([
-  'openpilot/sunnypilot/common/transformations/SConscript',
-  'openpilot/sunnypilot/selfdrive/locationd/SConscript',
-])
+# Build sunnypilot fork services (transformations lib must export before locationd_llk).
+# The aggregate SConscript registers the remaining fork targets (carrot native
+# extensions, jetlink adapter, cluster) in dependency order; registering only
+# transformation/locationd here silently dropped compact_state_pyx.so and
+# _motion_native.so from device builds during the 20.7 merge.
+SConscript(['openpilot/sunnypilot/SConscript'])
 
 # Build desktop-only tools
 if GetOption('extras') and arch != "comma_arm64":
