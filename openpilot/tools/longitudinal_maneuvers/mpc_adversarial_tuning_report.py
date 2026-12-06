@@ -71,14 +71,25 @@ def render_section(heading, evaluated):
   return htmls
 
 
+def _fork_param(name: str, unit: str) -> str:
+  """Upstream tuning constants removed by this fork's model-lead rewrite.
+
+  The adversarial report still lists them so the table keeps its shape, but a
+  missing constant must not kill the report: the fallback path these knobs
+  tuned no longer exists in the fork's process_lead().
+  """
+  value = getattr(long_mpc, name, None)
+  return f'{value:g} {unit}' if isinstance(value, (int, float)) else 'n/a (not in this fork)'
+
+
 def generate_adversarial_tuning_report(personality=log.LongitudinalPersonality.relaxed):
   kwargs = {'personality': personality}
   params_table = render_table(
     ['Parameter', 'Value'],
     [
-      ['CLIP_MODEL_LEAD_ACCEL', f'{long_mpc.CLIP_MODEL_LEAD_ACCEL:g} m/s^2'],
-      ['LEAD_FALLBACK_RANGE', f'{long_mpc.LEAD_FALLBACK_RANGE} m/s^2'],
-      ['RADAR_RESIDUAL_DECAY_T', f'{long_mpc.RADAR_RESIDUAL_DECAY_T:g} s'],
+      ['CLIP_MODEL_LEAD_ACCEL', _fork_param('CLIP_MODEL_LEAD_ACCEL', 'm/s^2')],
+      ['LEAD_FALLBACK_RANGE', _fork_param('LEAD_FALLBACK_RANGE', 'm')],
+      ['RADAR_RESIDUAL_DECAY_T', _fork_param('RADAR_RESIDUAL_DECAY_T', 's')],
       ['Personality', f'{LONGITUDINAL_PERSONALITY_MAP[personality]} (T_FOLLOW={long_mpc.get_T_FOLLOW(personality):g} s)'],
     ],
   )
