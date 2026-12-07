@@ -68,6 +68,7 @@ def build_sm() -> MockSubMaster:
   vehicle_parameters = messaging.new_message('vehicleParameters')
   services['vehicleParameters'] = vehicle_parameters.vehicleParameters.as_reader()
 
+
   car_control = messaging.new_message('carControl')
   car_control.carControl.enabled = True
   services['carControl'] = car_control.carControl.as_reader()

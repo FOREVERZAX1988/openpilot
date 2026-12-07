@@ -10,6 +10,7 @@ from collections.abc import Callable
 import raylib_nb as rl
 import openpilot.system.ui.lib.raylib_compat  # noqa: F401  (pyray-era API shims on raylib_nb)
 from openpilot.sunnypilot.carrot.config import unified_params
+from openpilot.sunnypilot.common.safety_guards import is_ui_write_allowed_onroad
 from openpilot.system.ui.lib.application import MousePos
 from openpilot.system.ui.widgets.toggle import Toggle
 from openpilot.system.ui.sunnypilot.lib.styles import style
@@ -91,6 +92,12 @@ class ToggleSP(Toggle):
     if not self._enabled:
       return
     if self.param_key:
+      if not is_ui_write_allowed_onroad(self.param_key, self.params.get_bool("IsOnroad")):
+        # the base class already flipped the visual state; snap it back to the
+        # persisted value so the toggle does not show a state that was refused
+        self._state = self.params.get_bool(self.param_key)
+        self._target = 1.0 if self._state else 0.0
+        return
       self.params.put_bool(self.param_key, self._state)
     if self.sync_param_key:
       # hold the tapped state until the store shows it (a callback-owned write takes a

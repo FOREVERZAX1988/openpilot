@@ -1,0 +1,1004 @@
+[
+ {
+  "name": "adaptive_profile.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   3,
+   7
+  ],
+  "detail": "7 non-import changed lines"
+ },
+ {
+  "name": "application_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "automatic.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   4
+  ],
+  "detail": "4 non-import changed lines"
+ },
+ {
+  "name": "calibration_lifecycle.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   13
+  ],
+  "detail": "13 non-import changed lines"
+ },
+ {
+  "name": "candidate_feedback.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "canonical_surface_adapter.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "centre_objective.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "clipping_quality.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "controller_replay.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "diagnostic_state.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "effect_admission_cache.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "effect_current_probe.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "effect_trace.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_activation.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "event_bounded_ridge.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "event_collection.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_collector.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_controller_replay.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_episodes.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "event_evaluate.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "event_fit_factory.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_mean_evidence.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "event_objective.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_physical.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "event_raw_fit.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_restore_fit.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "event_storage.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "event_windows.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "evidence_hooks.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "evidence_noise.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "evidence_phases.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "feedback_archive.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "feedback_archive_codec.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "feedback_observation.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "feedback_replay.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "feedback_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "fit_process.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "fit_worker.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "full_surface_profile.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "full_surface_store.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "fullrate_collector.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "global_runtime.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "gm_evidence.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "gm_recommend.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "identity_transition.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "learned_lifecycle.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "learner_cpu.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "learner_factory.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "learning_producer.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "learning_source.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "learning_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_actor.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_bootstrap.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_bootstrap_cohorts.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_bootstrap_process.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_bootstrap_producer.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_bootstrap_worker.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_episodes.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_ingress.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_probe.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_probe_process.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_probe_worker.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_report.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_requalification.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_response.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_response_policy.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_response_process.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_tracking_response_worker.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_trial_contract.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_trial_owner.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_trial_store.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "live_trial_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "local_logs.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "log_decode.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "manual_coordinates.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   16,
+   129
+  ],
+  "detail": "129 non-import changed lines"
+ },
+ {
+  "name": "manual_trial.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "native_baseline.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "native_health.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "native_primitives.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "native_refinement_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "normalized_trace_archive.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "offroad_analysis.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_baseline_windows.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_cache.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_checks.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_control_metadata.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_controller_checks.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_coordinate_policy.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_daemon.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_evidence.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_history.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_observed.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_partial.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_prior_inputs.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_processor.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_quality.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_residual.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_route.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_runtime.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_saved_history.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_source.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_stable_bridge.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_stable_policy.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_store.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_surface.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_tracking.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "offroad_worker.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "original_context_receipts.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "original_pose_brackets.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "original_source_capture.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "persistence_module.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "physical_input_observation.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   2
+  ],
+  "detail": "2 non-import changed lines"
+ },
+ {
+  "name": "physical_observation.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "physical_response.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "pid_collection.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "pid_controller_replay.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "pid_stages.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "plant_lag.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "primitive_source_memo.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "producer_clock_equivalence.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   1,
+   4
+  ],
+  "detail": "4 non-import changed lines"
+ },
+ {
+  "name": "projection_wire.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "restore_activation.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "restore_support.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "review_settings.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "route_recording.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "runtime_adapter_registry.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "selected_effects.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   5,
+   22
+  ],
+  "detail": "22 non-import changed lines"
+ },
+ {
+  "name": "source_observation_report.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "source_plant_fit.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "source_plant_pipeline.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "source_plant_runtime.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "source_stall_log.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "steering_compatibility.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "steerlearnerd.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "test_log_decode.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "torque_adapter.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "torque_eligibility.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "torque_emission_replay.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "torque_observation.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "torque_raw_fit.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "torque_stages.py",
+  "cls": "IDENTICAL_AFTER_REWRITE",
+  "diffstat": [
+   0,
+   0
+  ],
+  "detail": ""
+ },
+ {
+  "name": "torque_surface.py",
+  "cls": "SUBSTANTIVE",
+  "diffstat": [
+   4,
+   277
+  ],
+  "detail": "277 non-import changed lines"
+ },
+ {
+  "name": "training_report.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "unchanged_output.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ },
+ {
+  "name": "vehicle_identity.py",
+  "cls": "NEW",
+  "diffstat": null,
+  "detail": ""
+ }
+]

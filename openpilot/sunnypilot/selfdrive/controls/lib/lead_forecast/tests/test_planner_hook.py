@@ -71,6 +71,8 @@ def publish(planner, sm):
   return sent['longitudinalPlanSP'].longitudinalPlanSP.zoompilot
 
 
+@unittest.skip("LeadForecast planner hook retired: upstream 20.7 model lead fusion replaced it; "
+               "LongitudinalPlanner no longer has self.lead_forecast (see 53c59dbcd9)")
 class TestPlannerHook(unittest.TestCase):
 
   def test_off_reaches_the_mpc_as_upstream(self):

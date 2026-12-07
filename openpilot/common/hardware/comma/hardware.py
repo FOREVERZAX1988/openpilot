@@ -18,6 +18,8 @@ from openpilot.common.hardware.base import HardwareBase, ThermalConfig, ThermalZ
 from openpilot.common.hardware.comma.pins import GPIO
 from openpilot.common.hardware.comma.amplifier import Amplifier
 
+_log = logging.getLogger(__name__)
+
 LITE = os.getenv("LITE") is not None
 
 DBUS_PROPS = 'org.freedesktop.DBus.Properties'
@@ -104,17 +106,80 @@ def invalidate_display_probe_cache() -> None:
   probe_builtin_display.cache_clear()
 
 
+# A physically attached panel feeds the DSI controller tear-effect/vsync
+# interrupts from the kernel splash onwards, so the cumulative
+# /proc/interrupts counters reach hundreds within seconds of boot and keep
+# climbing. With the panel flex disconnected the counters stay at their
+# boot-time enable IRQ (observed: 1). DRM connector status and backlight
+# sysfs cannot distinguish the two cases (both report 'connected'/1023 with
+# the panel removed), and touch IRQ is unreliable in the other direction
+# (some boots skip the fts_ts probe while the panel is fine).
+_DSI_IRQ_PANEL_MIN = 200
+
+
+def _dsi_irq_counts() -> dict[str, int]:
+  """Cumulative DSI-related IRQ counts since boot, summed over CPUs.
+
+  /proc/interrupts rows look like ` 1069:  1  0 ... sde 4 Edge dsi_ctrl`:
+  the IRQ name is the trailing token, not the row prefix.
+  """
+  counts = {}
+  try:
+    with open("/proc/interrupts") as f:
+      for line in f:
+        if "dsi" not in line.lower():
+          continue
+        _, _, rest = line.partition(":")
+        tokens = rest.split()
+        vals = [int(x) for x in tokens if x.isdigit()]
+        if not vals:
+          continue
+        counts[tokens[-1]] = sum(vals)
+  except (OSError, ValueError):
+    pass
+  return counts
+
+
+def _panel_pipeline_active() -> bool | None:
+  """True if the display pipeline is actually being serviced by a panel.
+
+  Decision table (DSI IRQ counters are cumulative since boot):
+  - counters high  -> panel present (it has been clocking since splash)
+  - counters low + pipeline blanked -> assume panel present: a blanked
+    pipeline cannot tick even with a panel attached, so the signal is
+    meaningless (manager restart after the UI blanked the screen)
+  - counters low + pipeline enabled -> no panel: a real panel would be
+    clocking tear-effect/vsync interrupts continuously
+
+  Returns None when /proc/interrupts has no DSI lines (non-tici kernel
+  layout) so callers fall back to backlight-only detection instead of
+  disabling the UI on a guess.
+  """
+  counts = _dsi_irq_counts()
+  if not counts:
+    return None
+  if sum(counts.values()) >= _DSI_IRQ_PANEL_MIN:
+    return True
+  try:
+    bl_power = (_PANEL_BACKLIGHT / "bl_power").read_text().strip()
+  except OSError:
+    bl_power = ""
+  # nonzero bl_power = FB_BLANK_POWERDOWN: pipeline not clocking, signal unusable
+  if bl_power not in ("0", ""):
+    return True
+  return False
+
+
 @lru_cache(maxsize=1)
 def probe_builtin_display() -> bool:
-  """Detect comma panel via backlight sysfs + touch IRQ (cached for process lifetime).
+  """Detect comma panel via backlight sysfs + DSI IRQ activity (cached for process lifetime).
 
-  Backlight sysfs is the primary signal: if the panel backlight is present and
-  reports a positive max brightness, we treat the device as having a builtin
-  display. Touch detection is used only as a diagnostic hint, because some
-  boots/AGNOS versions leave the touchscreen driver (fts_ts) unprobed while the
-  display itself is fully functional. In that case the native UI should still
-  start; lack of touch will be obvious to the user and can be investigated
-  separately.
+  Backlight sysfs is the necessary but NOT sufficient signal: the DSI panel
+  driver keeps backlight/touch device nodes enumerated with the panel flex
+  physically disconnected, so backlight alone mis-detects headless units.
+  The decisive cross-check is DSI controller IRQ activity (see
+  _panel_pipeline_active). Touch detection stays a diagnostic hint for the
+  opposite failure mode (panel present, touchscreen driver unprobed).
   """
   if not _PANEL_BACKLIGHT.is_dir():
     return False
@@ -125,7 +190,11 @@ def probe_builtin_display() -> bool:
   except (OSError, ValueError):
     return False
   if not _has_panel_touch():
-    logging.warning("builtin panel backlight detected but touchscreen IRQ/path missing; enabling native ui anyway")
+    pipeline = _panel_pipeline_active()
+    if pipeline is False:
+      _log.warning("panel backlight/touch enumerated but DSI controller shows no panel IRQs; treating as headless (no physical panel)")
+      return False
+    _log.warning("builtin panel backlight detected but touchscreen IRQ/path missing; enabling native ui anyway")
   return True
 
 
@@ -595,6 +664,28 @@ class HardwareComma(HardwareBase):
       sudo_write("1000", "/sys/class/kgsl/kgsl-3d0/idle_timer")
       sudo_write("performance", "/sys/class/kgsl/kgsl-3d0/devfreq/governor")
       sudo_write("710", "/sys/class/kgsl/kgsl-3d0/max_clock_mhz")
+    else:
+      # Headless unit: the kernel splash keeps the display pipeline enabled (and the
+      # backlight node at a nonzero brightness) against a physically absent
+      # panel, so the display controller clocks never gate. Blank via brightness
+      # ONLY — never bl_power=4: powering the DSI controller off breaks touch
+      # on some C3 units until reboot (see hardwared.py set_display_power), and
+      # a nonzero bl_power would also flip this very probe back to "has panel".
+      # Require the touchscreen to be gone too, so a panel with a glitchy fts_ts
+      # probe (still shows output) is never blanked. A user who explicitly set
+      # WebuiHeadlessMode=off (force native UI) is also never blanked.
+      _panel_backlight = Path('/sys/class/backlight/panel0-backlight')
+      try:
+        from openpilot.common.params import Params
+        user_forces_panel = (Params().get("WebuiHeadlessMode") or "auto") == "off"
+      except Exception:
+        user_forces_panel = False
+      if not user_forces_panel and not _has_panel_touch() and _panel_backlight.is_dir():
+        try:
+          sudo_write("0", str(_panel_backlight / "brightness"))
+          _log.info("headless: blanked panel brightness (no panel, no touch)")
+        except OSError:
+          pass
 
     # setup governors
     sudo_write("performance", "/sys/class/devfreq/soc:qcom,cpubw/governor")

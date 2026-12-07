@@ -7597,3 +7597,219 @@ msgstr ""
 msgid "🚀 sunnylink 🚀"
 msgstr "🚀 sunnylink 🚀"
 
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "In aggressive mode, sunnypilot will follow lead cars closer and more confidently accelerate towards the max speed. Relaxed lets the driving model decide your speed, regardless of max speed. Relaxed is recommended. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr ""
+
+# 20.7 merge: concatenated description strings (mici settings)
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. The center line turns blue as it nudges; Lane Center UI in Visuals adds a gauge."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Alpha. Nudges the car toward the middle of the lane.\nStronger when the lane lines are clear. Yields around obstacles.\nThe center line turns blue as it nudges."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Assist: when the limit changes, press - or + to set your speed to match.\nInfo and warn show the sign on a comma 3X only."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Auto follows the limit your car shows, and the map where it shows none.\nThe map also slows you before a lower limit ahead.\nCar or map uses only that one."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Below this speed, push the wheel to change lanes.\nAbove it, the car changes lanes itself.\nOff: no push needed at any speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
+msgid "Below this speed, push the wheel to change lanes. Above it, the car changes lanes by itself. Off: no push needed at any speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Blocks a lane change toward a road edge the model sees.\nSilent shows the alert without the chime."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Chimes when the light you're stopped at turns green with no car ahead.\nOnly while cruise is not engaged. Check the road before you go."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Chimes when you're stopped and the car ahead pulls away.\nOnly while cruise is not engaged. Check the road before you go."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Choose the driving model. Small models run on the comma.\nBig models run on a Chestnut or over Jetlink."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Connects to sunnylink for backups, map downloads and remote settings.\nOff stops all sunnylink requests."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Deletes downloaded models to free up space.\nYour selected small and big models are kept."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Draws the driving path as a rainbow.\nIt does not change how the car drives."
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Enable to use sunnypilot driver assistance.\nDisable to use your car's stock driver assistance."
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/firehose.py
+msgid "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\nFirehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card.\n\n\nFrequently Asked Questions\n\nDoes it matter how or where I drive? Nope, just drive as you normally would.\n\nDo all of my segments get pulled in Firehose Mode? No, we selectively pull a subset of your segments.\n\nWhat's a good USB-C adapter? Any fast phone or laptop charger should be fine.\n\nDoes it matter which software I run? Yes, only upstream openpilot (and particular forks) are able to be used for training."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Gives big models the small models' steering smoothing.\nCan calm small side-to-side wiggles on straight roads."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "How long settings stay open without a touch.\nOffroad, the screen then turns off, or the screen saver starts.\nDefault keeps the stock timing."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "How much steering friction the controller pushes through first.\nHigher values add more torque for small corrections."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/settings/settings.py
+msgid "Keeps the device offroad while the car is on, so zoompilot won't engage.\nSettings that need the car off can be changed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Lateral acceleration factor: how much the car turns per unit of torque.\nHigher values steer with less torque."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Learns how your car steers as you drive and tunes to match.\nIt learns each speed range separately."
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Let the driving model control gas and brakes.\nIncludes stopping for red lights and stop signs.\nSet speed is a maximum, not a target.\nThese are alpha features. Expect mistakes.\nThe path colors show acceleration and braking."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "Lets zoompilot control the gas and brakes instead of stock cruise.\nThis may turn off Automatic Emergency Braking (AEB)."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Lets zoompilot steer while cruise control is off.\nWhen off, steering and cruise engage and disengage together."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Live learns how long your car takes to respond to steering, as stock openpilot does.\nA number is a fixed software delay instead. Default is live."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Looks ahead at planned steering to reduce sudden corrections.\nThe wheel moves more smoothly through turns."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Makes lane changes slower and smoother.\nOff is stock. Every other pace is slower."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Neural Network Lateral Control.\nSteers with a neural network instead of the torque controller."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Nudge: signal, then push the wheel to change lanes.\nNudgeless: signal and the car changes lanes itself.\nOff: the car never changes lanes for you."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Play the green light and lead depart chimes even while cruise is engaged\nand holding at a standstill. Without it they only chime while cruise\nis off. Check the road before you go."
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Record microphone audio while driving.\nAudio is included in dashcam videos in sunnylink."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Restores your settings from your last sunnylink backup.\nRestart to apply them."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Runs big models on a computer or phone plugged into the comma.\nUSB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\nTurns off ADB. The small model drives until the big model is ready."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "Screen brightness while driving, after the brightness delay.\nAuto (dark) lets auto brightness go dimmer.\nAlerts brighten the screen again."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Self-tune learns from fewer samples.\nIt accepts values further from the car's defaults."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Setting or resuming a cruise speed also turns steering on.\nSteering then stays on until you switch it off or turn off the car."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Shifts where the model thinks the camera sits.\nPositive moves the car left, negative right."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Shows a QR code to sponsor sunnypilot, the project behind sunnylink.\nSponsors get early access to new sunnylink features."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Slows for curves in map data, then resumes your set speed.\nDownload maps in sunnylink first."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Slows for curves the camera sees, then resumes your set speed.\nWorks alone or with slow for curves: map."
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Standard is recommended.\nAggressive follows closer, with firmer gas and braking.\nRelaxed leaves more space.\nUse the steering wheel distance button on supported cars."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Steers with torque control, using zoompilot's tunes.\nThe tune version, self tune and custom tune settings need it on."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Steers with your values at every speed, ignoring self-tune.\nChanges apply within a few seconds, even while driving."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "The driving model often cruises below your set speed and follows farther back.\nThis drives toward them whenever the model holds back.\nThe model still makes every slowdown.\nLong press home or hold the distance button to switch it."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "The wheel's TJA button becomes the only steering switch.\nThe MRCC button then only controls cruise.\nTurn on only if your car has the button."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Time between your signal and the lane change.\nInstant starts as soon as you signal."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Turning cruise on with its on/off button also turns steering on.\nCars without a lane keep button need this on to steer."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/sunnylink.py
+msgid "Uploads your driving data to sunnylink servers.\nA test for the highest sponsor tiers. It does nothing for you yet."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Use your own lateral acceleration and friction as the starting tune.\nSelf-tune still learns from there unless manual realtime is on."
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/layouts/settings/driving.py
+msgid "Warn when you drift across a detected lane line.\nOnly above 31 mph (50 km/h), with no turn signal."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "What steering does when you press the brake.\nRemain keeps steering. Pause resumes it when you let go.\nDisengage turns steering off."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "With the blinker on below this speed, plans the turn that way.\nStops the car picking the wrong turn at a red light."
+msgstr ""
+
+#: openpilot/selfdrive/ui/layouts/settings/firehose.py
+msgid "sunnypilot learns to drive by watching humans, like you, drive.\n\nFirehose Mode allows you to maximize your training data uploads to improve openpilot's driving models. More data means bigger models, which means better Experimental Mode."
+msgstr ""

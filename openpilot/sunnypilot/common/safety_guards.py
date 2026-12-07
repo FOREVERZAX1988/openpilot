@@ -29,6 +29,16 @@ from typing import Any
 # believes it is, or whether a safety function is active at all. Doing that
 # mid-drive means the control loop and the user disagree about the car's
 # configuration.
+#
+# Scope (keep this comment in sync with reality): BLOCKED_ONROAD_KEYS gates
+# the carrot server params API (carrot/server/services/params.py), i.e.
+# *remote* writes are refused onroad. Deliberate on-UI taps and internal
+# functional writes stay writable for most of these keys - the driver may
+# switch ExperimentalMode / LongitudinalPersonality mid-drive by design
+# (selfdrived.py's gap-adjust button, conditional_experimental_mode), so a
+# blanket interception at the params layer or in the UI widgets would break
+# those flows. The one exception is a key whose onroad write swaps a running
+# daemon: see UI_ONROAD_BLOCKED_KEYS below.
 BLOCKED_ONROAD_KEYS: frozenset[str] = frozenset({
   # Which car this is
   "CarMake",
@@ -54,6 +64,12 @@ BLOCKED_ONROAD_KEYS: frozenset[str] = frozenset({
   "SteerOffset",
   "CameraOffset",
   "ClusterOffset",
+  # Toggling this mid-drive makes the manager re-evaluate the radard /
+  # radard_dpath+radarcan gates on its next loop (process_config.py) and swap
+  # the radarState publisher; the python startup of the replacement blows
+  # straight through radarState's 0.5 s alive window and raised a spurious
+  # commIssue disengage. Offroad switching is unaffected.
+  "EnableRadarTracks",
   # Driving behaviour
   "ExperimentalMode",
   "LongitudinalPersonality",
@@ -67,6 +83,35 @@ BLOCKED_ONROAD_KEYS: frozenset[str] = frozenset({
 
 # A parameter that is not in the blocklist is still not safe if the caller
 # says so, so the check takes the blocklist as an argument to stay testable.
+#
+# Scope of the blocklist (keep this comment in sync with reality): it gates
+# the carrot server params API (carrot/server/services/params.py), i.e.
+# *remote* changes are refused onroad. Deliberate on-UI taps and internal
+# functional writes stay writable for most of these keys - the driver may
+# switch ExperimentalMode / LongitudinalPersonality mid-drive by design
+# (selfdrived.py gap-adjust button, conditional_experimental_mode), so a
+# blanket interception at the params layer would break those flows. The one
+# exception is a key whose onroad write swaps a *running daemon*: see
+# UI_ONROAD_BLOCKED_KEYS below.
+
+# Keys whose onroad write from the settings UI is refused even though the
+# driver is tapping deliberately: toggling EnableRadarTracks mid-drive makes
+# the manager re-evaluate the radard / radard_dpath+radarcan gates on its
+# next loop and swap the radarState publisher, and the python startup of the
+# replacement blows straight through radarState's 0.5 s alive window - a
+# spurious commIssue disengage with no real fault. Offroad switching is
+# unaffected. Deliberately a *subset* of BLOCKED_ONROAD_KEYS: the UI is the
+# driver's own action, so only daemon-swap keys belong here.
+UI_ONROAD_BLOCKED_KEYS: frozenset[str] = frozenset({
+  "EnableRadarTracks",
+})
+
+
+def is_ui_write_allowed_onroad(key: str | None, is_onroad: bool) -> bool:
+  """Whether a settings-UI write to ``key`` may proceed while driving."""
+  if not key or key not in UI_ONROAD_BLOCKED_KEYS:
+    return True
+  return not is_onroad
 
 
 def is_param_action_safe_onroad(name: str, is_onroad: bool,

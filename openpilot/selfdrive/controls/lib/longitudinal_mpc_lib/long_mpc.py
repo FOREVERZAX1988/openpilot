@@ -581,7 +581,12 @@ class LongitudinalMpc:
       a_lead = np.clip(a_lead, -10., 5.)
     else:
       self.duplicate_lead_filters.invalidate(lead_index)
-    lead_xv = self.extrapolate_lead(x_lead, v_lead, a_lead, a_lead_tau)
+    # StarPilot raw lead path: upstream replaced extrapolate_lead() with
+    # integrate_lead(); the fork kept the old call when porting the model-lead
+    # traj change, so the raw (non-model) path hit AttributeError. Use the
+    # same exponentially-decaying acceleration profile upstream uses.
+    a_lead_traj = a_lead * np.exp(-a_lead_tau * (T_IDXS**2) / 2.)
+    lead_xv = self.integrate_lead(x_lead, v_lead, a_lead_traj)
     return lead_xv
 
   def update(self, radarstate, personality=log.LongitudinalPersonality.standard, *, t_follow=None, jerk_factor=None,

@@ -160,7 +160,10 @@ class SelfdriveD:
     # SOFT_DISABLE ("立即接管控制") for 19 s mid-drive. Staleness of a
     # supervisory feed must not disengage the driver: a real manager death
     # still surfaces via the control-path feeds dying, and dead processes are
-    # still caught via processNotRunning below (message content, not aliveness).
+    # still caught via processNotRunning below (message content, not aliveness)
+    # - though that net is normally unreachable, since manager reaps and
+    # restarts a dead process before its managerState pass publishes, so the
+    # published frame already reflects the restarted process.
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'liveTracks'] \
              + ['modelDataV2SP', 'longitudinalPlanSP', 'carStateSP', 'carrotManSP', 'carrotNaviSP'] \
              + ['driverMonitoringState', 'managerState'] \
@@ -176,10 +179,31 @@ class SelfdriveD:
     if SIMULATION or disable_dm:
       ignore += ['cabinCameraState']
     if disable_dm:
-      ignore += ['driverMonitoringState', 'driverStateV2']
+      # driverStateV2 is NOT in the SubMaster list above (dmonitoringmodeld's
+      # output is consumed by dmonitoringd only), so ignoring it here would be
+      # a dead entry. DM-stack outages never gate commIssue: driverMonitoringState
+      # is ignore_valid below and dmonitoringd stops publishing it when the
+      # model feed stalls (dmonitoringd.py `if not sm.updated['driverStateV2']:
+      # continue`). A real dmonitoringd/modeld death does not disengage either:
+      # the manager reaps and restarts it within one loop, before managerState
+      # is published, so processNotRunning is unreachable in the common
+      # timeline - the DM stack self-heals with no dedicated alert. Accepted
+      # posture: DM is not on the controls critical path.
+      ignore += ['driverMonitoringState']
     if REPLAY:
       # no vipc in replay will make them ignored anyways
       ignore += ['narrowRoadCameraState', 'wideRoadCameraState']
+    # Tap-coupled slow-parameter feeds: lagd/torqued/calibrationd publish on
+    # every 5th deviceMotion/cameraOdometry frame (frame % 5) and paramsd on
+    # every deviceMotion frame, so one upstream sensord/camerad hiccup coupled
+    # into all four frequency windows at once (<16 Hz trips the 0.8x bound) and
+    # raised a spurious "进程间通信问题" with zero controls-path fault (the same
+    # mechanism as the radarcan/radard runqueue-starvation windows). These are
+    # slow-varying parameters with no rate-safety dependency in their consumers,
+    # so only the frequency gate is waived: alive (2.5 s at 4 Hz, 0.5 s at 20 Hz)
+    # and valid (1 s CommIssueGrace) stay armed, so a real publisher death or a
+    # persistently-invalid feed still raises commIssue on the immediate path.
+    ignore_freq_only = ['lateralDelay', 'lateralTorqueParameters', 'extrinsicsCalibration', 'vehicleParameters']
     self.sm = messaging.SubMaster(['deviceState', 'pandaStates', 'peripheralState', 'modelV2', 'extrinsicsCalibration',
                                    'carOutput', 'driverMonitoringState', 'longitudinalPlan', 'deviceMotion', 'lateralDelay',
                                    'liveLocationKalman',
@@ -197,7 +221,7 @@ class SelfdriveD:
                                    # ManualTurnIndicator 的实测横摆角速度源（cp modeld 同源 angularVelocityDevice.z）。
                                    'liveTracks'] + \
                                    self.camera_packets + self.sensor_packets + self.gps_packets,
-                                  ignore_alive=ignore, ignore_avg_freq=ignore,
+                                  ignore_alive=ignore, ignore_avg_freq=ignore + ignore_freq_only,
                                   ignore_valid=ignore, frequency=int(1/DT_CTRL))
 
     # read params

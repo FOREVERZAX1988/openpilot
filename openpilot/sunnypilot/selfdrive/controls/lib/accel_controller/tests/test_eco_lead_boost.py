@@ -23,9 +23,8 @@ class TestEcoLeadBoost(OpenpilotTestCase):
     ac = AccelController.__new__(AccelController)
     ac._profile, ac._enabled, ac._boost = profile, True, 0.0
     ac._cruise_decel = ac._cruise_decel_target = None
-    # __new__ skips __init__, so every field get_max_accel touches must be set here.
-    # _smoothstep is new (AccelSmoothstepEnabled, 2026-11-03 upstream) and get_max_accel
-    # reads it on the first line -- leaving it out is an AttributeError, not a default.
+    # update() normally sets this from Params; __new__ bypasses it. Keep the
+    # piecewise-linear path so the test asserts the np.interp envelope.
     ac._smoothstep = False
     return ac, SimpleNamespace
 
@@ -92,20 +91,20 @@ class TestPlannerLeadWiring(OpenpilotTestCase):
 
   @staticmethod
   def _planner():
+    from types import SimpleNamespace
     from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
 
     planner = LongitudinalPlannerSP.__new__(LongitudinalPlannerSP)
     planner.accel_controller = AccelController()
     planner.accel_controller_active = False
     planner.lead_one = None
-    # update() now also drives lead_forecast (added by the c3 port); give the
-    # __new__-bypassed planner a no-op sink like events_sp/e2e_alerts_helper.
-    planner.lead_forecast = _Sink()
-    # update() refreshes the boost implementation every tick; the __new__-bypassed
-    # planner needs a stub whose update_params() reports "no change".
-    from unittest.mock import MagicMock
-    planner.accel_boost_sp = MagicMock()
-    planner.accel_boost_sp.update_params.return_value = False
+    # update() calls _update_curve_speed() and accel_boost_sp.update_params();
+    # give the __new__-bypassed planner no-op stand-ins. LeadForecast was
+    # retired in 393814a55b, so no lead_forecast sink is needed.
+    planner.scc = SimpleNamespace(vision=SimpleNamespace(enabled=True))
+    planner.openpilot_longitudinal = True
+    planner.dt = 0.01
+    planner.accel_boost_sp = SimpleNamespace(update_params=lambda: False, enabled=False)
     return planner
 
   @staticmethod

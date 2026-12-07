@@ -8,6 +8,8 @@ from openpilot.sunnypilot.common.safety_guards import (
   clear_longitudinal_excessive_actuation,
   is_mock_fingerprint,
   is_param_action_safe_onroad,
+  is_ui_write_allowed_onroad,
+  UI_ONROAD_BLOCKED_KEYS,
 )
 
 
@@ -42,6 +44,26 @@ class TestOnroadParamGuard(unittest.TestCase):
   def test_a_custom_blocklist_is_honoured(self):
     self.assertFalse(is_param_action_safe_onroad("Foo", True, blocked_keys=["Foo"]))
     self.assertTrue(is_param_action_safe_onroad("SteerRatio", True, blocked_keys=["Foo"]))
+
+  def test_ui_write_blocked_only_for_the_daemon_swap_key_onroad(self):
+    # The settings UI takes deliberate taps, so unlike the server API it only
+    # refuses keys whose onroad write swaps a running daemon.
+    self.assertFalse(is_ui_write_allowed_onroad("EnableRadarTracks", True))
+    self.assertTrue(is_ui_write_allowed_onroad("EnableRadarTracks", False))
+
+  def test_ui_write_leaves_driver_facing_keys_alone_onroad(self):
+    # mid-drive switching of these is a core interaction (gap-adjust button,
+    # conditional experimental mode): the UI guard must never swallow them.
+    self.assertTrue(is_ui_write_allowed_onroad("ExperimentalMode", True))
+    self.assertTrue(is_ui_write_allowed_onroad("LongitudinalPersonality", True))
+    self.assertTrue(is_ui_write_allowed_onroad("SteerRatio", True))
+
+  def test_ui_write_allows_unlisted_and_none(self):
+    self.assertTrue(is_ui_write_allowed_onroad("IsMetric", True))
+    self.assertTrue(is_ui_write_allowed_onroad(None, True))
+
+  def test_ui_blocklist_is_a_subset_of_the_server_blocklist(self):
+    self.assertTrue(UI_ONROAD_BLOCKED_KEYS.issubset(BLOCKED_ONROAD_KEYS))
 
 
 class TestCommIssueGrace(unittest.TestCase):

@@ -443,6 +443,13 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"VisionSpeedLimitLowLimitThreshold", {PERSISTENT | BACKUP, FLOAT, "0.0"}},  // m/s
     {"VASMEnabled", {PERSISTENT, BOOL, "0"}},  // coexistence mode with the VASM detection stack
 
+    // Visual adjacent-spot monitor (spot_monitor), ported from StarPilot.
+    // The saved document is a strict version-1 JSON blob; an absent or
+    // invalid document leaves the producer disabled and is never rewritten.
+    // Registered as PERSISTENT | DONT_LOG so the annotation (a picture of the
+    // car's own windows) is never written into the device log.
+    {"VASMPreferences", {PERSISTENT | DONT_LOG, JSON}},
+
     // Conditional Experimental Mode: auto-switch ExperimentalMode from driving context.
     // All writers go through selfdrived; the flag itself is the existing ExperimentalMode param
     // so planner/UI keep their single consumption path.

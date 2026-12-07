@@ -1,5 +1,7 @@
 Import('env', 'arch', 'common', 'messaging', 'rednose', 'transformations')
 
+import eigen
+
 loc_libs = [messaging, common, 'pthread', 'dl']
 
 # build ekf models
@@ -19,6 +21,9 @@ live_ekf = env.RednoseCompileFilter(
 locationd_sources = ["locationd.cc", "models/live_kf.cc"]
 
 lenv = env.Clone()
+# fork files include <eigen3/Eigen/Dense>; the global env does not carry the
+# eigen include path (rednose appends it to its own clone only)
+lenv.Append(CPPPATH=[eigen.INCLUDE_DIR])
 # ekf filter libraries need to be linked, even if no symbols are used
 if arch != "Darwin":
   lenv["LINKFLAGS"] += ["-Wl,--no-as-needed"]

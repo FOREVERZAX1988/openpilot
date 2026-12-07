@@ -9953,3 +9953,7 @@ msgstr "在轉向弧線下方以量表形式顯示車道居中輔助的轉向提
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals_zp.py
 msgid "This feature requires Lane Center Assist, in Models, to be on."
 msgstr "此功能需要先在“模型”設置中開啟車道居中輔助。"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "In aggressive mode, sunnypilot will follow lead cars closer and more confidently accelerate towards the max speed. Relaxed lets the driving model decide your speed, regardless of max speed. Relaxed is recommended. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr "激進模式下，sunnypilot 會更貼近前車，並更有信心地加速至最高速度。放鬆模式下，駕駛模型將自行決定車速，不受最高速度限制，推薦使用放鬆模式。在支援的車型上，可透過方向盤車距按鈕循環切換駕駛風格。"

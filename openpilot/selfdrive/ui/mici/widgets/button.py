@@ -9,6 +9,7 @@ from openpilot.system.ui.widgets.scroller import DO_ZOOM
 from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, TextAlignment, TextAlignmentVertical
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.common.filter_simple import BounceFilter
+from openpilot.sunnypilot.common.safety_guards import is_ui_write_allowed_onroad
 
 if TYPE_CHECKING:
   from openpilot.common.params import Params
@@ -501,6 +502,14 @@ class BigParamControl(BigToggle):
 
   def _handle_mouse_release(self, mouse_pos: MousePos):
     super()._handle_mouse_release(mouse_pos)
+    if not is_ui_write_allowed_onroad(self.param, self.params.get_bool("IsOnroad")):
+      # the base class already flipped the visual state; snap it back to the
+      # persisted value so the toggle does not show a state that was refused.
+      # EnableRadarTracks is the key this guard exists for: toggling it
+      # mid-drive swaps the radarState publisher through manager's process
+      # gates and blows past its 0.5 s alive window -> spurious commIssue.
+      self.set_checked(self.params.get_bool(self.param, False))
+      return
     self.params.put_bool(self.param, self._checked, block=True)
 
   def refresh(self):

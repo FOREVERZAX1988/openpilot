@@ -10,6 +10,7 @@ import time
 import raylib_nb as rl
 from openpilot.common.params import Params
 from openpilot.sunnypilot.carrot.config import unified_params
+from openpilot.sunnypilot.common.safety_guards import is_ui_write_allowed_onroad
 from openpilot.system.ui.lib.application import gui_app, MousePos, FontWeight, TextAlignment, TextAlignmentVertical, font_fallback
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.sunnypilot.widgets.toggle import ToggleSP
@@ -217,6 +218,10 @@ class MultipleButtonActionSP(MultipleButtonAction):
     if not self.enabled:
       return
 
+    # refuse daemon-swap keys mid-drive before anything is selected or written;
+    # the visual selection stays untouched (no revert animation needed)
+    write_allowed = is_ui_write_allowed_onroad(self.param_key, self.params.get_bool("IsOnroad"))
+
     button_y = self._rect.y + (self._rect.height - style.BUTTON_HEIGHT) / 2
     for i, _ in enumerate(self.buttons):
       button_x = self._rect.x + i * self.button_width
@@ -226,12 +231,14 @@ class MultipleButtonActionSP(MultipleButtonAction):
         # Check if this specific button is enabled
         if self.enabled_buttons is not None and i not in self.enabled_buttons:
           return
+        if not write_allowed:
+          return
 
         self.selected_button = i
         if self.callback:
           self.callback(i)
 
-    if self.param_key:
+    if self.param_key and write_allowed:
       # self.params is carrot's UnifiedParams, whose put is (key, value). Passing
       # Params' block= keyword raised TypeError on every tap, killing the UI
       # process before the choice was written; manager then restarted it with

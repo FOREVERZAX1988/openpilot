@@ -1,4 +1,11 @@
 Import('env')
 
-transformations = env.Library('transformations', ['orientation.cc', 'coordinates.cc'])
+import eigen
+
+lenv = env.Clone()
+# fork files include <eigen3/Eigen/Dense>; the global env does not carry the
+# eigen include path (rednose appends it to its own clone only)
+lenv.Append(CPPPATH=[eigen.INCLUDE_DIR])
+
+transformations = lenv.Library('transformations', ['orientation.cc', 'coordinates.cc'])
 Export('transformations')

@@ -465,6 +465,17 @@ class TestThroughputVerification(unittest.TestCase):
 
     self.assertFalse(ok)
 
+  def test_unwritable_temp_dir_is_a_soft_failure(self):
+    """A full/read-only /data must not kill the whole update check."""
+    import openpilot.sunnypilot.system.updated.git_proxy as mod
+
+    original = mod.os.makedirs
+    mod.os.makedirs = lambda *a, **k: (_ for _ in ()).throw(OSError("no space"))
+    try:
+      self.assertFalse(mod.throughput_ok("https://cnb.cool/x/y.git"))
+    finally:
+      mod.os.makedirs = original
+
 
 if __name__ == "__main__":
   unittest.main()

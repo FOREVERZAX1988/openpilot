@@ -236,8 +236,13 @@ def throughput_ok(url: str, cwd: str | None = None, budget_s: int = VERIFY_BUDGE
   timeout proves it cannot.
   """
   base = "/data/tmp" if os.path.isdir("/data") else tempfile.gettempdir()
-  os.makedirs(base, exist_ok=True)
-  tmp_dir = tempfile.mkdtemp(prefix="git_proxy_verify_", dir=base)
+  try:
+    os.makedirs(base, exist_ok=True)
+    tmp_dir = tempfile.mkdtemp(prefix="git_proxy_verify_", dir=base)
+  except OSError:
+    # A full or read-only /data must not kill the update check: treat this
+    # source as unverified and let verify_ranked try the next candidate.
+    return False
   try:
     proc = subprocess.run(
       ["git", "clone", "--bare", "--depth=1", "--single-branch", url, tmp_dir],

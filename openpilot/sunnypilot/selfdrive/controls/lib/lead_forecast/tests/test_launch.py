@@ -6,9 +6,12 @@ See the LICENSE.md file in the root directory for more details.
 
 A lead pulling away from a stop: the launch gate, and the forecast it lifts on camera and radar leads.
 """
-import numpy as np
-import pytest
+import unittest
 
+import numpy as np
+
+from openpilot.common.parameterized import parameterized
+from openpilot.common.test import approx
 from openpilot.sunnypilot.selfdrive.controls.lib.lead_forecast import forecast as F
 from openpilot.sunnypilot.selfdrive.controls.lib.lead_forecast.forecast import (BLEND_RATE, LAUNCH_A, LAUNCH_DROP_V, LAUNCH_RECENT_T,
                                                                                 LAUNCH_STALL_T, LAUNCH_STOPPED_V, LAUNCH_T, LAUNCH_V,
@@ -31,7 +34,7 @@ def launch(v0=0.3, a=1.0, frames=40):
   return [(0., 0.)] * 20 + [(v0 + a * DT * i, a) for i in range(frames)]
 
 
-class TestLaunchGate:
+class TestLaunchGate(unittest.TestCase):
   def test_stopped_lead_never_lifts(self):
     assert max(feed(LaunchGate(), [(0., 0.)] * 200)) == 0.
 
@@ -40,7 +43,7 @@ class TestLaunchGate:
     assert w[:20 + FIRE_FRAMES - 1] == [0.] * (20 + FIRE_FRAMES - 1)
     assert w[20 + FIRE_FRAMES - 1] == 1.
 
-  @pytest.mark.parametrize("v, a", [(LAUNCH_V * 0.9, 1.0), (0.5, LAUNCH_A * 0.9)])
+  @parameterized.expand([(LAUNCH_V * 0.9, 1.0), (0.5, LAUNCH_A * 0.9)], names=('v', 'a'))
   def test_motion_under_either_threshold_does_not_lift(self, v, a):
     assert max(feed(LaunchGate(), [(0., 0.)] * 20 + [(v, a)] * 40)) == 0.
 
@@ -70,7 +73,7 @@ class TestLaunchGate:
     feed(gate, launch(frames=10))
     assert gate.weight == 1.
     w = feed(gate, [(0.05, -1.0)])
-    assert w[0] == pytest.approx(1. - BLEND_RATE * DT)
+    assert w[0] == approx(1. - BLEND_RATE * DT)
 
   def test_speed_falling_from_its_peak_fades_back(self):
     # a creep that stops: the model's acceleration lags the measured speed coming back down
@@ -79,7 +82,7 @@ class TestLaunchGate:
     peak = gate.peak_v
     assert gate.weight == 1.
     w = feed(gate, [(peak - LAUNCH_DROP_V + 0.05, 0.5), (peak - LAUNCH_DROP_V - 0.05, 0.5)])
-    assert w == [1., pytest.approx(1. - BLEND_RATE * DT)]
+    assert w == [1., approx(1. - BLEND_RATE * DT)]
 
   def test_relaunch_after_a_stall(self):
     gate = LaunchGate()
@@ -104,7 +107,7 @@ def camera_launch_sm(v_lead, a_lead, d_rel=4.):
   return {**sm, 'radarState': rs.as_reader()}
 
 
-class TestCameraLaunch:
+class TestCameraLaunch(unittest.TestCase):
   def test_nothing_changes_before_motion(self):
     # a stopped lead the model sees pulling away keeps the low-speed limit
     mpc, forecast, _ = build()
@@ -136,7 +139,7 @@ class TestCameraLaunch:
     assert forecast.launch_gates[0].weight == 0.
 
 
-class TestRadarLaunch:
+class TestRadarLaunch(unittest.TestCase):
   def test_radar_launch_lifts(self):
     mpc, forecast, _ = build(radar=True)
     stopped = radar_sm(d_rel=4., v_lead=0., model_v=PULL_AWAY, a_lead=0.)
@@ -156,7 +159,7 @@ class TestRadarLaunch:
     assert forecast.launch_gates[0].weight == 0.
 
 
-class TestForecastSpeed:
+class TestForecastSpeed(unittest.TestCase):
   def test_launch_weight_lifts_the_low_speed_limit(self):
     np.testing.assert_allclose(forecast_speed(0.5, PULL_AWAY, 0.5, launch=1.), 0.5 + np.array(PULL_AWAY))
     np.testing.assert_allclose(forecast_speed(0.5, PULL_AWAY, 0.5, launch=0.), 0.5)
