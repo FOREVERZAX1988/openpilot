@@ -112,11 +112,9 @@ sections:
     title: 强制扭矩横向控制
     description: 开启后强制 sunnypilot 使用扭矩横向控制转向。
     visibility:
-    - type: not
-      condition:
-        type: capability
-        field: steer_control_type
-        equals: angle
+    - type: capability
+      field: torque_allowed
+      equals: true
     enablement:
     - $ref: '#/macros/offroad'
     - type: capability
@@ -139,11 +137,9 @@ sections:
       title: 横向加 jerk 扭矩控制器
       description: 预判规划的转向以减少突兀修正，让方向盘在弯中更顺滑。适用于自学习调参与自定义调校。实现来自 @twilsonco。
       visibility:
-      - type: not
-        condition:
-          type: capability
-          field: steer_control_type
-          equals: angle
+      - type: capability
+        field: torque_allowed
+        equals: true
       enablement:
       - $ref: '#/macros/offroad'
       - type: param

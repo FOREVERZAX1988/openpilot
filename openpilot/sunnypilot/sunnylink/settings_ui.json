@@ -305,12 +305,9 @@
               "description": "\u5f00\u542f\u540e\u5f3a\u5236 sunnypilot \u4f7f\u7528\u626d\u77e9\u6a2a\u5411\u63a7\u5236\u8f6c\u5411\u3002",
               "visibility": [
                 {
-                  "type": "not",
-                  "condition": {
-                    "type": "capability",
-                    "field": "steer_control_type",
-                    "equals": "angle"
-                  }
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
                 }
               ],
               "enablement": [
@@ -348,12 +345,9 @@
                   "description": "\u9884\u5224\u89c4\u5212\u7684\u8f6c\u5411\u4ee5\u51cf\u5c11\u7a81\u5140\u4fee\u6b63\uff0c\u8ba9\u65b9\u5411\u76d8\u5728\u5f2f\u4e2d\u66f4\u987a\u6ed1\u3002\u9002\u7528\u4e8e\u81ea\u5b66\u4e60\u8c03\u53c2\u4e0e\u81ea\u5b9a\u4e49\u8c03\u6821\u3002\u5b9e\u73b0\u6765\u81ea @twilsonco\u3002",
                   "visibility": [
                     {
-                      "type": "not",
-                      "condition": {
-                        "type": "capability",
-                        "field": "steer_control_type",
-                        "equals": "angle"
-                      }
+                      "type": "capability",
+                      "field": "torque_allowed",
+                      "equals": true
                     }
                   ],
                   "enablement": [
@@ -2521,11 +2515,6 @@
               "enablement": [
                 {
                   "type": "not_engaged"
-                },
-                {
-                  "type": "capability",
-                  "field": "torque_allowed",
-                  "equals": true
                 }
               ]
             },
@@ -2735,12 +2724,9 @@
               "description": "\u7528\u795e\u7ecf\u7f51\u7edc\u4ee3\u66ff\u9ed8\u8ba4\u626d\u77e9\u63a7\u5236\u5668\u8fdb\u884c\u6a2a\u5411\u63a7\u5236\u3002",
               "visibility": [
                 {
-                  "type": "not",
-                  "condition": {
-                    "type": "capability",
-                    "field": "steer_control_type",
-                    "equals": "angle"
-                  }
+                  "type": "capability",
+                  "field": "torque_allowed",
+                  "equals": true
                 }
               ],
               "enablement": [
