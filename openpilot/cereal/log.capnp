@@ -2274,9 +2274,13 @@ struct DriverMonitoringState {
   lockout @0 :Bool;
   lockoutCount @15 :Int8;
   lockoutMinutesRemaining @11 :Int8;
-  lockoutUntilRestart @16 :Bool;
+  # sp upstream's sleep-alert fields were added at @16/@17, which this fork
+  # already uses for dm2Experimental/dm2StrictTimeRemaining. Keep the field
+  # names (all Python/C++ callers use them) but move the upstream additions to
+  # free ordinals so capnp can compile the schema again.
+  lockoutUntilRestart @26 :Bool;
   alert3Count @12 :Int8;
-  sleepAlert1Count @17 :Int8;
+  sleepAlert1Count @27 :Int8;
   noResponseCount @13 :Int8;
   noResponseForceDecel @14 :Bool;
 
