@@ -48,6 +48,14 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
     self._param_update_time: float = 0.0
     self.blinker_pause_lateral = BlinkerPauseLateral()
     ControlsLateralZP.__init__(self, CP)
+    # controlsd.publish() reads self.lat_active to decide whether it may compare
+    # commanded vs applied torque for steer-limit classification. Upstream's
+    # get_lat_active() wrapper used to assign it every frame; that wrapper was
+    # dropped in the sp/master merge, leaving the attribute undefined and
+    # controlsd crashlooping with AttributeError (surfaced to the driver as
+    # "LKAS故障：请重启车辆"). Keep the attribute here; the wrapper below feeds
+    # it from the same single arbitration point as CC.latActive.
+    self.lat_active = False
     # Carrot lat-suspend lives here so lateral enable has exactly one decision point.
     # It used to be applied in controlsd.py AFTER this arbitration, which gave carrot
     # a second, independent gate on CC.latActive and also meant it kept working with
@@ -123,6 +131,12 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
         self.lat_delay = get_lat_delay(self.params, sm["lateralDelay"].lateralDelay)
 
       self._param_update_time = time.monotonic()
+
+  def get_lat_active(self, sm: messaging.SubMaster) -> bool:
+    # controlsd calls this every frame for CC.latActive, and publish() separately
+    # reads self.lat_active. Keep both consistent from the same arbitration.
+    self.lat_active = self._get_lat_active(sm)
+    return self.lat_active
 
   def _get_lat_active(self, sm: messaging.SubMaster) -> bool:
     # Carrot startup gate (default off): wait for the first readiness
