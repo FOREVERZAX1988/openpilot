@@ -24,6 +24,13 @@ def pack_layout(shapes: dict[str, tuple], frame_size: int) -> tuple[dict[str, in
 EXTRA_WARPS = {"light_img": "light_tfm"}
 SPLIT_FRAMES = ("big_frame", "frame")
 
+# Every warp transform matrix the host has to provide a dtype for. tfm is the
+# road camera's matrix; the extra warps contribute one more each. host_shapes
+# derives the matching shapes, so the dtype table must cover the same set -
+# deriving it from EXTRA_WARPS keeps a newly added warp from repeating the
+# KeyError that a missing light_tfm entry caused.
+WARP_TFMS = frozenset(EXTRA_WARPS.values()) | {"tfm"}
+
 def host_shapes(input_shapes: dict[str, tuple], states) -> dict[str, tuple]:
   shapes = {name: shape for name, shape in input_shapes.items() if name not in states and name != "new_img" and name not in EXTRA_WARPS}
   return shapes | {tfm: (1, 3, 3) for img, tfm in EXTRA_WARPS.items() if img in input_shapes}

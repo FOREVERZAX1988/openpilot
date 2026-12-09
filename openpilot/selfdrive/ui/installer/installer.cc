@@ -45,14 +45,14 @@ const std::string VALID_CACHE_PATH = "/data/.openpilot_cache";
 
 const int FONT_SIZE = 160;
 
-extern const uint8_t str_continue[] asm("_binary_selfdrive_ui_installer_continue_openpilot_sh_start");
-extern const uint8_t str_continue_end[] asm("_binary_selfdrive_ui_installer_continue_openpilot_sh_end");
-extern const uint8_t inter_ttf[] asm("_binary_selfdrive_ui_installer_inter_ascii_ttf_start");
-extern const uint8_t inter_ttf_end[] asm("_binary_selfdrive_ui_installer_inter_ascii_ttf_end");
-extern const uint8_t inter_light_ttf[] asm("_binary_selfdrive_assets_fonts_Inter_Light_ttf_start");
-extern const uint8_t inter_light_ttf_end[] asm("_binary_selfdrive_assets_fonts_Inter_Light_ttf_end");
-extern const uint8_t inter_bold_ttf[] asm("_binary_selfdrive_assets_fonts_Inter_Bold_ttf_start");
-extern const uint8_t inter_bold_ttf_end[] asm("_binary_selfdrive_assets_fonts_Inter_Bold_ttf_end");
+extern const uint8_t str_continue[] asm("_binary_openpilot_selfdrive_ui_installer_continue_openpilot_sh_start");
+extern const uint8_t str_continue_end[] asm("_binary_openpilot_selfdrive_ui_installer_continue_openpilot_sh_end");
+extern const uint8_t inter_ttf[] asm("_binary_openpilot_selfdrive_ui_installer_inter_ascii_ttf_start");
+extern const uint8_t inter_ttf_end[] asm("_binary_openpilot_selfdrive_ui_installer_inter_ascii_ttf_end");
+extern const uint8_t inter_light_ttf[] asm("_binary_openpilot_selfdrive_assets_fonts_Inter_Light_ttf_start");
+extern const uint8_t inter_light_ttf_end[] asm("_binary_openpilot_selfdrive_assets_fonts_Inter_Light_ttf_end");
+extern const uint8_t inter_bold_ttf[] asm("_binary_openpilot_selfdrive_assets_fonts_Inter_Bold_ttf_start");
+extern const uint8_t inter_bold_ttf_end[] asm("_binary_openpilot_selfdrive_assets_fonts_Inter_Bold_ttf_end");
 
 Font font_inter;
 Font font_roman;
@@ -181,6 +181,7 @@ int doInstall() {
   }
 
   run("rm -rf " TMP_INSTALL_PATH);
+  setenv("GIT_LFS_SKIP_SMUDGE", "1", 1);
 
   if (util::file_exists(INSTALL_PATH) && util::file_exists(VALID_CACHE_PATH)) {
     return cachedFetch(INSTALL_PATH);
@@ -230,7 +231,7 @@ int executeGitCommand(const std::string &cmd) {
   static const std::array stages = {
     std::pair{"Receiving objects: ", 91},
     std::pair{"Resolving deltas: ", 2},
-    std::pair{"Updating files: ", 7},
+    std::pair{"Updating files: ", 5},
   };
 
   FILE *pipe = popen(cmd.c_str(), "r");
@@ -271,6 +272,10 @@ void cloneFinished(int exitCode) {
     run(("git reset --hard origin/" + branch).c_str());
   }
   run("git submodule update --init");
+  if (!util::check_output("git ls-files ':(attr:filter=lfs)'").empty()) {
+    run(util::file_exists("tools/lfs.sh") ? "./tools/lfs.sh pull" : "git lfs pull");
+  }
+  renderProgress(100);
 
   run(("rm -f " + VALID_CACHE_PATH).c_str());
   run(("rm -rf " + INSTALL_PATH).c_str());

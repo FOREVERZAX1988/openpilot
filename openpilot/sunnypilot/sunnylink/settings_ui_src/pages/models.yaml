@@ -63,11 +63,9 @@ sections:
     title: 神经网络横向控制（NNLC）
     description: 用神经网络代替默认扭矩控制器进行横向控制。
     visibility:
-    - type: not
-      condition:
-        type: capability
-        field: steer_control_type
-        equals: angle
+    - type: capability
+      field: torque_allowed
+      equals: true
     enablement:
     - $ref: '#/macros/offroad'
     - type: capability

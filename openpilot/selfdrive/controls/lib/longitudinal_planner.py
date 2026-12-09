@@ -40,6 +40,8 @@ A_CRUISE_MAX_VALS = [1.6, 1.2, 0.8, 0.6]
 A_CRUISE_MAX_BP = [0., 10.0, 25., 40.]
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 A_CRUISE_MIN = -1.2
+J_CRUISE_BP = [0., 10.0, 25., 40.]  # sp upstream: same breakpoints as A_CRUISE_MAX_BP
+A_FORCE_DECEL_MIN = -1.2  # sp upstream: unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
 ALLOW_THROTTLE_THRESHOLD = 0.4
 MIN_ALLOW_THROTTLE_SPEED = 2.5
@@ -174,6 +176,7 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     force_decel = sm['controlsState'].forceDecel
     if force_decel:
       v_cruise = 0.0
+      a_cruise_min = A_FORCE_DECEL_MIN
 
     long_control_off = sm['controlsState'].longControlState == LongCtrlState.off
 
@@ -407,10 +410,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     weather_accel_scale = 1.0 - self.weather_offsets.reduce_acceleration
     v_cruise = self.get_cruise_target_override(v_ego, v_cruise, force_decel, accel_coast if accel_coast < 0.0 else None)
     a_cruise_prev = self.a_cruise
-    gated_cruise = get_cruise_accel(is_e2e, v_cruise, v_ego, a_cruise_prev, steer_angle_without_offset,
+    gated_cruise = get_cruise_accel(is_e2e, v_cruise, self.v_desired_filter.x, a_cruise_prev, steer_angle_without_offset,
                                     self.CP, self.dt, accel_coast, self.allow_throttle, max_accel_override,
                                     carrot_max_accel, weather_accel_scale)
-    ungated_cruise = get_cruise_accel(is_e2e, v_cruise, v_ego, a_cruise_prev, steer_angle_without_offset,
+    ungated_cruise = get_cruise_accel(is_e2e, v_cruise, self.v_desired_filter.x, a_cruise_prev, steer_angle_without_offset,
                                       self.CP, self.dt, accel_coast, True, max_accel_override,
                                       carrot_max_accel, weather_accel_scale)
     self.a_cruise = self.arbitrate_cruise_candidate(

@@ -309,6 +309,9 @@ class UnifiedLabel(Widget):
       self._elide = False
       self._wrap_text = False
 
+    self._underline: str | None = None
+    self._underline_from = 0
+
     # Cached data
     self._cached_text: str | None = None
     self._cached_wrapped_lines: list[str] = []
@@ -354,6 +357,10 @@ class UnifiedLabel(Widget):
       self._font_size = size
       self._spacing_pixels = size * self._letter_spacing  # Recalculate spacing
       self._cached_text = None  # Invalidate cache
+
+  def set_underline(self, phrase: str | None):
+    """Underline the first occurrence of phrase, across line wraps."""
+    self._underline = phrase
 
   def set_line_height(self, line_height: float):
     """Update line height (multiplier, e.g., 1.0 = default)."""
@@ -682,6 +689,26 @@ class UnifiedLabel(Widget):
       self._render_line_shimmer(line, emojis, line_x, current_y)
     else:
       self._render_line_normal(line, line_x, current_y)
+
+  def _draw_underline(self, phrase: str, line: str, current_y: float):
+    text = self.text
+    start = text.find(phrase)
+    line_start = text.find(line, self._underline_from)
+    if start < 0 or line_start < 0:  # elided lines aren't in the text
+      return
+    self._underline_from = line_start + len(line)
+    a, b = max(start, line_start), min(start + len(phrase), line_start + len(line))
+    if a >= b:
+      return
+    seg = line[a - line_start:b - line_start].strip()
+    if not seg:
+      return
+    a = line_start + line.index(seg, a - line_start)
+    x = self._rect.x + self._text_padding + self._scroll_offset
+    if a > line_start:
+      x += measure_text_cached(self._font, line[:a - line_start], self._font_size, self._spacing_pixels).x
+    width = measure_text_cached(self._font, seg, self._font_size, self._spacing_pixels).x
+    rl.draw_rectangle_rec(rl.Rectangle(x, current_y + self._font_size * 1.02, width, 3), self._text_color)
 
   def _render_line_normal(self, line, line_x, current_y):
     line_pos = rl.Vector2(line_x, current_y)

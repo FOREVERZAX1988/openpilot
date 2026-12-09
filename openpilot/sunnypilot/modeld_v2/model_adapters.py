@@ -12,8 +12,7 @@ import numpy as np
 
 from openpilot.common.basedir import BASEDIR
 from openpilot.selfdrive.modeld.helpers import validate_navigation_contract
-from openpilot.sunnypilot.modeld_v2.frame_fusion import pack_layout, SPLIT_FRAMES
-from openpilot.sunnypilot.modeld_v2.frame_fusion import host_shapes, pack_layout, SPLIT_FRAMES
+from openpilot.sunnypilot.modeld_v2.frame_fusion import host_shapes, pack_layout, SPLIT_FRAMES, WARP_TFMS
 from openpilot.sunnypilot.modeld_v2.helpers import load_model
 from openpilot.sunnypilot.modeld_v2.compile_modeld import (POLICY_INPUTS, derive_frame_skip,
                                                            make_split_input_queues, make_supercombo_input_queues)
@@ -63,7 +62,12 @@ class BaseModelAdapter:
     dummy_size = getattr(self, 'warp_frame_size', self.frame_copy_size if self.is_native else self.frame_buf_params[self._road_key][3])
     dummy_frames = {k: np.zeros(dummy_size, dtype=np.uint8) for k in self._vision_input_names}
     transforms = {k: np.eye(3, dtype=np.float32) for k in [self._road_key, self._wide_key] if k}
-    dummy_inputs = {k: np.zeros(v.shape, dtype=v.dtype) for k, v in self.numpy_inputs.items() if k not in ['tfm', 'big_tfm', 'prev_feat']}
+    # tfm/light_tfm/big_tfm are the warp transform matrices: they are filled from
+    # the transforms argument, not from the input dict, and prev_feat comes from
+    # the previous frame's output. light_tfm exists only for a model with a
+    # light_img (an extra lightwarp), so it must be excluded here too.
+    dummy_inputs = {k: np.zeros(v.shape, dtype=v.dtype) for k, v in self.numpy_inputs.items()
+                    if k not in ['tfm', 'big_tfm', 'light_tfm', 'prev_feat']}
     return dummy_frames, transforms, dummy_inputs
 
   def _load_warp(self):
@@ -194,7 +198,12 @@ class NativeTinygradAdapter(BaseModelAdapter):
     # slot dtype follows the model's declared spec: every legacy input is float32,
     # only a navigation model may declare a uint8 nav_map (cp contract). pack_layout
     # sizing stays shared with the compile-time frame_part layout and is untouched.
-    npy_dtypes = {'tfm': np.dtype(np.float32)} | {name: self.input_shapes[name][1] for name in shapes}
+    # The warp transform matrices (tfm and one per extra warp) are derived host
+    # inputs: they are not in the model's input_specs, so their dtype comes from
+    # here. A model that declares such a name keeps its own dtype; the default
+    # only fills the names the model does not declare.
+    npy_dtypes = {name: self.input_shapes[name][1] for name in shapes if name in self.input_shapes} | \
+                 {tfm: np.dtype(np.float32) for tfm in WARP_TFMS if tfm not in self.input_shapes}
     self.numpy_inputs = {name: np.ndarray(shape, dtype=npy_dtypes[name], buffer=self.packed_input, offset=offsets[name])
                          for name, shape in ({'tfm': (2, 3, 3)} | shapes).items()}
     self.frames = self.packed_input[offsets['frames']:].reshape(2, -1)

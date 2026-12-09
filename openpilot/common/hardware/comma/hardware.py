@@ -64,6 +64,13 @@ def get_device_type():
   # lru_cache and cache can cause memory leaks when used in classes
   with open("/sys/firmware/devicetree/base/model") as f:
     model = f.read().strip('\x00')
+  # fajita/OnePlus 6T: the devicetree model is the Qualcomm board string
+  # ("Qualcomm Technologies, Inc. SDM845 ..."), not "comma <name>". Returning
+  # it verbatim crashes capnp (DeviceType has no such enumerant) and kills
+  # hardwared's hardware_thread, leaving the UI stuck on the boot logo.
+  # SDM845 AGNOS clones follow the tici code paths.
+  if 'comma ' not in model:
+    return "tici"
   return model.split('comma ')[-1]
 
 def wpa_supplicant_cmd(cmd: str, timeout: float = 0.2) -> dict[str, str]:

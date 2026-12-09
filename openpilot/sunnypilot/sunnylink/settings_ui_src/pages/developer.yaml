@@ -66,9 +66,6 @@ sections:
     description: 用确定性测试序列替换正常横向控制。禁止在道路使用。
     enablement:
     - $ref: '#/macros/not_engaged'
-    - type: capability
-      field: torque_allowed
-      equals: true
   - key: LongitudinalManeuverMode
     widget: toggle
     title: 【测试】纵向机动模式

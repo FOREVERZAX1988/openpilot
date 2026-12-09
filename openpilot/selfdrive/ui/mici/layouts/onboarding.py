@@ -281,10 +281,10 @@ class TrainingGuideAttentionNotice(Scroller):
 
 
 class TrainingGuide(NavWidget):
-  def __init__(self, completed_callback: Callable[[], None]):
+  def __init__(self, completed_callback: Callable[[], None], skip_dm: bool = False):
     super().__init__()
 
-    if ui_state.params.get_bool("DisableDM"):
+    if ui_state.params.get_bool("DisableDM") or skip_dm:
       self._steps = [
         TrainingGuideAttentionNotice(continue_callback=completed_callback),
       ]
@@ -298,6 +298,10 @@ class TrainingGuide(NavWidget):
 
     self._child(self._steps[0])
     self._steps[0].set_enabled(lambda: self.enabled and not self.is_dismissing)  # for nav stack
+
+  @property
+  def first_step(self) -> Widget:
+    return self._steps[0]
 
   def _render(self, _):
     self._steps[0].render(self._rect)
@@ -369,7 +373,9 @@ class OnboardingWindow(Widget):
       on_decline=self._on_sunnylink_declined,
     )
 
-    self._training_guide = TrainingGuide(completed_callback=self._on_completed_training)
+    # the driver monitoring setup didn't change, so skip it if any previous version of the guide was completed
+    skip_dm = ui_state.params.get("CompletedTrainingVersion") not in (None, "0")
+    self._training_guide = TrainingGuide(completed_callback=self._on_completed_training, skip_dm=skip_dm)
     self._training_guide.set_enabled(lambda: self.enabled)  # for nav stack
 
     self._needs_initial_push = False

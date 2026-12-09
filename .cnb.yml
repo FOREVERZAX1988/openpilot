@@ -156,3 +156,36 @@
   # 供 `cnb build start-build --event api_trigger --env BUMP_AGNOS=true` 带参拉起；
   # 网页按钮无法传 env，随新 AGNOS 升级发布时必须走这条通道。
   api_trigger: *staging_pipeline
+
+  # LFS 镜像：把 master HEAD 引用的 LFS 对象从 HF 同步到 CNB，保证国内
+  # cnb.cool clone 能完整 smudge。刻意不新增 master: 分支段 —— CNB 的 `$`
+  # 只匹配"未被显式分支段匹配"的分支，加 master: 会让上面的 staging 打包
+  # 按钮/API 失配。这里只加一个事件键，分支匹配结构和现有两个事件均不变。
+  # 定时由外部 cron 通过 CNB OpenAPI StartBuild 以 api_trigger_lfs_sync 拉起。
+  api_trigger_lfs_sync:
+    - name: lfs-sync-hf-to-cnb
+      runner:
+        tags: cnb:arch:arm64:v8
+        cpus: 16
+      docker:
+        image: ubuntu:24.04
+      git:
+        lfs:
+          enable: false
+        submodules:
+          enable: false
+      stages:
+        - name: install git-lfs
+          script: |
+            set -e
+            export DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC
+            echo 'tzdata tzdata/Areas select Etc' | debconf-set-selections || true
+            echo 'tzdata tzdata/Zones/Etc select UTC' | debconf-set-selections || true
+            apt-get update -qq
+            apt-get install -y --no-install-recommends git git-lfs ca-certificates
+            git lfs install
+        - name: sync
+          jobs:
+            - name: run
+              timeout: 45m
+              script: bash .cnb/scripts/sync_lfs_to_cnb.sh

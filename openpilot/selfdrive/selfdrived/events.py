@@ -164,6 +164,8 @@ def too_distracted_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubM
   if is_dm_disabled():
     return NoEntryAlert("", priority=Priority.LOWEST)
   if sm['driverMonitoringState'].lockout:
+    if sm['driverMonitoringState'].lockoutUntilRestart:
+      return NoEntryAlert("Too Distracted", "Unavailable Until Restart", priority=Priority.HIGH)
     mins_left = sm['driverMonitoringState'].lockoutMinutesRemaining
     subtitle = f'{mins_left} Minutes Left'
     return NoEntryAlert('Too Distracted', subtitle, priority=Priority.HIGH)

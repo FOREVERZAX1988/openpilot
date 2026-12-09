@@ -14,6 +14,13 @@ public:
   static std::string get_name() {
     static const std::string name = []() {
       std::string model = util::read_file("/sys/firmware/devicetree/base/model");
+      // fajita/OnePlus 6T: the devicetree model is the Qualcomm board string,
+      // not "comma <name>". Map non-comma AGNOS boards to tici so the
+      // device_map lookup succeeds instead of tripping the assert and
+      // aborting loggerd at init.
+      if (model.find("comma ") != 0) {
+        return std::string("tici");
+      }
       return util::strip(model.substr(std::string("comma ").size()));
     }();
     return name;
