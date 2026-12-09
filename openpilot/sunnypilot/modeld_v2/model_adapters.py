@@ -194,7 +194,13 @@ class NativeTinygradAdapter(BaseModelAdapter):
     # slot dtype follows the model's declared spec: every legacy input is float32,
     # only a navigation model may declare a uint8 nav_map (cp contract). pack_layout
     # sizing stays shared with the compile-time frame_part layout and is untouched.
-    npy_dtypes = {'tfm': np.dtype(np.float32)} | {name: self.input_shapes[name][1] for name in shapes}
+    # tfm/light_tfm are the warp transform matrices: derived inputs that are not
+    # in the model's input_specs, so their dtype comes from here. light_tfm only
+    # exists when the model declares a light_img (an extra warp); a model without
+    # one never produced it, which hid the missing entry until a lightwarp model
+    # (chronos) was loaded.
+    npy_dtypes = {name: self.input_shapes[name][1] for name in shapes if name in self.input_shapes} | \
+                 {'tfm': np.dtype(np.float32), 'light_tfm': np.dtype(np.float32)}
     self.numpy_inputs = {name: np.ndarray(shape, dtype=npy_dtypes[name], buffer=self.packed_input, offset=offsets[name])
                          for name, shape in ({'tfm': (2, 3, 3)} | shapes).items()}
     self.frames = self.packed_input[offsets['frames']:].reshape(2, -1)
