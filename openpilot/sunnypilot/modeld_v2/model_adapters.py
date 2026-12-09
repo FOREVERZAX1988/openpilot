@@ -63,7 +63,12 @@ class BaseModelAdapter:
     dummy_size = getattr(self, 'warp_frame_size', self.frame_copy_size if self.is_native else self.frame_buf_params[self._road_key][3])
     dummy_frames = {k: np.zeros(dummy_size, dtype=np.uint8) for k in self._vision_input_names}
     transforms = {k: np.eye(3, dtype=np.float32) for k in [self._road_key, self._wide_key] if k}
-    dummy_inputs = {k: np.zeros(v.shape, dtype=v.dtype) for k, v in self.numpy_inputs.items() if k not in ['tfm', 'big_tfm', 'prev_feat']}
+    # tfm/light_tfm/big_tfm are the warp transform matrices: they are filled from
+    # the transforms argument, not from the input dict, and prev_feat comes from
+    # the previous frame's output. light_tfm exists only for a model with a
+    # light_img (an extra lightwarp), so it must be excluded here too.
+    dummy_inputs = {k: np.zeros(v.shape, dtype=v.dtype) for k, v in self.numpy_inputs.items()
+                    if k not in ['tfm', 'big_tfm', 'light_tfm', 'prev_feat']}
     return dummy_frames, transforms, dummy_inputs
 
   def _load_warp(self):
