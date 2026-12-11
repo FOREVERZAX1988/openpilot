@@ -42,9 +42,11 @@ OWNER = 'jetlinkd'
 
 # the Jetlink setting, stored as an index: jetlink.openpilot.MODES,
 # written out so the panels build the setting without a jetlink checkout.
-# wifi (3) is set over SSH only, for testing, so the panels offer the rest
+# fork diverges from upstream here: upstream keeps Wi-Fi SSH-only and offers
+# only the first three in the panel; we expose all four so a mistaken USB
+# pick can be switched back to Wi-Fi without SSH.
 MODES = ('off', 'usb', 'ios', 'wifi')
-PANEL_MODES = MODES[:3]
+PANEL_MODES = MODES
 # the modes that hold the comma's USB port, as jetlink.openpilot.interface.PORT_MODES
 PORT_MODES = ('usb', 'ios')
 

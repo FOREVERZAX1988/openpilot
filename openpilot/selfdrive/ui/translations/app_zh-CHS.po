@@ -10554,8 +10554,8 @@ msgid "Improve Driver Monitoring"
 msgstr "改进驾驶员监控"
 
 #: openpilot/selfdrive/ui/sunnypilot/accelerator_link.py
-msgid "Jetlink over {}, set over SSH."
-msgstr "通过 {} 使用 Jetlink，通过 SSH 进行设置。"
+msgid "Jetlink over {}."
+msgstr "通过 {} 使用 Jetlink。"
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
 msgid "Keep in mind that it is not capable of checking if a lane change is safe. This is your job."

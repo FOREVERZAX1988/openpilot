@@ -19,7 +19,7 @@ from openpilot.selfdrive.ui.sunnypilot.accelerator_link import LINK_MODES, LINK_
 from openpilot.selfdrive.ui.sunnypilot.model_info import (active_source, big_model_state, bundles_for_source, carrying_model, default_model_name,
                                                            local_model_note, model_cache_size_mb, queued_name,
                                                            refresh_in_progress, refresh_model_list)
-from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES, PANEL_MODES
+from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.widgets import DialogResult, Widget
@@ -96,7 +96,7 @@ class ModelsLayout(Widget):
     self.accelerator_link_item = multiple_button_item_sp(
       tr("Jetlink"),
       self._link_description(""),
-      buttons=[lambda m=m: tr(LINK_MODE_TITLES[m]) for m in PANEL_MODES],
+      buttons=[lambda m=m: tr(LINK_MODE_TITLES[m]) for m in MODES],
       param=KEYS.link, button_width=300, inline=False)
 
     self.download_item = download_status_item(lambda: tr("Download") if self._downloading else tr("Model Status"))

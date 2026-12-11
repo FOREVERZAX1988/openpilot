@@ -8929,7 +8929,7 @@ msgid "Improve Driver Monitoring"
 msgstr ""
 
 #: openpilot/selfdrive/ui/sunnypilot/accelerator_link.py
-msgid "Jetlink over {}, set over SSH."
+msgid "Jetlink over {}."
 msgstr ""
 
 #: openpilot/selfdrive/ui/layouts/training_guide.py
