@@ -27,6 +27,15 @@ def undated(name: str) -> str:
   order the models already, and the date wraps a mici button to three lines."""
   return RELEASE_DATE.sub("", name)
 
+# a manifest display name's release date, "(September 17, 2026)"
+RELEASE_DATE = re.compile(r"\s*\([^()]*\)$")
+
+
+def undated(name: str) -> str:
+  """A catalog name without its release date: the picker's folders group and
+  order the models already, and the date wraps a mici button to three lines."""
+  return RELEASE_DATE.sub("", name)
+
 
 def model_cache_size_mb() -> float:
   """Bytes on disk under the model cache directory, in MB.
