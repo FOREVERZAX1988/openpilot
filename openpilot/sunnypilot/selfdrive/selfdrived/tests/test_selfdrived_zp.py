@@ -24,9 +24,10 @@ AudibleAlert = structs.CarControl.HUDControl.AudibleAlert
 AlertSize = log.SelfdriveState.AlertSize
 
 
-def cs_sp(farther: bool = False, stock_ecu: str = "notNeeded"):
+def cs_sp(farther: bool = False, stock_ecu: str = "notNeeded", gap_bars: int = 0):
   msg = messaging.new_message('carStateSP').carStateSP
   msg.zoompilot.distanceFarther = farther
+  msg.zoompilot.stockGapBars = gap_bars
   msg.zoompilot.stockEcu = stock_ecu
   return msg
 
@@ -62,7 +63,7 @@ class Selfdrived:
     self.icbm = FakeICBM()
     self.events, self.events_sp = Events(), EventsSP()
 
-  def step(self, CS=None, farther: bool = False) -> None:
+  def step(self, CS=None, farther: bool = False, gap_bars: int = 0) -> None:
     CS = CS or car_state()
     self.events.clear()
     self.events_sp.clear()

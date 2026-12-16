@@ -137,7 +137,7 @@
     "sparse": false,
     "full_check": true,
     "has_ab": true,
-    "ondevice_hash": "bea7f1a24428c3ededf672fa4fc78baf180cfbd8aafb77c974655b38517283e3"
+    "ondevice_hash": "9499b6c34f0cbe9bdddc44105522e29bc7ea22c1a0cb56480947480ebeb23b41"
   },
   {
     "name": "xbl_config",
@@ -159,7 +159,7 @@
     "sparse": false,
     "full_check": true,
     "has_ab": true,
-    "ondevice_hash": "b6fba807b9bcd66a31f2afb0eba5163ec239693ad32e2e4200f6c356adfe098c"
+    "ondevice_hash": "c8270604f6f868ba20c70e93d6829a8a52e2ccec0a648d195632b8002a59bb1c"
   },
   {
     "name": "aop",

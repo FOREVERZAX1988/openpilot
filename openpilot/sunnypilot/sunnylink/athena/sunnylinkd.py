@@ -11,8 +11,11 @@ import base64
 import errno
 import gzip
 import json
+import math
+import multiprocessing
 import os
 import ssl
+import sys
 import threading
 import time
 
@@ -22,8 +25,8 @@ from openpilot.common.params import Params, ParamKeyType
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.hardware.hw import Paths
-from openpilot.system.athena.athenad import ws_send, jsonrpc_handler, \
-  recv_queue, UploadQueueCache, upload_queue, cur_upload_items, backoff, ws_manage, log_handler, start_local_proxy_shim, upload_handler, stat_handler
+from openpilot.system.athena.athenad import ws_send, jsonrpc_handler, die_with_parent, fork, get_route_source, \
+  recv_queue, UploadQueueCache, upload_queue, backoff, ws_manage, log_handler, start_local_proxy_shim, upload_handler, stat_handler
 from websocket import (ABNF, WebSocket, WebSocketException, WebSocketTimeoutException,
                        create_connection, WebSocketConnectionClosedException)
 
@@ -66,7 +69,8 @@ HANDLER_THREADS = int(os.getenv('HANDLER_THREADS', "4"))
 LOCAL_PORT_WHITELIST = {8022}
 SUNNYLINK_LOG_ATTR_NAME = "user.sunny.upload"
 SUNNYLINK_RECONNECT_TIMEOUT_S = 70  # FYI changing this will also would require a change on sidebar.cc
-DISALLOW_LOG_UPLOAD = threading.Event()
+# set by an RPC inside a session process, read by the next session after a reconnect
+DISALLOW_LOG_UPLOAD = multiprocessing.get_context("fork").Event()
 
 LOCAL_PAIRING_SESSION_TIMEOUT_S = PAIRING_WINDOW_S
 LOCAL_PROBE_INTERVAL_S = 60
@@ -84,10 +88,17 @@ BLOCKED_PARAMS = {
   "AdbEnabled",
   "CompletedSunnylinkConsentVersion",
   "CompletedTrainingVersion",
+  "EpsFlashCommand",  # EPS flashing is started from the device's own page only (sunnypilot/system/eps_flash)
+  "EpsFlashLock",
+  "EpsFlashPage",
+  "EpsFlashSession",  # set, it holds the device offroad and manager's shutdown waits on it
+  "EpsFlashStatus",
   "GithubUsername",  # Could grant SSH access
   "GithubSshKeys",   # Direct SSH key injection
   "HasAcceptedTerms",
   "HasAcceptedTermsSP",
+  "LateralExcitationMode",  # developer test modes: offroad-only on the device, manager stops their daemon mid-run
+  "LateralManeuverMode",
   "OnroadCycleRequested",      # Prevent remote cycle trigger
   "ParamsVersion",         # Device-managed version counter
 }
@@ -113,6 +124,15 @@ ONROAD_CYCLE_PARAMS = {
   "ToyotaTSS2Smooth",
 }
 
+# Written offroad only. IsEngaged follows selfdriveState alone, so it misses MADS-only lateral, and a cycle
+# then drops steering mid-drive; onroad the device's own toggle, which checks MADS too, is the way.
+OFFROAD_ONLY_PARAMS = {
+  "MazdaEpsAngleMode",  # the angle EPS's steering mode, read at fingerprint (not on the sunnylink settings page)
+  "MazdaEpsAnglePlanLead",  # the angle EPS's trial switch, read at fingerprint
+  "MazdaEpsAngleSpeedLead",  # read when lagd starts
+  "MazdaRadarMode",  # alpha long's radar mode, read at fingerprint
+}
+
 
 def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
   cloudlog.info("sunnylinkd.handle_long_poll started")
@@ -134,6 +154,7 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
             ]
 
   for thread in threads:
+    thread.daemon = True
     thread.start()
   try:
     while not end_event.wait(0.1):
@@ -162,10 +183,6 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
   finally:
     end_event.set()
     comma_prime_cellular_end_event.set()
-    for thread in threads:
-      cloudlog.debug(f"sunnylinkd athena.joining {thread.name}")
-      thread.join()
-      cloudlog.debug(f"sunnylinkd athena.joined {thread.name}")
 
 
 def ws_recv(ws: WebSocket, end_event: threading.Event) -> None:
@@ -298,6 +315,9 @@ def saveParams(params_to_update: dict[str, str], compression: bool = False) -> N
       cloudlog.warning(f"sunnylinkd.saveParams.blocked: Attempted to modify blocked parameter '{key}'")
       continue
     key = REDIRECTED_PARAMS.get(key, key)
+    if key in OFFROAD_ONLY_PARAMS and not Params().get_bool("IsOffroad"):
+      cloudlog.warning(f"sunnylinkd.saveParams.blocked: {key} while onroad")
+      continue
     if key in PLAIN_TEXT_PARAMS:
       value = base64.b64encode(value.encode()).decode()
 
@@ -516,6 +536,7 @@ def _pairing_watchdog(active_ws: WebSocket, backoffs: dict[str, float],
 
 
 def main(exit_event: threading.Event | None = None):
+  exit_event = exit_event or threading.Event()
   try:
     set_core_affinity([0, 1, 2, 3])
   except Exception:

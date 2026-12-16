@@ -16,6 +16,8 @@ from opendbc.car.toyota.values import ToyotaFlags
 
 ONROAD_ONLY_DESCRIPTION = tr_noop("Start the vehicle to check vehicle compatibility.")
 SNG_HACK_UNAVAILABLE = tr_noop("sunnypilot Longitudinal Control must be available and enabled for your vehicle to use this feature.")
+BSM_NOT_DETECTED = tr_noop("Blind spot status was not detected on this vehicle. If it has blind spot monitors, turn this on to use them.")
+BSM_NOT_NEEDED = tr_noop("This vehicle already reports blind spot status. Not needed.")
 PLATFORM_UNAVAILABLE = tr_noop("This feature is currently not available on this platform.")
 
 DESCRIPTIONS = {
@@ -30,7 +32,8 @@ DESCRIPTIONS = {
     'Use the vehicle\'s auto brake hold feature on supported TSS2 hybrid Toyotas.'
   ),
   'enhanced_bsm': tr_noop(
-    'Enable enhanced blind-spot monitoring behavior for certain Prius TSS2 and TSS-P Toyotas.'
+    'sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don\'t report it otherwise. ' +
+    'Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.'
   ),
   'tss2_long': tr_noop(
     'Use a custom longitudinal tuning profile for TSS2 Toyota vehicles.'
@@ -73,14 +76,6 @@ class ToyotaSettings(BrandSettings):
       enabled=lambda: not ui_state.engaged,
     )
 
-    self.enhanced_bsm = toggle_item_sp(
-      lambda: tr("Toyota: Prius TSS2 BSM and some tssp"),
-      description=lambda: tr(DESCRIPTIONS["enhanced_bsm"]),
-      initial_state=ui_state.params.get_bool("ToyotaEnhancedBsm"),
-      callback=lambda state: self._on_simple_toyota_toggle("ToyotaEnhancedBsm", state),
-      enabled=lambda: not ui_state.engaged,
-    )
-
     self.tss2_long = toggle_item_sp(
       lambda: tr("Toyota: custom longitudinal for TSS2"),
       description=lambda: tr(DESCRIPTIONS["tss2_long"]),
@@ -96,6 +91,14 @@ class ToyotaSettings(BrandSettings):
       callback=lambda state: self._on_simple_toyota_toggle("ToyotaDriveMode", state),
     )
 
+    self.enhanced_bsm = toggle_item_sp(
+      lambda: tr("Enhanced Blind Spot Monitoring (Alpha)"),
+      description=lambda: tr(DESCRIPTIONS["enhanced_bsm"]),
+      initial_state=ui_state.params.get_bool("ToyotaEnhancedBsm"),
+      callback=self._on_enable_enhanced_bsm,
+      enabled=lambda: not ui_state.engaged,
+    )
+
     self.tss2_smooth = toggle_item_sp(
       lambda: tr("TSS2 Smooth Longitudinal (Alpha)"),
       description=lambda: tr(DESCRIPTIONS["tss2_smooth"]),
@@ -103,6 +106,8 @@ class ToyotaSettings(BrandSettings):
       callback=self._on_enable_tss2_smooth,
       enabled=lambda: not ui_state.engaged,
     )
+
+    self._available: dict[str, bool] = {}
 
     self.items = [
       self.enforce_stock_longitudinal,
@@ -181,10 +186,38 @@ class ToyotaSettings(BrandSettings):
       ui_state.params.put_bool("ToyotaStopAndGoHack", False)
       ui_state.params.put_bool("OnroadCycleRequested", True)
 
+  def _on_enable_enhanced_bsm(self, state: bool):
+    if state:
+      def confirm_callback(result: int):
+        if result == DialogResult.CONFIRM:
+          ui_state.params.put_bool("ToyotaEnhancedBsm", True)
+          ui_state.params.put_bool("OnroadCycleRequested", True)
+        else:
+          self.enhanced_bsm.action_item.set_state(False)
+
+      content = (f"<h1>{self.enhanced_bsm.title}</h1><br>" +
+                 f"<p>{self.enhanced_bsm.description}</p>")
+
+      dlg = ConfirmDialog(content, tr("Enable"), rich=True, callback=confirm_callback)
+      gui_app.push_widget(dlg)
+
+    else:
+      ui_state.params.put_bool("ToyotaEnhancedBsm", False)
+      ui_state.params.put_bool("OnroadCycleRequested", True)
+
+  def _sync_state(self, item, key: str, available: bool) -> None:
+    if not available:
+      item.action_item.set_state(False)
+    elif not self._available.get(key, True):
+      item.action_item.set_state(ui_state.params.get_bool(key))
+    self._available[key] = available
+
   def update_settings(self):
     if ui_state.CP is not None:
       longitudinal = ui_state.CP.openpilotLongitudinalControl
       enforce_stock = self.enforce_stock_longitudinal.action_item.get_state()
+
+      self._sync_state(self.stop_and_go_hack, "ToyotaStopAndGoHack", longitudinal and not enforce_stock)
 
       if longitudinal and not enforce_stock:
         self.stop_and_go_hack.action_item.set_enabled(not ui_state.engaged)
@@ -192,7 +225,6 @@ class ToyotaSettings(BrandSettings):
         show_desc = False
       else:
         self.stop_and_go_hack.action_item.set_enabled(False)
-        self.stop_and_go_hack.action_item.set_state(False)
         new_desc = "<b>" + tr(SNG_HACK_UNAVAILABLE) + "</b>\n\n" + tr(DESCRIPTIONS["stop_and_go_hack"])
         show_desc = True
 
@@ -200,6 +232,23 @@ class ToyotaSettings(BrandSettings):
         self.stop_and_go_hack.set_description(new_desc)
         if show_desc:
           self.stop_and_go_hack.show_description(True)
+
+      bsm_available = not ui_state.CP.flags & ToyotaFlags.SECOC
+      self.enhanced_bsm.action_item.set_enabled(bsm_available and not ui_state.engaged)
+      self._sync_state(self.enhanced_bsm, "ToyotaEnhancedBsm", bsm_available)
+
+      bsm_desc = tr(DESCRIPTIONS["enhanced_bsm"])
+      if not bsm_available:
+        bsm_desc = "<b>" + tr(PLATFORM_UNAVAILABLE) + "</b>\n\n" + bsm_desc
+      elif ui_state.CP.flags & ToyotaFlags.HAS_BSM:
+        bsm_desc = "<b>" + tr(BSM_NOT_NEEDED) + "</b>\n\n" + bsm_desc
+      else:
+        bsm_desc = "<b>" + tr(BSM_NOT_DETECTED) + "</b>\n\n" + bsm_desc
+
+      if self.enhanced_bsm.description != bsm_desc:
+        self.enhanced_bsm.set_description(bsm_desc)
+        if not bsm_available:
+          self.enhanced_bsm.show_description(True)
 
       tss2 = bool(ui_state.CP.flags & ToyotaFlags.TSS2)
       if longitudinal and not enforce_stock and tss2:
@@ -223,6 +272,12 @@ class ToyotaSettings(BrandSettings):
       if self.stop_and_go_hack.description != new_desc:
         self.stop_and_go_hack.set_description(new_desc)
         self.stop_and_go_hack.show_description(True)
+
+      self.enhanced_bsm.action_item.set_enabled(False)
+      bsm_desc = "<b>" + tr(ONROAD_ONLY_DESCRIPTION) + "</b>\n\n" + tr(DESCRIPTIONS["enhanced_bsm"])
+      if self.enhanced_bsm.description != bsm_desc:
+        self.enhanced_bsm.set_description(bsm_desc)
+        self.enhanced_bsm.show_description(True)
 
       self.tss2_smooth.action_item.set_enabled(False)
       new_desc = "<b>" + tr(ONROAD_ONLY_DESCRIPTION) + "</b>\n\n" + tr(DESCRIPTIONS["tss2_smooth"])

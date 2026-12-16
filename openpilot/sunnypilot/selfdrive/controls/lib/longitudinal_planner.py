@@ -40,6 +40,9 @@ from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.lead_drop_relaxatio
 from openpilot.sunnypilot.selfdrive.car.intelligent_cruise_button_management.icbm_latch import icbm_active
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_assist_zp import SpeedLimitAssistZP
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_resolver import SpeedLimitResolver
+from openpilot.sunnypilot.selfdrive.controls.lib.radar_stop import RadarStopBonus, stock_stop_bonus
+from openpilot.sunnypilot.selfdrive.controls.lib.stock_gap import StockGap
+from openpilot.sunnypilot.selfdrive.controls.lib.stop_hold import StopHold
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
 from openpilot.sunnypilot.models.helpers import get_active_bundle
 from openpilot.sunnypilot.selfdrive.controls.lib.carrot_longitudinal_source import CarrotLongitudinalSource
@@ -145,6 +148,8 @@ class LongitudinalPlannerSP:
     self.force_stop_plan = StopPlan()
     self._force_stop_enabled = False
     self.openpilot_longitudinal = CP.openpilotLongitudinalControl
+    self.radar_stop = RadarStopBonus(stock_stop_bonus(CP.brand) if self.openpilot_longitudinal else 0.0)
+    self.stock_gap = StockGap(CP.brand)
 
     self.output_v_target = 0.
     self.output_a_target = 0.
@@ -210,6 +215,7 @@ class LongitudinalPlannerSP:
     self.a_cruise = 0.
     self.a_cruise_prev = 0.
     self.v_ego = 0.
+    self.stop_hold = StopHold()
 
   def is_e2e(self, sm: messaging.SubMaster) -> bool:
     # DEC removed 2026-10: e2e is the model candidate behind the experimental/chill switch.
@@ -793,6 +799,16 @@ class LongitudinalPlannerSP:
     if curve_speed is None or scc_curves != isinstance(curve_speed, NoCurveSpeed):
       self.curve_speed = NoCurveSpeed() if scc_curves else CurveSpeed(self.dt)
 
+  def stock_t_follow(self, sm: messaging.SubMaster, v_ego: float, stop_bonus) -> float | None:
+    """The follow time of the stock cruise's distance setting, where the car reports one, on the stock
+    cruise's own stop distance behind leads both sensors agree on (stock_follow, stock_gap)."""
+    gap_bars = int(sm['carStateSP'].zoompilot.stockGapBars) if self.openpilot_longitudinal else 0
+    return self.stock_gap.update(gap_bars, v_ego, sm['radarState'], sm['modelV2'].leadsV3, stop_bonus)
+
+  def radar_stop_bonus(self, sm: messaging.SubMaster, v_ego: float):
+    """Each lead's room under STOP_DISTANCE, earned where radar and camera agree on it (radar_stop)."""
+    return self.radar_stop.update(v_ego, sm['carState'].aEgo, sm['radarState'], sm['modelV2'].leadsV3)
+
   def update(self, sm: messaging.SubMaster) -> None:
     self._update_curve_speed()
     self.accel_controller.update()
@@ -907,5 +923,7 @@ class LongitudinalPlannerSP:
     self.e2e_set_speed.fill(zoompilot.e2eSetSpeed)
     # zoompilot's vision planner only; 0 tells the ICBM servo there is no lookahead
     zoompilot.sccVAheadMin = float(getattr(self.scc.vision, 'v_ahead_min', 0.))
+    zoompilot.stockGapTFollow = float(self.stock_gap.t_follow or 0.)
+    zoompilot.stockGapRoom = float(self.stock_gap.room)
 
     pm.send('longitudinalPlanSP', plan_sp_send)

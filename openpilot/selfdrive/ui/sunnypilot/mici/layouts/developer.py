@@ -9,14 +9,14 @@ from pathlib import Path
 
 from openpilot.common.hardware import PC
 from openpilot.common.hardware.hw import Paths
+from opendbc.car.structs import car
 from openpilot.selfdrive.ui.mici.layouts.settings.developer import DeveloperLayoutMici
-from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl
+from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigParamControl
 from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
-
-PREBUILT_PATH = os.path.join(Paths.comma_home(), "prebuilt") if PC else "/data/openpilot/prebuilt"
+from openpilot.selfdrive.ui.sunnypilot.ui_state import ui_state as ui_state_sp
 
 
 class DeveloperLayoutMiciSP(DeveloperLayoutMici):
@@ -96,3 +96,16 @@ class DeveloperLayoutMiciSP(DeveloperLayoutMici):
     super()._update_toggles()
     self._update_advanced_visibility()
     self._update_agent_description()
+
+    # Mazda EPS back up / flash / restore (sunnypilot/system/eps_flash); epsflashd runs offroad only, and the page holds
+    # the device offroad while it is open
+    self._eps_flash_btn = BigButton("EPS firmware", "back up, flash, restore")
+    self._eps_flash_btn.set_click_callback(self._open_eps_flash)
+    self._eps_flash_btn.set_visible(_is_mazda)
+    self._eps_flash_btn.set_enabled(_eps_page_allowed)
+    self._scroller.add_widget(self._eps_flash_btn)
+
+  @staticmethod
+  def _open_eps_flash():
+    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.eps_flash import EpsFlashLayoutMici
+    gui_app.push_widget(EpsFlashLayoutMici())

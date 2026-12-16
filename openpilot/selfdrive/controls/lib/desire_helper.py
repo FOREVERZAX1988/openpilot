@@ -46,6 +46,8 @@ class DesireHelper:
     self.prev_one_blinker = False
     self.prev_desire_enabled = False   # cp: combined (driver|ATC) desire edge, tracked even when lateral is off
     self.prev_driver_enabled = False   # cp: driver lamp edge for fresh-intent rearm
+    self.prev_steering_pressed = False
+    self.steering_pressed = False
     self.desire = log.Desire.none
     self.alc = AutoLaneChangeController(self)
     self.lane_turn_controller = LaneTurnController(self)
@@ -252,6 +254,11 @@ class DesireHelper:
     if atc_enabled and not driver_enabled and self.atc_type_last in ATC_TURN_TYPES:
       atc_turn_desire = TurnDirection.turnLeft if self.atc_type_last == "turn left" else TurnDirection.turnRight
 
+    # only count steering presses that start after engaging (upstream's debounce,
+    # gated on lateral being active: safer than counting every press)
+    self.steering_pressed = lateral_active and carstate.steeringPressed and (self.steering_pressed or not self.prev_steering_pressed)
+    self.prev_steering_pressed = carstate.steeringPressed
+
     if not lateral_active or self.lane_change_timer > LANE_CHANGE_TIME_MAX + self.alc.lane_change_time_extra or \
        self.alc.lane_change_set_timer == AutoLaneChangeMode.OFF:
       self.lane_change_state = LaneChangeState.off
@@ -275,7 +282,7 @@ class DesireHelper:
         # Update lane change direction
         self.lane_change_direction = self.get_lane_change_direction(blinker_state)
 
-        torque_applied = carstate.steeringPressed and \
+        torque_applied = self.steering_pressed and \
                          ((carstate.steeringTorque > 0 and self.lane_change_direction == LaneChangeDirection.left) or
                           (carstate.steeringTorque < 0 and self.lane_change_direction == LaneChangeDirection.right))
 

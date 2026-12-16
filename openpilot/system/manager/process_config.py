@@ -115,6 +115,9 @@ def long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
 def lat_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("LateralManeuverMode")
 
+def lat_excitation(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return started and params.get_bool("LateralExcitationMode") and not params.get_bool("LateralManeuverMode")
+
 def not_long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and not params.get_bool("LongitudinalManeuverMode")
 
@@ -483,6 +486,7 @@ procs = [
   PythonProcess("radard", "openpilot.selfdrive.controls.radard", radar_tracks_disabled),
   PythonProcess("radard_dpath", "openpilot.sunnypilot.carrot.radar.radard_dpath", radar_tracks_enabled),
   PythonProcess("radarcan", "openpilot.sunnypilot.carrot.radar.radarcan", radar_tracks_enabled),
+  PythonProcess("lateral_excitationd", "openpilot.tools.lateral_excitation.lateral_excitationd", lat_excitation),
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("modem", "openpilot.common.hardware.comma.modem", always_run, enabled=COMMA_HARDWARE and not LITE),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
@@ -509,6 +513,7 @@ procs += [
   # that is the unplug at every ignition edge this arrangement removes
   RestartingPythonProcess(jetlink_adapter.OWNER, jetlink_adapter.__name__, and_(always_run, jetlink_adapter.should_run)),
   NativeProcess("modeld_tinygrad", "openpilot/sunnypilot/modeld_v2", ["./modeld"], and_(or_(only_onroad, onroad_preview), is_tinygrad_model)),
+  PythonProcess("epsflashd", "openpilot.sunnypilot.system.eps_flash.epsflashd", only_offroad, enabled=not PC),
   PythonProcess("modeld_warmup", "openpilot.sunnypilot.modeld_v2.warmup", only_offroad),
 
   # Backup

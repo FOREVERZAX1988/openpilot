@@ -24,6 +24,7 @@ from openpilot.system.ui.lib.application import gui_app, MousePos
 from openpilot.system.ui.lib.multilang import multilang, tr
 from openpilot.system.ui.widgets import DialogResult
 from openpilot.system.ui.widgets.option_dialog import MultiOptionDialog
+from openpilot.sunnypilot.livedelay.lag_cache import LAG_CACHE_KEYS
 from openpilot.system.ui.widgets.html_render import HtmlRenderer
 from openpilot.system.athena.registration import UNREGISTERED_DONGLE_ID
 
@@ -198,7 +199,8 @@ class DeviceLayoutMici(NavScroller):
       params.remove("CalibrationParams")
       params.remove("LiveTorqueParameters")
       params.remove("LiveParametersV2")
-      params.remove("LiveDelay")
+      for key in LAG_CACHE_KEYS:
+        params.remove(key)
       params.put_bool("OnroadCycleRequested", True, block=True)
       self._update_calib_description()
 
@@ -492,6 +494,7 @@ class DeviceLayoutMici(NavScroller):
     super().show_event()
     self._update_toggles()
     self._update_calib_description()
+    ui_state.prime_state.start_onroad_fetch_window()
     if not ui_state.prime_state.is_paired():
       self.set_shown_callback(self._pairing_button.trigger_grow_animation)
 

@@ -5,8 +5,9 @@ This file is part of zoompilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
-# Until openpilot longitudinal owns the stock ECU it stands in for (Mazda's radar), the onroad UI
-# is the lateral-only one: the speed dial instead of the car and distance bars, no lead chevron.
+# Until openpilot longitudinal owns the stock ECU it stands in for, the onroad UI is the lateral-only
+# one: the speed dial instead of the car and distance bars, no lead chevron. The takeover cases run on
+# Mazda's radar teardown.
 
 import inspect
 from types import SimpleNamespace
@@ -23,9 +24,12 @@ from openpilot.selfdrive.ui.mici.onroad.model_renderer import ModelRenderer as M
 from openpilot.selfdrive.ui.onroad import model_renderer
 from openpilot.selfdrive.ui.ui_state import ui_state
 
+TAKEOVER = "takeover"  # Mazda on the radar teardown
 
-def _set(monkeypatch, *, state="notNeeded", has_long=True, started=True, received=True, brand="mazda"):
-  monkeypatch.setattr(ui_state, 'CP', structs.CarParams(brand=brand))
+
+def _set(monkeypatch, *, state="notNeeded", has_long=True, started=True, received=True, brand=TAKEOVER):
+  CP = structs.CarParams(brand="mazda", flags=int(MazdaFlags.RADAR_TEARDOWN)) if brand == TAKEOVER else structs.CarParams(brand=brand)
+  monkeypatch.setattr(ui_state, 'CP', CP)
   cs_sp = messaging.new_message('carStateSP').carStateSP
   cs_sp.zoompilot.stockEcu = state
   monkeypatch.setattr(ui_state, 'has_longitudinal_control', has_long)
