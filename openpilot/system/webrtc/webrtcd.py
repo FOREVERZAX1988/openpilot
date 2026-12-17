@@ -647,8 +647,12 @@ def webrtcd_thread(host: str, port: int):
   loop = asyncio.new_event_loop()
   asyncio.set_event_loop(loop)
   state = ServerState()
-  # athenad asks for a stream right after we're up, but the request can die with its athena session
-  loop.call_soon(schedule_teardown, state, 30.0)
+  # athenad asks for a stream right after we're up, but the request can die with its athena session.
+  # 30 s was too tight: manager respawn + aiortc import outran it, and every flag flap produced a
+  # kill/respawn cycle whose bind-race window served the client "connection refused" on /schema,
+  # leaving previews stuck on "connecting". 5 min idle grace keeps one stable listener across normal
+  # user interaction; the 5 s session-end teardown is unchanged.
+  loop.call_soon(schedule_teardown, state, 300.0)
 
   server = WebrtcdHTTPServer((host, port), WebrtcdHandler)
   server.state = state
