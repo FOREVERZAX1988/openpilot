@@ -16,7 +16,9 @@ from openpilot.selfdrive.ui.mici.widgets.dialog import SettingDescriptionDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
-from openpilot.selfdrive.ui.sunnypilot.ui_state import ui_state as ui_state_sp
+# NOTE: there is deliberately no module-level UIStateSP singleton --
+# sunnypilot/ui_state.py exposes UIStateSP as a class with staticmethods, and
+# callers pass the stock `ui_state` singleton in (see blendful.py / model_renderer.py).
 
 
 class DeveloperLayoutMiciSP(DeveloperLayoutMici):
