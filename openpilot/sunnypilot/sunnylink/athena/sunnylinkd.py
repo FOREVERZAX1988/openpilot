@@ -616,7 +616,10 @@ def _connection_loop(exit_event: threading.Event | None, discovery: LocalDiscove
                    duration=time.monotonic() - conn_start)
     conn_start = None
     conn_retries = 0
-    cur_upload_items.clear()
+    # NOTE: the upstream #2182 refactor removed cur_upload_items entirely (the
+    # athenad import dropped it along with the call). The merge kept this
+    # stray clear() while dropping the import, so every connection raised
+    # NameError and sunnylinkd crash-looped at ~85% CPU.
     _active_ws = ws
 
     probe_stop: threading.Event | None = None
