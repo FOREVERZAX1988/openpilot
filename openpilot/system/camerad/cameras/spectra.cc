@@ -1098,6 +1098,21 @@ bool SpectraCamera::openSensor() {
   // expected layout key for this camera: "num:model" pairs joined by commas
   std::string want_key = "cam" + std::to_string(cc.camera_num) + ":";
   size_t pos = cached.find(want_key);
+  // A previously-recorded MISSING sensor is skipped entirely: probing it
+  // again burns ~5 s of toxic-power-cycle attempts on hardware that could not
+  // even answer an I2C read, and its entry already tells downstream consumers
+  // the camera is absent.
+  {
+    size_t mpos = cached.find(want_key + "MISSING");
+    if (mpos != std::string::npos) {
+      LOGE("-- camera %d is MISSING per layout cache, skipping probe", cc.camera_num);
+      enabled = false;
+      sensor_missing = true;
+      disabled_cameras.insert(cc.camera_num);
+      disabled_at_ns = nanos_since_boot();
+      return false;
+    }
+  }
   if (!cached.empty() && pos != std::string::npos) {
     size_t start = pos + want_key.size();
     size_t end = cached.find(',', start);
@@ -1150,6 +1165,14 @@ bool SpectraCamera::openSensor() {
       sensor_missing = true;
       disabled_cameras.insert(cc.camera_num);
       disabled_at_ns = nanos_since_boot();
+      // Record the missing sensor in the layout cache: downstream consumers
+      // (selfdrived ignore list, dm_process gating) treat "cam<N>:MISSING" as
+      // "cabin hardware absent" and drop the DM chain instead of crash-looping
+      // against a camera that cannot even answer an I2C read.
+      std::string stored = params.get("CameraSensorLayout");
+      std::string miss_entry = (stored.empty() ? "" : stored + ",") + want_key + "MISSING";
+      params.put("CameraSensorLayout", miss_entry.c_str());
+      LOGE("-- camera %d recorded MISSING in layout cache", cc.camera_num);
       return false;
     }
 

@@ -37,6 +37,14 @@ def driverview(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started or params.get_bool("IsDriverViewEnabled")
 
 def dm_process(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # A cabin camera recorded MISSING in the layout cache (spectra.cc probed it,
+  # every driver failed at the I2C level, hardware absent) cannot feed
+  # dmonitoringmodeld any frames: launching it just crash-loops it and pins
+  # dmonitoringd without driverStateV2. Auto-degrade: skip the DM chain until
+  # the camera comes back (delete CameraSensorLayout or fix the hardware and
+  # clear the cache to re-enable).
+  if 'cam2:MISSING' in (params.get("CameraSensorLayout") or ''):
+    return False
   return driverview(started, params, CP) and not is_dm_disabled(params)
 
 def notcar(started: bool, params: Params, CP: car.CarParams) -> bool:
