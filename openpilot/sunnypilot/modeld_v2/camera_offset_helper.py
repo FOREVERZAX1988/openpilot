@@ -23,6 +23,9 @@ class CameraOffsetHelper:
   def __init__(self):
     self.camera_offset = 0.0
     self.actual_camera_offset = 0.0
+    # First set_offset() (called from load_offset) initializes
+    # actual_camera_offset directly -- the fork's equivalent of upstream
+    # 1f7b11eafa's _initialized guard, so no ramp from 0.0 on startup.
     self._started = False
 
   @staticmethod
@@ -55,6 +58,9 @@ class CameraOffsetHelper:
       offset = 0.0
       params.put("CameraOffset", offset)
     self.set_offset(offset)
+    # the _started guard inside set_offset() already pinned actual_camera_offset
+    # to the saved value on the first load -- upstream 1f7b11eafa's separate
+    # _initialized block is redundant here.
 
   def update(self, model_transform_main, model_transform_extra, sm, main_wide_camera, extra_wide_camera=True):
     self.actual_camera_offset = (0.9 * self.actual_camera_offset) + (0.1 * self.camera_offset)
