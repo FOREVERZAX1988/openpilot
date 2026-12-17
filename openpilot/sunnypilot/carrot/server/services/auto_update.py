@@ -356,9 +356,9 @@ async def _sync_submodules() -> list[str]:
       rc, out = await _git(["submodule", "update", "--init", "--recursive", "--", path], SUBMODULE_TIMEOUT)
       if rc != 0:
         errors.append(f"submodule {path}: {out.strip()[-300:]}")
-    except (TimeoutError, asyncio.CancelledError, Exception) as exc:  # noqa: BLE001 -- best effort per submodule
-      if isinstance(exc, asyncio.CancelledError):
-        raise
+    except asyncio.CancelledError:
+      raise
+    except Exception as exc:
       errors.append(f"submodule {path}: {str(exc)[-300:]}")
   # webui ships as a nested independent repo (not a submodule); update it too
   # when it carries a .git (plain-directory tar deployments simply skip).
@@ -368,9 +368,9 @@ async def _sync_submodules() -> list[str]:
       rc, out = await run_process(["git", "-C", "webui", "pull", "--ff-only"], cwd=REPO_DIR, timeout=SUBMODULE_TIMEOUT)
       if rc != 0:
         errors.append(f"webui: {out.strip()[-300:]}")
-    except (TimeoutError, asyncio.CancelledError, Exception) as exc:  # noqa: BLE001
-      if isinstance(exc, asyncio.CancelledError):
-        raise
+    except asyncio.CancelledError:
+      raise
+    except Exception as exc:
       errors.append(f"webui: {str(exc)[-300:]}")
   return errors
 
