@@ -165,11 +165,11 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
     """Runs after publish() has set this frame's steer_limited_by_safety from the raw torque
     mismatch. Replaces it with the classifier's directional, rail-aware flag (lib/steer_limit.py)
     before the next frame's LaC.update reads it. Torque tunes only; while lateral is inactive
-    (get_lat_active's last value, the one publish() gated on) the flag is left as controlsd set it."""
+    (lat_active, the one publish() gated on) the flag is left as controlsd set it."""
     ext = getattr(self.LaC, 'extension', None)
     if ext is None or self._steer_slew_schedule is None:
       return
-    if not self._lat_active_last:
+    if not self.lat_active:
       self._applied_torque_prev = None
       return
     v_ego = sm['carState'].vEgo
