@@ -59,6 +59,19 @@ else
   fi
 fi
 
+# --- 2b. ai/ and webui/ are complete ------------------------------------------
+# ai is a submodule (git clone without --recurse-submodules leaves it empty) and
+# webui ships in-tree; both carry the aid.py (5090) / webuid.py (5080) entry
+# points that launch_chffrplus's keep_alive loops need. A missing entry point
+# makes the keep-alive spin silently forever with no listener.
+for entry in ai/aid.py webui/webuid.py; do
+  if [ -f "$DIR/$entry" ]; then
+    pass "entry point: $entry"
+  else
+    fail "entry point missing: $entry (initialize submodules / sync the tree)"
+  fi
+done
+
 # --- 3. Python dependencies ---------------------------------------------------
 py=$(command -v python3.12 || command -v python3)
 if [ -z "$py" ]; then
