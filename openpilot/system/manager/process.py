@@ -1,5 +1,6 @@
 import importlib
 import os
+import sys
 import signal
 import time
 import subprocess
@@ -267,7 +268,10 @@ class DaemonProcess(ManagerProcess):
         pass
 
     cloudlog.info(f"starting daemon {self.name}")
-    proc = subprocess.Popen(['python', '-m', self.module],
+    # sys.executable instead of a bare 'python': AGNOS images may not provide the
+    # unversioned name, and the daemons must run under the same interpreter the
+    # manager verified (PYTHONPATH is inherited either way).
+    proc = subprocess.Popen([sys.executable, '-m', self.module],
                                stdin=open('/dev/null'),
                                stdout=open('/dev/null', 'w'),
                                stderr=open('/dev/null', 'w'),
