@@ -352,6 +352,17 @@ async def _sync_submodules() -> list[str]:
   for path in sub_paths:
     if not path:
       continue
+    # A deployed device often carries the sub-repo as a plain directory (copied
+    # in by the image or by a tar deployment), with no .git inside. `git
+    # submodule update --init` then tries to clone it fresh into that
+    # non-empty path and fails ("Could not access submodule"). Detect that and
+    # report it instead of burning the clone attempt.
+    sub_dir = Path(REPO_DIR) / path
+    # (sub_dir / ".git") is a file for a real submodule (gitdir pointer) and a
+    # directory for a standalone clone -- either way the path is managed by git.
+    if sub_dir.exists() and not (sub_dir / ".git").exists():
+      errors.append(f"submodule {path}: not a git checkout (plain directory) - skipped")
+      continue
     try:
       rc, out = await _git(["submodule", "update", "--init", "--recursive", "--", path], SUBMODULE_TIMEOUT)
       if rc != 0:
