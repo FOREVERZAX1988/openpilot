@@ -26,6 +26,10 @@ RESET_TIMEOUT = 120.0
 PULL_TIMEOUT = 180.0
 GIT_INFO_TIMEOUT = 10.0    # cheap rev-parse/log/diff lookups
 SUBMODULE_TIMEOUT = 600.0  # per-submodule update --init: clone/fetch over the network
+SUBMODULE_BUDGET = 900.0   # total wall-clock budget for the whole sync; the
+                           # whole thing runs inside repo_lock(), so an
+                           # unbounded sync would block the dispatcher's
+                           # synchronous "git pull" (409 GIT_BUSY) for minutes
 AUTO_UPDATE_ERROR_ALERT = "Offroad_CarrotAutoUpdateFailed"
 AUTO_UPDATE_ERROR_DETAIL_LIMIT = 2000
 
@@ -347,11 +351,23 @@ async def _sync_submodules() -> list[str]:
     never fail the main-repo update that already succeeded.
   """
   errors: list[str] = []
+  sync_started = time.monotonic()
+  # `git config --get-regexp` prints "key value" (space separated), NOT
+  # "key=value" -- splitting on "=" yields an empty list and the whole sync
+  # silently does nothing. Split on the first whitespace run instead.
   rc, out = await _git(["config", "--file", ".gitmodules", "--get-regexp", r"submodule\..*\.path"], GIT_INFO_TIMEOUT)
-  sub_paths = [line.split("=", 1)[1].strip() for line in out.splitlines() if "=" in line] if rc == 0 else []
+  sub_paths: list[str] = []
+  if rc == 0:
+    for line in out.splitlines():
+      parts = line.split(None, 1)
+      if len(parts) == 2 and parts[1].strip():
+        sub_paths.append(parts[1].strip())
   for path in sub_paths:
     if not path:
       continue
+    if time.monotonic() - sync_started > SUBMODULE_BUDGET:
+      errors.append(f"submodule sync budget exhausted after {len(errors)} error(s); remaining paths skipped")
+      break
     # A deployed device often carries the sub-repo as a plain directory (copied
     # in by the image or by a tar deployment), with no .git inside. `git
     # submodule update --init` then tries to clone it fresh into that
@@ -371,18 +387,11 @@ async def _sync_submodules() -> list[str]:
       raise
     except Exception as exc:
       errors.append(f"submodule {path}: {str(exc)[-300:]}")
-  # webui ships as a nested independent repo (not a submodule); update it too
-  # when it carries a .git (plain-directory tar deployments simply skip).
-  webui_git = Path(REPO_DIR) / "webui" / ".git"
-  if webui_git.exists():
-    try:
-      rc, out = await run_process(["git", "-C", "webui", "pull", "--ff-only"], cwd=REPO_DIR, timeout=SUBMODULE_TIMEOUT)
-      if rc != 0:
-        errors.append(f"webui: {out.strip()[-300:]}")
-    except asyncio.CancelledError:
-      raise
-    except Exception as exc:
-      errors.append(f"webui: {str(exc)[-300:]}")
+  # webui is a registered submodule too (gitlink in the main repo), so the
+  # loop above covers it. Its .git is a gitdir pointer file and its worktree
+  # sits on a detached HEAD at the recorded gitlink -- a "git pull --ff-only"
+  # there fails with "not currently on a branch" and would also drift past
+  # the main repo's pinned SHA, so it must NOT be pulled separately.
   return errors
 
 
@@ -535,7 +544,7 @@ async def _auto_update_loop(monitor, interval: float, initial_delay: float) -> N
   while True:
     try:
       if _auto_update_enabled() and monitor.ready() and time.monotonic() >= next_check:
-        ok, updated, new_head = await _attempt_update(monitor)
+        _ok, updated, new_head = await _attempt_update(monitor)
         next_check = time.monotonic() + interval
         mode = _auto_reboot_mode()
         if updated and mode != AUTO_REBOOT_OFF:

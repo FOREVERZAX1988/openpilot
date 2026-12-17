@@ -1153,8 +1153,12 @@ bool SpectraCamera::openSensor() {
       return false;
     }
 
-    // cache for every boot after this one
-    std::string entry = (cached.empty() ? "" : cached + ",") + want_key + found;
+    // cache for every boot after this one. Re-read the stored layout instead
+    // of reusing the boot-time snapshot: several cameras probe in sequence and
+    // each put() replaces the whole string, so appending to the snapshot would
+    // drop the entries the earlier cameras just wrote.
+    std::string stored = params.get("CameraSensorLayout");
+    std::string entry = (stored.empty() ? "" : stored + ",") + want_key + found;
     params.put("CameraSensorLayout", entry.c_str());
     LOGD("-- Probing sensor %d success (%s), layout cached", cc.camera_num, found.c_str());
 

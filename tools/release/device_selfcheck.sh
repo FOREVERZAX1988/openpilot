@@ -78,7 +78,7 @@ if [ -z "$py" ]; then
   fail "no python3.12/python3 on PATH"
 else
   for mod in capnp numpy zmq cv2 shapely aiohttp; do
-    if PYTHONPATH="$DIR/openpilot:$DIR/opendbc_repo:/data/.pydeps" "$py" -c "import $mod" >/dev/null 2>&1; then
+    if PYTHONPATH="$DIR/openpilot:/usr/local/venv/lib/python3.12/site-packages:/data/.pydeps" "$py" -c "import $mod" >/dev/null 2>&1; then
       pass "python dep: $mod"
     else
       fail "python dep missing: $mod (launch bootstrap_deps installs it on next start)"

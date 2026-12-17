@@ -22,6 +22,10 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"CalibrationParams", {PERSISTENT, BYTES}},
     {"CameraDebugExpGain", {CLEAR_ON_MANAGER_START, STRING}},
     {"CameraDebugExpTime", {CLEAR_ON_MANAGER_START, STRING}},
+    {"CameraSensorLayout", {PERSISTENT | BACKUP, STRING}},  // camerad probed sensor layout: "cam0:OX03C10,cam1:..."
+    // PERSISTENT | BACKUP so clearAll() does not wipe the probed sensor layout
+    // on manager start / ignition -- wiping it re-poisons the road camera on
+    // every boot (spectra.cc re-probes and exits).
     {"CarBatteryCapacity", {PERSISTENT, INT}},
     {"CarParams", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, BYTES}},
     {"CarParamsCache", {CLEAR_ON_MANAGER_START, BYTES}},
