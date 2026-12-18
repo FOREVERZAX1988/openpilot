@@ -98,6 +98,7 @@ bool PandaSafety::setSafetyMode(const std::vector<std::string> &params_string) {
     panda_->set_race_read(v & 0xFFFFU, (v >> 16) & 0xFFFFU);
   }
   return true;
+}
 
 bool PandaSafety::getOffroadMode() {
   auto offroad_mode = params_.getBool("OffroadMode");
