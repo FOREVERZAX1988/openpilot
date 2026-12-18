@@ -93,6 +93,11 @@ BLOCKED_PARAMS = {
   "EpsFlashPage",
   "EpsFlashSession",  # set, it holds the device offroad and manager's shutdown waits on it
   "EpsFlashStatus",
+  "RaceProbeCommand",  # the parked radar race test is started from the device's own page only (sunnypilot/system/race_probe)
+  "RaceProbePage",
+  "RaceProbeResult",
+  "RaceProbeSession",  # set, it holds the device offroad and pandad puts the panda in Mazda's probe mode
+  "RaceProbeStatus",
   "GithubUsername",  # Could grant SSH access
   "GithubSshKeys",   # Direct SSH key injection
   "HasAcceptedTerms",
@@ -127,9 +132,7 @@ ONROAD_CYCLE_PARAMS = {
 # Written offroad only. IsEngaged follows selfdriveState alone, so it misses MADS-only lateral, and a cycle
 # then drops steering mid-drive; onroad the device's own toggle, which checks MADS too, is the way.
 OFFROAD_ONLY_PARAMS = {
-  "MazdaEpsAngleMode",  # the angle EPS's steering mode, read at fingerprint (not on the sunnylink settings page)
-  "MazdaEpsAnglePlanLead",  # the angle EPS's trial switch, read at fingerprint
-  "MazdaEpsAngleSpeedLead",  # read when lagd starts
+  "MazdaEpsAngleMode",  # the angle EPS's steering mode, read at fingerprint
   "MazdaRadarMode",  # alpha long's radar mode, read at fingerprint
 }
 

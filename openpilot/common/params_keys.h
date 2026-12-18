@@ -1195,9 +1195,17 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LeadForecastRadar", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"LiveTorqueCarParams", {PERSISTENT, BYTES}},  // the CarParams LiveTorqueParameters was written under (torqued keys its restore on it)
     {"MazdaEpsAngleMode", {PERSISTENT | BACKUP, BOOL, "1"}},  // angle EPS: steer by angle (1) or by torque as on stock (0), read at car start
-    {"MazdaEpsAngleSpeedLead", {PERSISTENT, BOOL, "0"}},  // angle EPS trial switch: the model is told up to 0.10 s more delay, ramped in from 42 to 45 km/h (1; needs MazdaEpsAnglePlanLead), read when lagd starts; simulated only
-    {"MazdaEpsAnglePlanLead", {PERSISTENT, BOOL, "1"}},  // angle EPS trial switch: the model is told the EPS delay plus 0.15 s (1) or the EPS delay alone (0), read at car start
     {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1), read at car start
+    // Mazda's parked radar race test from the developer page (sunnypilot/system/race_probe): the page's command and
+    // heartbeat, raceprobed's status, a run in progress (pandad: Mazda's probe mode offroad; hardwared: no onroad),
+    // and the last result
+    {"RaceRead", {PERSISTENT, JSON}},  // where this car's PCM reads the radar's frame, as the panda measured it (race_read.py)
+    {"RaceReadSeed", {CLEAR_ON_MANAGER_START, INT}},  // the same for pandad to hand the panda with the safety mode
+    {"RaceProbeCommand", {CLEAR_ON_MANAGER_START, JSON}},
+    {"RaceProbePage", {CLEAR_ON_MANAGER_START, FLOAT}},  // time.monotonic() of the page's last frame: holds the device offroad while fresh
+    {"RaceProbeResult", {PERSISTENT, JSON}},
+    {"RaceProbeSession", {CLEAR_ON_MANAGER_START, BOOL, "0"}},
+    {"RaceProbeStatus", {CLEAR_ON_MANAGER_START, JSON}},
     {"TorqueControlTuneBig", {PERSISTENT | BACKUP, FLOAT, "1.0"}},  // big-model tune
 
     // Accelerators: what runs the large model. See sunnypilot/jetlink_adapter/.

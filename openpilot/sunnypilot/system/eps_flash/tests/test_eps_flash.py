@@ -1136,6 +1136,22 @@ def test_no_backup_or_erase_before_the_car_was_read(tmp_path):
   assert view.gate_text(d.gates(S.VOLTAGE_BACKUP_MV)).startswith("Start the car once")
 
 
+def test_a_car_without_a_vin_is_filed_under_the_dongle_id(tmp_path):
+  # a fingerprint ran, but the car never answered the VIN request (carVin all zeros)
+  params = FakeParams({"CarParamsPersistent": car_params_bytes(vin="0" * 17), "DongleId": "3663f4e4a6e9e177"})
+  d = epsflashd.Daemon(params=params, sm=FakeSM(), transport_factory=Recorder, store_root=str(tmp_path), patch_dirs=())
+  assert d.vin_known()
+  assert d.store().unit_dir.endswith("dongle-3663f4e4a6e9e177")
+  assert not any("car not read" in g for g in d.gates(S.VOLTAGE_BACKUP_MV))
+
+
+def test_unit_key():
+  assert S.unit_key(VIN, "abc123") == VIN
+  assert S.unit_key("0" * 17, "abc123") == "dongle-abc123"
+  assert S.unit_key("", None) == "unknown-vin"
+  assert S.unit_key("0" * 17, "") == "unknown-vin"
+
+
 class TestLoop:
   def test_an_error_is_published_and_the_loop_lives(self, tmp_path, monkeypatch):
     d, params = daemon(tmp_path, monkeypatch)
@@ -1238,6 +1254,23 @@ class TestEngine:
     d.rpm = (d.rpm[0] - epsflashd.ENGINE_FRESH_S - 0.1, d.rpm[1])
     assert d.engine() is None
     assert d.gates(S.VOLTAGE_ERASE_MV) == ["no engine signal yet"]
+
+  def test_out_of_park_or_rolling_reads_as_driving(self, tmp_path, monkeypatch):
+    import time as _time
+    d, _ = daemon(tmp_path, monkeypatch, rpm=720.0)
+    from openpilot.sunnypilot.system.race_probe.car import ENGINE_DATA, GEAR, GEAR_PARK
+    now = _time.monotonic()
+    car = d.car
+    assert not car.driving(now) and d.snapshot()["drive"] is False
+    car.update(now, GEAR, bytes([GEAR_PARK]) + bytes(7))
+    assert not car.driving(now)
+    car.update(now, GEAR, bytes([4]) + bytes(7))
+    assert car.driving(now)
+    car.update(now - epsflashd.DRIVE_FRESH_S - 1, GEAR, bytes([4]) + bytes(7))
+    car.update(now, ENGINE_DATA, bytes([0x0B, 0xB8, 0x00, 0xFA]) + bytes(4))   # 750 rpm, 2.5 km/h
+    assert car.driving(now), "a stale gear, but rolling"
+    car.update(now, ENGINE_DATA, bytes([0x0B, 0xB8, 0, 0]) + bytes(4))
+    assert not car.driving(now)
 
   def test_the_session_erase_check_asks_for_the_engine_off(self, tmp_path, monkeypatch):
     # session.py re-checks with ctx.gates(VOLTAGE_ERASE_MV) right before the erase: that is the engine-off check
@@ -1738,3 +1771,8 @@ def test_a_write_drops_the_fingerprint_cache_so_the_new_eps_is_read(tmp_path, mo
   d.handle({"cmd": "install"})
   wait(d)
   assert d.result["ok"] and params.get("CarParamsCache") is None
+
+
+def test_the_page_closes_when_the_car_leaves_park_but_never_under_a_job():
+  from openpilot.sunnypilot.system.eps_flash import view as v
+  assert v.running({"busy": True}) and not v.running({"busy": False})

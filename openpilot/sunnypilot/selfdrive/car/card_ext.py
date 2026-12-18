@@ -8,6 +8,7 @@ from opendbc.car import structs
 from opendbc.sunnypilot.car.stock_ecu import StockEcuState
 from openpilot.cereal import custom
 from openpilot.common.params import Params
+from openpilot.sunnypilot.selfdrive.car.race_read import RaceRead
 from openpilot.sunnypilot.selfdrive.car.stock_ecu_handback import StockEcuHandBackServer
 
 ANGLE_EPS_CAUSES = set(custom.CarStateZP.AngleEps.Cause.schema.enumerants)
@@ -46,6 +47,17 @@ def fill_angle_eps(angle_eps, car_state, controller) -> None:
   angle_eps.steerActuatorDelay = float(delay) if delay is not None else 0.0
   firmware = getattr(fb, "firmware", None)
   angle_eps.firmwareBuild, angle_eps.firmwareCalId = (int(firmware[0]) & 0xFF, int(firmware[1]) & 0xFFFF) if firmware else (0, 0)
+  # the latest 0x6B3 flags and LAW / MOTOR pages (opendbc angle.Page 1 / 3), for logs
+  slow = getattr(fb, "slow", None)
+  if slow:
+    angle_eps.dSat, angle_eps.stockClip, angle_eps.targetClamp = bool(slow["d_sat"]), bool(slow["stock_clip"]), bool(slow["tgt_clamp"])
+  pages = getattr(fb, "pages", {})
+  if law := pages.get(1):
+    angle_eps.authority = int(law["authority"]) & 0xFF
+  if motor := pages.get(3):
+    angle_eps.motor = int(motor["motor"])   # decode_slow: signed 16 bit
+    angle_eps.hands = int(motor["hands"]) & 0xFF
+    angle_eps.driverAssist, angle_eps.driverOppose = bool(motor["assist"]), bool(motor["drv_oppose"])
 
 
 def fill_coast_model(coast_model, car_state) -> None:
@@ -81,6 +93,9 @@ class CardExt:
     self.controller = CI.CC
     self.car_state = CI.CS
     self.handback = StockEcuHandBackServer(params)
+    # A controller racing the stock radar's frames (`radar_race`) has the panda measure where the receiver reads
+    # them. Built before card signals pandad, which hands the panda the read an earlier drive measured.
+    self.race_read = RaceRead(CP, params, bool(getattr(CI.CC, "radar_race", False)))
 
   def update_v_cruise_post(self, CS, CS_SP) -> None:
     helper = self.v_cruise_helper
@@ -93,6 +108,10 @@ class CardExt:
     CS_SP.zoompilot.icbmActivation = helper.icbm_latch.activation
     # the driver's view of the stock ECU, for the engage-press alert (stockEcuNotReady)
     CS_SP.zoompilot.stockEcu = str(self.stock_ecu_state)
+    # and whether that is the radar race waiting for its read, which has its own wording
+    CS_SP.zoompilot.raceRead = self.race_read.state
+    # why the radar race was lost, on the brands whose carstate races (logged for zoomlink's fault snapshot)
+    CS_SP.zoompilot.raceLost = getattr(self.car_state, "race_lost_cause", "none")
     # a second, opposite-direction distance button, on the brands whose carstate exposes one
     CS_SP.zoompilot.distanceFarther = bool(getattr(self.car_state, "distance_more_button", 0))
     # the stock cruise's own distance setting, on the brands where it still follows the wheel
@@ -111,9 +130,13 @@ class CardExt:
   def controls_update(self, CS, CC, CC_SP: structs.CarControlSP) -> structs.CarControlSP:
     """Runs just before CI.apply on the converted CarControlSP struct, which it may edit."""
     self.v_cruise_helper.cruise_arbiter.gate_send_button(CC_SP)
-    self.handback.update(CC.enabled, self.stock_ecu_state, CC_SP)
+    self.race_read.update(CC_SP)
+    # a state that silences nothing (stock_ecu.py) leaves no stock ECU to hand back
+    silenced = getattr(self.controller, "stock_ecu_silenced", True)
+    self.handback.update(CC.enabled, self.stock_ecu_state if silenced else StockEcuState.NOT_NEEDED, CC_SP)
     return CC_SP
 
   def update_params(self) -> None:
     # rides card's params thread, keeping param reads off the 100 Hz path
     self.handback.update_params()
+    self.race_read.flush()

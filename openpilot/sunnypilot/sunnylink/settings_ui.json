@@ -236,6 +236,38 @@
           ]
         },
         {
+          "id": "angle_eps",
+          "title": "Steering Method",
+          "description": "",
+          "visibility": [
+            {
+              "type": "capability",
+              "field": "mazda_angle_eps",
+              "equals": true
+            }
+          ],
+          "items": [
+            {
+              "key": "MazdaEpsAngleMode",
+              "widget": "toggle",
+              "title": "Steer by Angle",
+              "description": "Off steers by torque, like stock firmware. Changes only while the car is off.",
+              "visibility": [
+                {
+                  "type": "capability",
+                  "field": "mazda_angle_eps",
+                  "equals": true
+                }
+              ],
+              "enablement": [
+                {
+                  "type": "offroad_only"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "id": "blinker",
           "title": "\u8f6c\u5411\u706f\u63a7\u5236",
           "description": "\u6253\u8f6c\u5411\u706f\u65f6\u7684\u6a2a\u5411\u6682\u505c\u884c\u4e3a",
