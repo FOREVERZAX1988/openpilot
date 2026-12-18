@@ -107,29 +107,31 @@ class TestAutoLaneChangeController(OpenpilotTestCase):
     assert self.alc.auto_lane_change_allowed
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
-  def test_brake_pressed_disables_auto_lane_change(self, timer_state, timer_delay):
-    """Test that pressing the brake disables auto lane change."""
+  def test_brake_does_not_block_auto_lane_change(self, timer_state, timer_delay):
+    """Braking must not veto auto lane change: on ramp/gate exits the driver
+    brakes for the lower speed and signals the lane change at the same time.
+    The old brake veto latched prev_brake_pressed for the whole blinker
+    session (reset only ran in LaneChangeState.off, never reached while the
+    lamp was on), killing auto lane change after every interchange."""
     self._reset_states()
     # Setup auto lane change mode
     self.alc.lane_change_bsm_delay = False
     self.alc.lane_change_set_timer = timer_state
     num_updates = int(timer_delay / DT_MDL) + 1  # Add one extra updates to ensure we exceed the threshold
 
-    # Update with brake pressed for 1 second
+    # Update with brake pressed for 1 second: the timer keeps accumulating
     for _ in range(num_updates):
       self.alc.update_lane_change(blindspot_detected=False, edge_detected=False, brake_pressed=True)
 
-    # Even though it is an auto lane change mode, lane change should be disallowed due to brake pressed prior initiating lane change
-    assert not self.alc.auto_lane_change_allowed
+    # Braking does not veto the change (zoompilot semantics: the blinker
+    # carries the intent, blind spot / road edge hard blocks stay in force)
+    assert self.alc.auto_lane_change_allowed
 
-    # Check that prev_brake_pressed is saved
-    assert self.alc.prev_brake_pressed
-
-    # Even releasing brake shouldn't allow auto lane change
+    # And it keeps working after the brake is released
     for _ in range(num_updates):
       self.alc.update_lane_change(blindspot_detected=False, edge_detected=False, brake_pressed=False)
 
-    assert not self.alc.auto_lane_change_allowed
+    assert self.alc.auto_lane_change_allowed
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
   def test_blindspot_detected_with_bsm_delay(self, timer_state, timer_delay):
