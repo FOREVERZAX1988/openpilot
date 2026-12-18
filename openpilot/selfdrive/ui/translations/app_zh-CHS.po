@@ -9604,3 +9604,260 @@ msgstr "下一步"
 #: webui/onboarding
 msgid "Skip"
 msgstr "跳过"
+
+msgid "Back up, install and restore the Mazda EPS firmware. Offroad only: "
+msgstr "备份、安装并恢复马自达 EPS 固件。仅限停车状态："
+
+msgid "Changes only while disengaged."
+msgstr "仅在退出状态下更改。"
+
+msgid "Drive logs include your car's VIN and where you drove."
+msgstr "行驶日志会包含车辆 VIN 以及行驶轨迹。"
+
+msgid "EPS Firmware"
+msgstr "EPS 固件"
+
+msgid "EXIT"
+msgstr "退出"
+
+msgid "Enhanced Blind Spot Monitoring (Alpha)"
+msgstr "增强型盲区监测（Alpha）"
+
+msgid "Find where the engine computer reads the radar, for a cruise fault under the radar "
+msgstr "定位发动机电脑读取雷达帧的位置，用于排查雷达竞速导致的巡航故障。"
+
+msgid "Give this name on Discord when you ask for help."
+msgstr "在 Discord 上求助时报出这个名称。"
+
+msgid "No drives on this device."
+msgstr "此设备暂无行驶记录。"
+
+msgid "Radar Active"
+msgstr "雷达竞速已启用"
+
+msgid "Radar Active is not validated on this car's PCM."
+msgstr "雷达竞速在此车的 PCM 上尚未验证。"
+
+msgid "Radar Disabled"
+msgstr "雷达已静默"
+
+msgid "Radar Disabled: the default, tested method. Vision only.<br>"
+msgstr "雷达已静默：默认且经过验证的方式。仅使用视觉。"
+
+msgid "Radar Method"
+msgstr "雷达模式"
+
+msgid "Radar Race Test"
+msgstr "雷达竞速测试"
+
+msgid "Send a Drive"
+msgstr "发送一段行驶"
+
+msgid "Send this drive to zoompilot?"
+msgstr "把这段行驶发送给 zoompilot？"
+
+msgid "Support Name"
+msgstr "支持名称"
+
+msgid "Run open-loop steering torque steps and sweeps to measure the steering. "
+msgstr "运行开环转向扭矩阶跃与扫频以测量转向特性。"
+
+msgid "driver detected"
+msgstr "检测到驾驶员"
+
+msgid "steering excitation"
+msgstr "转向激励测试"
+
+
+msgid "A beautiful rainbow effect on the path the model wants to take. "
+msgstr "在模型规划的路径上显示绚丽的彩虹渐变效果。"
+
+msgid "A chime and on-screen alert will play when the traffic light you are waiting for "
+msgstr "当您等待的红绿灯变为绿灯时，会播放提示音并显示屏幕提醒："
+
+msgid "A chime and on-screen alert will play when you are stopped, and the vehicle in front of you start moving."
+msgstr "当您停车且前车起步时，会播放提示音并显示屏幕提醒。"
+
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear."
+msgstr "在模型自身转向的基础上叠加一个朝车道中心线的轻柔修正，车道线清晰时力度更强。"
+
+msgid "Adds a small push on top of sunnypilot's own acceleration, stronger in Aggressive and gentler in Relaxed. "
+msgstr "在 sunnypilot 自身加速度的基础上叠加小幅推进，激进模式更强、舒缓模式更温和。"
+
+msgid "Apply a custom timeout for settings UI."
+msgstr "为设置界面应用自定义超时时间。"
+
+msgid "Auto: Follow the limit your car shows, and the map where it shows none. "
+msgstr "自动：优先跟随车辆识别的限速，车辆未识别时使用地图限速。"
+
+msgid "Below this speed, push the wheel to change lanes. Above it, the car changes lanes "
+msgstr "低于此速度时需轻推方向盘变道；高于此速度时车辆自动变道："
+
+msgid "Blocks the lane change if the model sees a road edge on your signaled side. "
+msgstr "当模型在转向灯指示的一侧看到道路边缘时，阻止本次变道。"
+
+msgid "Displays the name of the road the car is traveling on."
+msgstr "显示车辆当前行驶的道路名称。"
+
+msgid "Draw a ring on the HUD with the traffic light evidence the neural model currently sees."
+msgstr "在 HUD 上用圆环标出神经网络模型当前识别到的红绿灯证据。"
+
+msgid "Drive toward your set speed and following distance whenever the driving model "
+msgstr "只要驾驶模型认为条件允许，就会按您设定的速度和跟车距离行驶："
+
+msgid "Enables custom tuning for Torque lateral control. "
+msgstr "启用扭矩横向控制的自定义调参。"
+
+msgid "Enables self-tune for Torque lateral control for platforms that do not use "
+msgstr "为未默认使用扭矩横向控制的平台启用自学习调参："
+
+msgid "Enabling this will display warnings when a vehicle is detected in your "
+msgstr "启用后，当检测到车辆进入您的盲区时会显示警告："
+
+msgid "Enforces the torque lateral controller to use the fixed values instead of the learned "
+msgstr "强制扭矩横向控制器使用固定参数而不是自学习值："
+
+msgid "Experimental feature to enable stop and go for Subaru Global models with manual handbrake. "
+msgstr "实验性功能：为带机械手刹的斯巴鲁全球车型启用走走停停。"
+
+msgid "Fixed steering ratio in 0.1 units (e.g. 130 = 13.0). Overrides the live "
+msgstr "以 0.1 为单位的固定转向比（例如 130 = 13.0）。覆盖自学习转向比："
+
+msgid "Label what the front radar tracks on the road view."
+msgstr "在行车画面上标注前向雷达的跟踪目标。"
+
+msgid "Less strict settings when using Self-Tune. This allows torqued to be more "
+msgstr "使用自学习调参时采用更宽松的参数限制，使扭矩控制器更："
+
+msgid "Let the Carrot app's turn instruction act as a turn signal and steer for exits and turns. "
+msgstr "让 Carrot 应用的转向指令等效于转向灯，并在出口和转弯处自动变道："
+
+msgid "Lets zoompilot steer while cruise control is off. "
+msgstr "允许 zoompilot 在巡航关闭时进行转向控制。"
+
+msgid "Live learns your car's steering response time as you drive, the stock openpilot experience. "
+msgstr "行车过程中实时学习您车辆的转向响应时间，即 openpilot 原版体验："
+
+msgid "Looks ahead at planned steering to reduce sudden corrections, so the wheel moves "
+msgstr "提前读取规划转向以减少突然修正，使方向盘转动更平顺："
+
+msgid "Max speed when engaging openpilot. If you are already driving faster, your current speed is used. "
+msgstr "启用 openpilot 时的最大速度。如果您已超速行驶，则保持当前速度。"
+
+msgid "Play the green traffic light and lead departure alerts even when cruise is engaged and holding the car at a standstill."
+msgstr "即使巡航保持车辆静止，也播放绿灯与前车起步提醒。"
+
+msgid "Run the YOLOv8 traffic-light detector on the road camera and draw a box around each "
+msgstr "在行车相机上运行 YOLOv8 红绿灯检测器，并框出每个检测到的红绿灯："
+
+msgid "Send"
+msgstr "发送"
+
+msgid "Serve the carrot tuning page (/nav_params) and four-corner radar "
+msgstr "提供 carrot 调参页面（/nav_params）与四角雷达"
+
+msgid "Set a timer to delay the auto lane change operation when the blinker is used. "
+msgstr "使用转向灯时，设置自动变道的延迟计时。"
+
+msgid "Setting or resuming a cruise speed also turns steering on. "
+msgstr "设置或恢复巡航速度时也会开启转向控制。"
+
+msgid "Show an indicator on the left side of the screen to display real-time vehicle acceleration and deceleration. "
+msgstr "在屏幕左侧显示车辆实时加减速指示条。"
+
+msgid "Shows the model's confidence as a ball on your side of the screen, as on the comma 4: higher is more "
+msgstr "以圆球形式在您一侧的屏幕上显示模型置信度（同 comma 4）：越高表示越"
+
+msgid "Slow automatic lane changes to a chosen pace. Off is stock; every pace is gentler "
+msgstr "将自动变道放慢到所选节奏。关闭为原版行为；各档位都比原版更平缓："
+
+msgid "The wheel's TJA button becomes the only steering switch. The MRCC button then only controls cruise. "
+msgstr "方向盘上的 TJA 按键成为唯一的转向开关，MRCC 按键仅控制巡航。"
+
+msgid "Toggle to enable a delay timer for seamless lane changes when blind spot monitoring "
+msgstr "开启后，当盲区监测检测到相邻车道有车时自动延长变道延迟："
+
+msgid "Toggle visibility of advanced zoompilot controls.<br>This only changes the visibility of the toggles; "
+msgstr "切换 zoompilot 进阶控件的显示。<br>这只改变开关的可见性；"
+
+msgid "Turning cruise on with its on/off button also turns steering on. "
+msgstr "用巡航开/关键开启巡航时也会同时开启转向控制。"
+
+msgid "Use offline OSM map data for speed limits and road names. Turn off "
+msgstr "使用离线 OSM 地图数据提供限速与道路名称。关闭"
+
+msgid "Use the 7714 WebSocket v2 rich navigation stream (traffic, lanes, crossroad images). "
+msgstr "使用 7714 WebSocket v2 富导航流（红绿灯、车道、路口图像）。"
+
+msgid "Warning: May experience steering oscillations below {speed} {unit} during turns, "
+msgstr "警告：转弯时低于 {speed} {unit} 可能出现方向盘震荡，"
+
+msgid "When toggled on, this creates a prebuilt file to allow accelerated boot times. When toggled off, it "
+msgstr "开启后会生成预构建文件以加速开机。关闭后"
+
+msgid "With your blinker on at or below this speed, the car plans a turn in that direction at the "
+msgstr "在等于或低于此速度时打开转向灯，车辆会按该方向规划转弯："
+
+msgid "copyparty is a very capable file server, you can use it to download your routes, view your logs "
+msgstr "copyparty 是功能强大的文件服务器，可用于下载行驶记录、查看日志"
+
+msgid "sunnylink enables secured remote access to your comma device from anywhere, "
+msgstr "sunnylink 提供随时随地安全远程访问 comma 设备的能力，"
+
+msgid "sunnylink is designed to be enabled as part of sunnypilot's core functionality. "
+msgstr "sunnylink 作为 sunnypilot 核心功能的一部分设计为默认开启。"
+
+msgid "sunnypilot is continuously calibrating, resetting is rarely required. "
+msgstr "sunnypilot 会持续标定，很少需要重置。"
+
+msgid "Built-in AI agent, offroad only. Browser access on port 5095;"
+msgstr "内置 AI 助手，仅限停车状态。浏览器访问端口 5095；"
+
+msgid "Choose what gets recorded on each route.\n"
+msgstr "选择每段行驶记录的内容。\n"
+
+msgid "Controls the state of the device after boot or sleep.\n"
+msgstr "控制设备开机或休眠后的状态。\n"
+
+msgid "Disables driver monitoring entirely; no cabin camera is needed.\n"
+msgstr "完全禁用驾驶员监控；无需车内摄像头。\n"
+
+msgid "Enable to use sunnypilot driver assistance.\n"
+msgstr "启用以使用 sunnypilot 辅助驾驶。\n"
+
+msgid "Let the driving model control gas and brakes.\n"
+msgstr "让驾驶模型控制油门和刹车。\n"
+
+msgid "Metered prevents large uploads on this Wi-Fi connection. Default uses the network's detected "
+msgstr "按流量计费可防止在此 Wi-Fi 上大流量上传。默认使用网络检测到的"
+
+msgid "Mount the device within 4° left or right and 5° up or 9° down. openpilot calibrates "
+msgstr "将设备安装在左右 4°、上 5° 或下 9° 以内。openpilot 会持续标定"
+
+msgid "Record microphone audio while driving.\n"
+msgstr "行驶时录制麦克风音频。\n"
+
+msgid "Remote SSH from anywhere via Tailscale."
+msgstr "通过 Tailscale 从任何地方远程 SSH。"
+
+msgid "Replaces the driver monitoring camera thumbnail with animated pearl cartoon eyes "
+msgstr "用动画珍珠卡通眼睛替换驾驶员监控相机缩略图"
+
+msgid "Standard is recommended.\n"
+msgstr "推荐使用标准。\n"
+
+msgid "Switches every driving knob this fork adds to a conservative value and remembers what it replaced.\n"
+msgstr "将本 fork 新增的所有驾驶参数切换为保守值，并记住替换前的原值。\n"
+
+msgid "The device shuts down automatically this long after the engine is turned off.\n"
+msgstr "发动机熄火后，设备将在此时长后自动关机。\n"
+
+msgid "Type a custom web login password. "
+msgstr "输入自定义的网页登录密码。"
+
+msgid "Warn when you drift across a detected lane line.\n"
+msgstr "当您偏离越过检测到的车道线时发出警告。\n"
+
+msgid "When enabled, automatic software updates will be off.\n"
+msgstr "启用后，自动软件更新将关闭。\n"
+
