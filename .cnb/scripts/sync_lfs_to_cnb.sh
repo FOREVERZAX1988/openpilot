@@ -20,9 +20,12 @@
 #     have yet. Fetch CNB first (owns the fork-only ones), then HF (best effort:
 #     a partial 404 makes `git lfs fetch` exit 2), then verify every target
 #     object is present locally before pushing anything.
-#   * Three big_driving* pointers are ghost objects: no host serves them, the
-#     release tree excludes all big_* files, and .lfsconfig fetchexclude skips
-#     them on fetch. They are explicitly excluded from the push list too.
+#   * The three big_driving* objects are served by HuggingFace (verified with
+#     the LFS batch API) and are fetched and pushed to CNB like any other
+#     object. An earlier revision treated them as ghosts and skipped them;
+#     that left them 404 on CNB and broke `git lfs pull` in the packaging
+#     step. The release tree still excludes the big_* files themselves
+#     (release_files.py), so they never ship in an image.
 #   * Credentials: CNB_TOKEN is injected only via GIT_CONFIG_* environment
 #     variables so it never lands in .git/config or on the command line. Do not
 #     run `git lfs env` or enable xtrace after injection - both echo the token.
@@ -36,9 +39,14 @@ CNB_URL="https://cnb.cool/${CNB_REPO}.git"
 HF_URL="${HF_LFS_URL:-https://huggingface.co/sunnypilot/sunnypilot-lfs.git/info/lfs}"
 WORK="${WORKDIR:-/tmp/lfs-sync}"
 
-# Ghost LFS objects: tracked pointers that no reachable host serves. Excluded
-# from the release tree by release_files.py; never fetch or push them.
-GHOST='8891809d3904cdce68359235bfeea8ac853fae4758e20d08a75ccb02c035ab8d
+# The three big_* objects below are NOT ghosts: HuggingFace serves all three
+# (verified through the LFS batch API -- they come back with download
+# actions), only our CNB mirror did not have them yet. An earlier version of
+# this script called them ghosts and skipped them, which left them 404 on CNB
+# and broke `git lfs pull` in the stripped-tree packaging step. They are
+# fetched from HF and pushed to CNB like every other object now; the release
+# tree still excludes the big_* files themselves (release_files.py).
+BIG_MODEL_OIDS='8891809d3904cdce68359235bfeea8ac853fae4758e20d08a75ccb02c035ab8d
 03e239d1ab9775c3e329a181199b0f9e5b0e905c0e891c67e86722827308c879
 1e8b4e7be07b2b3040a33c0abdd9798b55514ee9bae2069c9babdec506cdd360'
 
@@ -76,10 +84,11 @@ for attempt in 1 2 3; do
   sleep 30
 done
 
-# (3) Target = HEAD pointers minus ghosts, deduplicated. 304 pointer entries
-# contain 303 unique OIDs (one OID maps to two paths); minus 3 ghosts = 300.
-git lfs ls-files -l HEAD | awk '{sub("sha256:", "", $1); print $1}' \
-  | grep -vxF -f <(printf '%s\n' "$GHOST") | sort -u > "$WORK/target.oids"
+# (3) Target = every OID HEAD points at, deduplicated. 304 pointer entries
+# contain 303 unique OIDs (one OID maps to two paths). The three big_model
+# OIDs are included: HF serves them, and CNB needs them for `git lfs pull`
+# to succeed in the packaging step.
+git lfs ls-files -l HEAD | awk '{sub("sha256:", "", $1); print $1}' | sort -u > "$WORK/target.oids"
 target_n=$(wc -l < "$WORK/target.oids")
 echo "[lfs-sync] target OIDs: $target_n unique"
 
