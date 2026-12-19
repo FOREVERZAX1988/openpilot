@@ -202,7 +202,7 @@ def test_drive_summary_counts_each_alert_as_it_comes_on(roots):
   assert drive_summary.text(s) == "2 faults, 2 alerts"
   assert not drive_summary.step(10)     # read once
   [row] = view.rows()
-  assert row.issues == "2 faults, 2 alerts" and "2 faults" in view.tizi_title(row, row.start.date())
+  assert row.issues == "2 faults, 2 alerts" and "2 faults" in view.tizi_title(row)
 
 
 def test_drive_summary_waits_for_a_finished_drive_and_a_clean_one_says_nothing(roots):
@@ -246,9 +246,9 @@ def write_qlog(seg_dir, msgs, name=None):
   (seg_dir / (name or drive_summary.QLOG)).write_bytes(zstandard.ZstdCompressor().compress(dat))
 
 
-def race_qlog(seg_dir, t0, race=True, seconds=10, v=20., brand="mazda"):
+def race_qlog(seg_dir, t0, race=True, seconds=10, v=20., brand="mazda", cruise=lambda i: (False, False, False)):
   """carParams, then seconds of carState at 10 Hz at v m/s with longitudinal active for the second half, and an
-  accFaulted at 8 s."""
+  accFaulted at 8 s. cruise(i): (cruise enabled, cruise available, a pedal pressed) at sample i."""
   from opendbc.car.mazda.values import MazdaSafetyFlags
   from openpilot.cereal import messaging
   msgs = []
@@ -262,6 +262,7 @@ def race_qlog(seg_dir, t0, race=True, seconds=10, v=20., brand="mazda"):
     t = t0 + i * 100_000_000
     cs = messaging.new_message("carState")
     cs.carState.vEgo = v
+    cs.carState.cruiseState.enabled, cs.carState.cruiseState.available, cs.carState.brakePressed = cruise(i)
     cc = messaging.new_message("carControl")
     cc.carControl.longActive = i >= seconds * 5
     sd = messaging.new_message("selfdriveState")
@@ -286,6 +287,33 @@ def test_a_race_drive_reports_its_distance_and_faults_on_its_own(roots):
   assert rep["body"]["route"] == route and rep["body"]["long_m"] == 2 * 100
   assert rep["body"]["race_faults"] == 2
   assert not drive_summary.step(10)
+
+
+def test_the_radar_ending_cruise_counts_as_a_race_fault(roots):
+  # Route ff7df7d6f9c3403b/00000043: cruise still on, the radar drops CRZ_AVAILABLE, no pedal. A brake that ends
+  # cruise, and the availability falling after it, is the driver's.
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  route = "00000030--abcdef0123"
+  segment(roots, route, 0)
+
+  def cruise(i):
+    if i < 20:
+      return True, True, False
+    if i < 40:
+      return i < 23, i < 20 or i >= 35, False   # the radar's: available goes first, at 2.0 s, back at 3.5 s
+    if i < 60:
+      return True, True, False
+    return False, i < 62, 60 <= i < 65          # the driver's: braking at 6.0 s
+  race_qlog(roots / f"{route}--0", 10**12, cruise=cruise)
+  assert drive_summary.step(10)
+  s = drive_summary.load(route)
+  assert s["radar_ended"] == 1 and s["faults"] == {"accFaulted": 1}
+  assert drive_summary.text(s) == "2 faults"
+  [rep] = reports("race")
+  body = rep["body"]
+  assert body["race_faults"] == 2 and body["radar_ended"] == 1
+  assert body["faults"] == {"accFaulted": 1, "radarEndedCruise": 1}
+  assert body["fault_times"] == [["radarEndedCruise", 2.0], ["accFaulted", 8.0]]
 
 
 def test_a_drive_without_the_race_queues_nothing_and_old_summaries_are_read_again(roots):
@@ -397,25 +425,74 @@ def test_an_angle_eps_drive_reports_its_steering_miles_and_faults(roots):
                                ["steerTempUnavailableSilent", 9.0, "warning", "none", "none", 0, False]]
   [rep] = reports("angle")
   assert rep["body"]["eps_firmware"] == "5/4660" and rep["body"]["lat_m"] == 100
+  # a build without the THETA trim
+  assert s["trim_deg"] is None and s["trim_max_deg"] is None and s["trim_converge_s"] is None
+
+
+def test_an_angle_drive_reports_the_theta_trim(roots):
+  """V5.2 (0x14): learning from 2 s, the trim ramps up, overshoots past 0.6 deg and settles at 0.5 at 4.5 s: 2.5 s of
+  learning to converge. Unlearned samples before the first LEARN and after the last count for nothing but the value."""
+  from opendbc.car.mazda.values import MazdaFlags
+  from openpilot.cereal import messaging
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  route = "00000036--abcdef0123"
+  segment(roots, route, 0)
+  t0 = 10**12
+  m = messaging.new_message("carParams")
+  m.carParams.brand = "mazda"
+  m.carParams.flags = int(MazdaFlags.ANGLE_EPS)
+  msgs = [(t0, m)]
+  for i in range(100):
+    t = t0 + i * 100_000_000
+    cs = messaging.new_message("carState")
+    cs.carState.vEgo = 20.
+    sp = messaging.new_message("carStateSP")
+    eps = sp.carStateSP.zoompilot.angleEps
+    eps.firmwareBuild, eps.firmwareCalId = 0x14, 0xFA90
+    eps.thetaTrim = 0. if i < 20 else min(0.03 * (i - 20), 0.57) if i < 40 else 0.65 if i < 45 else 0.5
+    eps.thetaTrimLearn = 20 <= i < 80
+    msgs += [(t, cs), (t, sp)]
+  write_qlog(roots / f"{route}--0", msgs)
+  assert drive_summary.step(10)
+  s = drive_summary.load(route)
+  assert (s["trim_deg"], s["trim_max_deg"], s["trim_converge_s"]) == (0.5, 0.65, 2.5)
+  [rep] = reports("angle")
+  assert (rep["body"]["trim_deg"], rep["body"]["trim_max_deg"], rep["body"]["trim_converge_s"]) == (0.5, 0.65, 2.5)
+
+
+def test_a_trim_that_never_learned_has_no_convergence():
+  from openpilot.sunnypilot.zoomlink.angle_report import Angle
+  from openpilot.sunnypilot.zoomlink.feature import Drive
+  a = Angle(Drive())
+  assert a.summary()["trim_converge_s"] is None and a.summary()["trim_deg"] is None
+  for trim in (0.2, -0.3, -0.25):
+    a._trim(trim, False, 0.1)
+  assert (a.summary()["trim_deg"], a.summary()["trim_max_deg"], a.summary()["trim_converge_s"]) == (-0.25, 0.3, None)
+  # within TRIM_CONVERGE_DEG of the final value from the first LEARN on: 0
+  a._trim(-0.2, True, 0.1)
+  a._trim(-0.22, True, 0.1)
+  assert a.summary()["trim_converge_s"] == 0.
 
 
 def test_a_feature_version_rise_rereads_only_the_drives_it_claims(roots):
   """Summaries from before versions: angle and lateral are new, so each drive's first qlog is read up to carParams.
-  A Toyota is claimed by neither and keeps its counts; the Mazda is reread for lateral alone, the race not reported
-  again."""
+  A Toyota is claimed by neither and keeps its counts; the Mazda is reread for lateral and, since race 2 counts the
+  radar ending cruise, reported again for the race."""
   from openpilot.sunnypilot.zoomlink import drive_summary
   old = {"faults": {"accFaulted": 1}, "alerts": {}, "race": True, "m": 1, "segments": 1}
-  assert drive_summary.stale(old) == [drive_summary.angle_report.Angle, drive_summary.lateral_report.Lateral]
+  assert drive_summary.stale(old) == [drive_summary.race_snapshot.Race, drive_summary.angle_report.Angle,
+                                      drive_summary.lateral_report.Lateral]
   toyota, mazda = "00000031--abcdef0123", "00000032--abcdef0123"
   for route, brand in ((toyota, "toyota"), (mazda, "mazda")):
     segment(roots, route, 0)
     race_qlog(roots / f"{route}--0", 10**12, brand=brand)
     outbox.write(drive_summary.path(route), old)
   assert drive_summary.step(10) and drive_summary.step(10)
-  assert drive_summary.load(toyota) == old | {"v": drive_summary.versions(), "angle": False, "lateral": False}
+  assert drive_summary.load(toyota) == old | {"v": drive_summary.versions(), "race": False, "angle": False, "lateral": False,
+                                         "bookmarks": 0, "start": None}
   s = drive_summary.load(mazda)
   assert s["lateral"] and s["race"] and s["v"] == drive_summary.versions()
-  assert [r["kind"] for r in reports()] == ["lateral"] and not drive_summary.step(10)
+  assert sorted(r["kind"] for r in reports()) == ["lateral", "race"] and not drive_summary.step(10)
 
 
 def test_a_lateral_drive_reports_steering_against_its_limits(roots):
@@ -452,3 +529,59 @@ def test_a_lateral_drive_reports_steering_against_its_limits(roots):
                               "flags": ["alert", "pressed", "sat"], "tq": 150, "end": "driver"}]
   [rep] = reports("lateral")
   assert rep["body"]["episode_count"] == 1 and rep["body"]["lat_m"] == 118 and rep["body"]["cells"] == lat["cells"]
+
+
+def bookmark_qlog(seg_dir, t0, wall_s, bookmarks):
+  """initData with the clock at wall_s (0: not set), a selfdriveState, and this many userBookmarks, 1 s apart."""
+  from openpilot.cereal import messaging
+  init = messaging.new_message("initData")
+  init.initData.wallTimeNanos = wall_s * 10**9
+  msgs = [(t0, messaging.new_message("selfdriveState")), (t0 + 10**9, init)]
+  for i in range(bookmarks):
+    msgs.append((t0 + (i + 2) * 10**9, messaging.new_message("userBookmark")))
+  write_qlog(seg_dir, msgs)
+
+
+def test_a_drive_counts_its_bookmarks_and_starts_at_its_first_set_clock(roots):
+  """The first segment's clock was not set yet: the start comes from the second, wound back to the first message."""
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  route = "00000034--abcdef0123"
+  segment(roots, route, 0)
+  segment(roots, route, 1)
+  bookmark_qlog(roots / f"{route}--0", 10**12, 0, 2)
+  bookmark_qlog(roots / f"{route}--1", 10**12 + 60 * 10**9, 1_780_000_000, 1)
+  assert drive_summary.step(10)
+  s = drive_summary.load(route)
+  assert s["bookmarks"] == 3 and s["start"] == 1_780_000_000 - 61
+  assert drive_summary.text(s) == "3 bookmarks"
+  [row] = view.rows()
+  assert row.start.timestamp() == 1_780_000_000 - 61 and row.issues == "3 bookmarks"
+
+
+def test_summaries_from_before_bookmarks_are_read_again_once(roots):
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  route = "00000035--abcdef0123"
+  segment(roots, route, 0)
+  bookmark_qlog(roots / f"{route}--0", 10**12, 1_780_000_000, 1)
+  old = {"faults": {}, "alerts": {}, "segments": 1, "v": {F.NAME: F.VERSION for F in drive_summary.FEATURES}}
+  outbox.write(drive_summary.path(route), old)
+  assert drive_summary.stale(old) == []
+  assert drive_summary.step(10) and not drive_summary.step(10)
+  s = drive_summary.load(route)
+  assert s == old | {"v": drive_summary.versions(), "bookmarks": 1, "start": 1_780_000_000 - 1}
+  assert not reports()
+
+
+def test_times_show_in_the_zone_the_server_sent(roots):
+  import datetime
+  from openpilot.sunnypilot.zoomlink import drive_summary, local_time
+  route = "00000036--abcdef0123"
+  segment(roots, route, 0)
+  bookmark_qlog(roots / f"{route}--0", 10**12, 1_780_000_000 + 1, 0)   # 2026-05-28 20:26:40 UTC
+  drive_summary.step(10)
+  assert local_time.zone() == local_time.UTC and view.rows()[0].clock() == "8:26 pm"
+  assert not local_time.save("Not/AZone") and not local_time.save(None) and not local_time.save("../../etc/passwd")
+  assert local_time.save("America/Los_Angeles") and not local_time.save("America/Los_Angeles")
+  [row] = view.rows()
+  assert row.clock() == "1:26 pm" and row.start.utcoffset() == datetime.timedelta(hours=-7)
+  assert row.start.tzinfo == local_time.zone()

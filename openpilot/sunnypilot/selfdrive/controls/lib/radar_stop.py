@@ -26,6 +26,10 @@ The bonus is earned only at creep, two ways:
 - behind a stopped lead: rolling in at the end of the stop, below ROLL_IN_SPEED and while the lead is
   more than ROLL_IN_MARGIN past the closer stop point.
 
+The room is measured from the nearer of the two sensors: what the radar reads past the camera
+(smoothed over CAMERA_NEARER_TAU) comes off it, so the closer stop is the stock distance behind the
+lead by either one.
+
 So the stop point never moves in while the car brakes from speed: an approach keeps upstream's
 distance until the car is down to a walk, and a match that arrives late never pulls it in. The car
 never moves off a standstill for it. Above CREEP_SPEED the bonus fades back out, so every approach
@@ -35,6 +39,7 @@ on any failed check.
 import numpy as np
 
 from opendbc.car import rate_limit
+from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import STOP_DISTANCE
 from openpilot.selfdrive.controls.radard import RADAR_TO_CAMERA
@@ -63,6 +68,7 @@ EARN_MIN_ACCEL = -1.0  # m/s2: braking harder than this earns nothing
 ROLL_IN_SPEED = 1.5  # m/s
 ROLL_IN_RATE = 2.0  # m/s
 ROLL_IN_MARGIN = 1.0  # m
+CAMERA_NEARER_TAU = 0.5  # s: the camera's distance jitters about 0.15 m frame to frame at a stop
 
 
 def stock_stop_bonus(brand: str) -> float:
@@ -70,11 +76,23 @@ def stock_stop_bonus(brand: str) -> float:
   return max(0.0, STOP_DISTANCE - STOCK_STOP_DISTANCE.get(brand, STOP_DISTANCE))
 
 
+def radar_past_camera(lead, model_lead) -> float:
+  """The radar's distance to the lead less the camera's, m."""
+  return lead.dRel - (model_lead.x[0] - RADAR_TO_CAMERA)
+
+
+def radar_excess(lead, model_lead) -> float:
+  """How much farther the radar puts the lead than the camera does, m."""
+  if model_lead is None or not lead.present:
+    return 0.0
+  return max(0.0, radar_past_camera(lead, model_lead))
+
+
 def sensors_agree(lead, model_lead, tol: float = AGREE_TOL) -> bool:
   """The lead is radar matched, seen by the camera, and no more than tol farther by radar than by camera."""
   if model_lead is None or not (lead.present and lead.radar and lead.modelProb > MIN_MODEL_PROB):
     return False
-  return lead.dRel - (model_lead.x[0] - RADAR_TO_CAMERA) < tol
+  return radar_past_camera(lead, model_lead) < tol
 
 
 def creeping(v_ego: float, a_ego: float, lead, stop_point: float) -> bool:
@@ -92,6 +110,9 @@ class RadarStopBonus:
     self.bonus = np.zeros(2)
     # the radar track each lead's room belongs to; another track takes it over only once it has drained
     self.owners = [-1, -1]
+    self.excess = [FirstOrderFilter(0.0, CAMERA_NEARER_TAU, dt) for _ in range(2)]  # smoothed radar_excess per lead
+    # the lead is the track its room belongs to and both sensors agree on it, as of the last update
+    self.agreed = [False, False]
 
   def update(self, v_ego: float, a_ego: float, radar_state, model_leads) -> np.ndarray:
     """Steps the room of radarState's leadOne and leadTwo against modelV2.leadsV3."""
@@ -102,13 +123,16 @@ class RadarStopBonus:
       if self.bonus[i] == 0.0 and track >= 0:
         self.owners[i] = track
       model_lead = model_leads[i] if len(model_leads) > i else None
+      self.excess[i].update(radar_excess(lead, model_lead))
+      self.agreed[i] = track == self.owners[i] and sensors_agree(lead, model_lead)
 
-      if track != self.owners[i] or not sensors_agree(lead, model_lead):
+      if not self.agreed[i]:
         target, rate = 0.0, LOSE_RATE
       elif v_ego >= CREEP_SPEED:
         target, rate = 0.0, EARN_RATE
       elif v_ego > EARN_MIN_SPEED and creeping(v_ego, a_ego, lead, STOP_DISTANCE - self.max_bonus):
-        target, rate = self.max_bonus, EARN_RATE if lead.vLead > EARN_MIN_SPEED else ROLL_IN_RATE
+        target = max(0.0, self.max_bonus - self.excess[i].x)
+        rate = EARN_RATE if lead.vLead > EARN_MIN_SPEED else ROLL_IN_RATE
       else:
         continue
       step = rate * self.dt

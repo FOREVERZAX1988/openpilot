@@ -83,6 +83,15 @@ class TestEarning:
     step(bonus, 5., **{'one': lead(d_rel=8., v_lead=0.), **kwargs})
     assert bonus.bonus[0] == 0.0
 
+  def test_the_room_is_measured_from_the_nearer_sensor(self):
+    # the radar reads 1.5 m past the camera: inside the agreement, and that much less room
+    bonus = RadarStopBonus(MAX_BONUS)
+    step(bonus, 8., one=lead(d_rel=10.), model_leads=[camera(8.5), camera(8.5)])
+    assert bonus.bonus[0] == pytest.approx(MAX_BONUS - 1.5, abs=0.01)
+    # the camera reading farther costs nothing
+    step(bonus, 8., one=lead(d_rel=10.), model_leads=[camera(12.), camera(12.)])
+    assert bonus.bonus[0] == pytest.approx(MAX_BONUS, abs=0.01)
+
   def test_it_fades_above_creep(self):
     bonus = earned()
     step(bonus, 1., v_ego=10., one=lead(v_lead=10.))
@@ -126,6 +135,14 @@ class TestLosing:
     assert bonus.bonus[0] == pytest.approx(MAX_BONUS - radar_stop.LOSE_RATE * 0.25)
     step(bonus, 0.25, one=one, model_leads=model_leads)
     assert bonus.bonus[0] == pytest.approx(0.0, abs=1e-9)
+
+  def test_agreed_is_the_owning_track_with_both_sensors(self):
+    bonus = earned()
+    assert bonus.agreed == [True, False]
+    step(bonus, 0.05, one=lead(track_id=8))  # agrees with the camera, but the room is another track's
+    assert bonus.agreed == [False, False]
+    step(bonus, 0.05, one=lead(d_rel=10. + radar_stop.AGREE_TOL + 0.1), model_leads=[camera(10.), camera(10.)])
+    assert bonus.agreed == [False, False]
 
   def test_loses_it_while_stopped_too(self):
     bonus = earned()
