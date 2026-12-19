@@ -34,7 +34,12 @@ find . -maxdepth 1 -not -path './.git' -not -name '.' -not -name '..' -exec rm -
 cd $SOURCE_DIR
 git clean -xdff
 git submodule foreach --recursive git clean -xdff
-git lfs pull
+# Pull only what the release tree actually ships. release_files.py drops every
+# openpilot/selfdrive/modeld/models/big_* file (unless INCLUDE_BIG_MODEL), so
+# fetching them is wasted work -- and a plain `git lfs pull` over the whole
+# tree failed the packaging step whenever one of those objects was missing
+# from the mirror. --exclude keeps the pull aligned with the release set.
+git lfs pull --exclude="openpilot/selfdrive/modeld/models/big_*"
 
 # do the files copy
 echo "[-] copying files T=$SECONDS"
