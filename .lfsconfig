@@ -3,9 +3,3 @@
 	pushurl = https://cnb.cool/mouxancnb/openpilot.git/info/lfs
 
 	locksverify = false
-	# The big driving model objects are served by HuggingFace and mirrored to
-	# CNB by .cnb/scripts/sync_lfs_to_cnb.sh, so a plain fetch resolves them.
-	# The first big_driving* pointer was excluded here on the belief that no
-	# host served it; both the CNB mirror and HuggingFace do serve it (checked
-	# through the LFS batch API), and the exclusion only made the packaging
-	# step's `git lfs pull` skip a file the release tree needs resolved.
