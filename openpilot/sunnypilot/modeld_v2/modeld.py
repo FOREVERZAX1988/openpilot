@@ -158,6 +158,13 @@ class ModelState(ModelStateBase):
     self.adapter.reset_warmup_buffers()
     self.prev_desire[:] = 0
 
+  def clear_turn_desire(self) -> None:
+    for name, queue in self.adapter.input_queues.items():
+      if 'desire' in name and queue.shape[-1] == self.constants.DESIRE_LEN:
+        # written through the host mapping: a tensor op here compiles a kernel mid-drive, ~0.5 s on the first turn
+        history = np.frombuffer(queue.uop.buffer.as_memoryview(allow_zero_copy=True), dtype=queue.dtype.fmt).reshape(queue.shape)
+        history[..., [log.Desire.turnLeft, log.Desire.turnRight]] = 0
+
   @property
   def mlsim(self) -> bool:
     return bool(self.generation is not None and self.generation >= 11)
@@ -489,6 +496,10 @@ def main(demo=False):
   lane_width_left_est = LaneWidthEstimator()
   lane_width_right_est = LaneWidthEstimator()
   loop_timing = LoopTiming()
+  # P1 (sp a5e55a42): one-shot latch for clearing a late turn re-pulse.
+  # The fork's Blendful lives under settings.* (see settings.blendful.fill),
+  # so the upstream standalone blendful/blendful_enabled are not needed here.
+  turn_clear_pending = False
 
   while True:
     loop_timing.maybe_log()
@@ -669,6 +680,13 @@ def main(demo=False):
                 left_lane_line_blocked=left_lane_line_blocked,
                 right_lane_line_blocked=right_lane_line_blocked,
                 carrot_man=carrot_man, radar_state=sm['radarState'])
+      # a re-pulse sent late in a turn outlives it and reads as another turn coming: drop it once the model has finished the turn
+      turn_active = DH.turn_frames > 0
+      turn_clear_pending = (turn_clear_pending or turn_active) and DH.turn_frames == 0
+      if turn_clear_pending and desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight] < 0.1:
+        turn_clear_pending = False
+        for turn_model in filter(None, (model, small_model)):
+          turn_model.clear_turn_desire()
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       # carrot: adjacent-lane widths for the xiaoge BSD gate (cp parity)
