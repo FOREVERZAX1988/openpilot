@@ -118,16 +118,15 @@ class AutoLaneChangeController:
     # Auto lane change allowed if a valid delay is set and we've waited long
     # enough.
     #
-    # NOTE: no brake veto. A brake-pressed frame used to latch
-    # prev_brake_pressed=True for the whole blinker session, and reset() only
-    # clears it in LaneChangeState.off -- which is never reached while the
-    # lamp stays on. On ramp/gate exits the driver brakes for the lower speed
-    # and signals the lane change at the same time, so every fork exit lost
-    # auto lane change exactly the way users described ("started fine, then
-    # after the interchange the blinker stopped working"). zoompilot/cp has no
-    # brake veto at all: braking slows the car, the blinker still carries the
-    # intent, and the change proceeds. Blind spot, road edge and the carrot
-    # lane-line hard blocks remain in force.
+    # NOTE: no brake veto here (fork-specific). Upstream sp and zp both keep a
+    # `prev_brake_pressed` veto, but it latches for the whole blinker session:
+    # reset() only clears it in LaneChangeState.off, which is never reached
+    # while the lamp stays on. On ramp/gate exits the driver brakes for the
+    # lower speed and signals at the same time, so every fork exit lost auto
+    # lane change ("worked at first, stopped working after the interchange").
+    # Removing the veto lets braking slow the car while the blinker still
+    # carries the intent. Blind spot, road edge and the carrot lane-line hard
+    # blocks remain in force.
     if not self.auto_mode:
       return False
 
