@@ -1,7 +1,7 @@
 import json
 import math
 
-import pyray as rl
+import raylib_nb as rl
 
 from openpilot.cereal import custom
 from openpilot.common.params import Params

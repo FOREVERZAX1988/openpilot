@@ -9861,3 +9861,129 @@ msgstr "当您偏离越过检测到的车道线时发出警告。\n"
 msgid "When enabled, automatic software updates will be off.\n"
 msgstr "启用后，自动软件更新将关闭。\n"
 
+msgid "active\n(pcm not validated)"
+msgstr "已激活\n（PCM 未验证）"
+
+msgid "active: {}"
+msgstr "激活中：{}"
+
+msgid "disabled (default)"
+msgstr "已禁用（默认）"
+
+msgid "includes your VIN\nand where you drove"
+msgstr "包含您的 VIN\n和行驶地点"
+
+msgid "no drives"
+msgstr "无行程"
+
+msgid "nothing recorded yet"
+msgstr "尚未记录任何内容"
+
+msgid "radar"
+msgstr "雷达"
+
+msgid "send\ndrive"
+msgstr "发送\n行程"
+
+msgid "send a drive"
+msgstr "发送行程"
+
+msgid "steer by angle"
+msgstr "按角度转向"
+
+msgid "support name"
+msgstr "支持名称"
+
+msgid "{} sending"
+msgstr "{} 发送中"
+
+msgid "Blind spot status was not detected on this vehicle. If it has blind spot monitors, turn this on to use them."
+msgstr "未在车辆上检测到盲区状态。如果有盲区监测器，请打开此选项以使用。"
+
+msgid "Both steering and distance to the lead car will be managed by openpilot until you press the brake pedal or your car's cancel button."
+msgstr "在您踩下刹车踏板或按下车辆的取消按钮之前，转向和跟车距离都将由 openpilot 管理。"
+
+msgid "Full log saved on the comma, in eps_flash/logs."
+msgstr "完整日志保存在 comma 上的 eps_flash/logs 中。"
+
+msgid "Read more at docs.comma.ai/limitations."
+msgstr "了解更多：docs.comma.ai/limitations。"
+
+msgid "Steps"
+msgstr "步骤"
+
+msgid "This vehicle already reports blind spot status. Not needed."
+msgstr "该车辆已报告盲区状态，无需开启。"
+
+msgid "What happened"
+msgstr "发生了什么"
+
+msgid "While openpilot is engaged, disengage at any time by pressing the brake pedal or your car's cancel button."
+msgstr "openpilot 激活时，可随时踩下刹车踏板或按下车辆的取消按钮来退出。"
+
+msgid "While openpilot is engaged, you can override the accelerator and steering at any time."
+msgstr "openpilot 激活时，您可以随时接管油门和转向。"
+
+msgid "connecting"
+msgstr "连接中"
+
+msgid "installing"
+msgstr "安装中"
+
+msgid "installs when device is on"
+msgstr "设备开启时安装"
+
+msgid "installs when parked"
+msgstr "驻车时安装"
+
+msgid "next try in {}"
+msgstr "{} 后重试"
+
+msgid "paused"
+msgstr "已暂停"
+
+msgid "re-engage to switch"
+msgstr "重新激活以切换"
+
+msgid "ready"
+msgstr "就绪"
+
+msgid "ready on device"
+msgstr "设备已就绪"
+
+msgid "reconnecting"
+msgstr "重新连接中"
+
+msgid "retrying"
+msgstr "重试中"
+
+msgid "retrying soon"
+msgstr "即将重试"
+
+msgid "sending"
+msgstr "发送中"
+
+msgid "sends to device next"
+msgstr "下次发送到设备"
+
+msgid "starting on device"
+msgstr "设备启动中"
+
+msgid "to device"
+msgstr "到设备"
+
+msgid "turn on the device"
+msgstr "请打开设备"
+
+msgid "waiting"
+msgstr "等待中"
+
+msgid "{} left"
+msgstr "剩余 {}"
+
+msgid "{} min"
+msgstr "{} 分钟"
+
+msgid "{} | {} drops"
+msgstr "{} | {} 丢帧"
+

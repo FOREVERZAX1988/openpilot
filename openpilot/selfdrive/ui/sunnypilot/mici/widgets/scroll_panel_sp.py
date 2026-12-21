@@ -5,7 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
-import pyray as rl
+import raylib_nb as rl
 from openpilot.system.ui.lib.application import MouseEvent
 from openpilot.system.ui.lib.scroll_panel2 import GuiScrollPanel2, ScrollState
 
