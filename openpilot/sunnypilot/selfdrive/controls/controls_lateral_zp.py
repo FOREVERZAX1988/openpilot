@@ -9,15 +9,20 @@ import numpy as np
 import openpilot.cereal.messaging as messaging
 
 from opendbc.car import structs
+from openpilot.cereal import custom
 from opendbc.sunnypilot.car.lateral_tune import get_steer_slew_schedule
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.swaglog import cloudlog
 from openpilot.sunnypilot.selfdrive.locationd.speed_bin_learner import LIVE_TORQUE_PARAMETERS_SP_SERVICE
-from openpilot.sunnypilot.selfdrive.controls.lib.lane_change_smoothing import LaneChangeSmoothing
+from openpilot.sunnypilot.selfdrive.controls.lib.lane_change_smoothing import LaneChangeSmoothing, clip_curvature_rate
 from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_torque_v0 import LatControlTorque as LatControlTorqueV0
 from openpilot.sunnypilot.selfdrive.controls.lib.latcontrol_torque_v2 import LatControlTorque as LatControlTorqueV2
+from openpilot.sunnypilot.selfdrive.controls.lib.maneuver_plan import maneuver_plan_live
 from openpilot.sunnypilot.selfdrive.controls.lib.steer_limit import classify
 from openpilot.sunnypilot.selfdrive.controls.lib.torque_tune import resolved_tune_versions
+
+# CarStateZP.angleEps.cause while the angle sender is in DRIVE (or lateral is inactive)
+ANGLE_EPS_DRIVING = custom.CarStateZP.AngleEps.Cause.none
 
 # how long lateral control has to be inactive, continuously, before the torque tune follows
 # a model change: a one-frame drop (a steer fault flicker) would otherwise swap and resume
@@ -46,6 +51,13 @@ class ControlsLateralZP:
 
   def initialize_lateral_control(self, lac, CI, dt):
     """One controller per model size, built once; every drive starts on the small model's."""
+    # the torque tunes are for torque-steered cars only: an angle or curvature car keeps the
+    # controller controlsd chose by steerControlType, whatever its lateralTuning union holds
+    # (the Mazda angle EPS carries a torque tune; test_angle_lateral_selection.py)
+    if self.CP.steerControlType != structs.CarParams.SteerControlType.torque:
+      self._lac_by_size = {False: lac, True: lac}
+      self._lacs = (lac,)
+      return lac
     # the enforce-off v0 forcing and the unset-param defaults both live in the resolver,
     # shared with the settings UIs so they gate on the tune that will actually run
     versions = resolved_tune_versions(self.params, self.CP.lateralTuning.which() == 'torque')
@@ -102,7 +114,7 @@ class ControlsLateralZP:
     change). The lateral maneuver mode's scripted commands pass through the stock clip.
     Called once a frame with CC.latActive, which select_lateral_control waits on."""
     self.note_lat_active(lat_active)
-    if sm.valid['lateralManeuverPlan']:
+    if maneuver_plan_live(sm):
       # a lane-change unwind armed before maneuver mode must not resume stale after it
       self.lane_change_smoothing.reset()
       return 1.0
@@ -112,11 +124,11 @@ class ControlsLateralZP:
     """Runs after publish() has set this frame's steer_limited_by_safety from the raw torque
     mismatch. Replaces it with the classifier's directional, rail-aware flag (lib/steer_limit.py)
     before the next frame's LaC.update reads it. Torque tunes only; while lateral is inactive
-    (get_lat_active's last value, the one publish() gated on) the flag is left as controlsd set it."""
+    (lat_active, the one publish() gated on) the flag is left as controlsd set it."""
     ext = getattr(self.LaC, 'extension', None)
     if ext is None or self._steer_slew_schedule is None:
       return
-    if not self._lat_active_last:
+    if not self.lat_active:
       self._applied_torque_prev = None
       return
     v_ego = sm['carState'].vEgo
@@ -129,12 +141,40 @@ class ControlsLateralZP:
     self.steer_limited_by_safety = limit.limited
     self._applied_torque_prev = applied
 
+  def angle_eps_steer_limit(self, sm: messaging.SubMaster) -> None:
+    """The Mazda angle EPS saturates on the measured angle, as VW, Nissan and Toyota do (LatControlAngle: the wheel
+    over 2.5 deg from the plan for steerLimitTimer): its sender passes the plan through, and the EPS's own ceiling (the
+    stock assist limit) is what holds the wheel back, which carOutput never shows. Out of DRIVE (CarStateZP.angleEps.cause
+    set while lateral is active) the wheel is not being steered at all: the timer starts over, so steerSaturated ("Turn
+    Exceeds Steering Limit") is never raised for an EPS that is simply not steering; the angle path's own fault events say
+    why. controlsd's flag is cleared too (carOutput is then the wheel, not a command)."""
+    if (self.CP.steerControlType == structs.CarParams.SteerControlType.angle and
+        sm['carStateSP'].zoompilot.angleEps.cause.raw != ANGLE_EPS_DRIVING):
+      self.steer_limited_by_safety = False
+      if hasattr(self.LaC, "sat_time"):
+        self.LaC.sat_time = 0.
+
+  def lane_change_curvature(self, sm: messaging.SubMaster, lat_active: bool, v_ego: float,
+                            new_desired_curvature: float, prev_desired_curvature: float) -> float:
+    """new_desired_curvature held to lane-change smoothing's curvature rate, for upstream's
+    clip_curvature to take (unchanged outside a smoothed lane change). The lateral maneuver
+    mode's scripted commands pass through the stock clip. Called once a frame with
+    CC.latActive, which select_lateral_control waits on."""
+    self.note_lat_active(lat_active)
+    if maneuver_plan_live(sm):
+      # a lane-change unwind armed before maneuver mode must not resume stale after it
+      self.lane_change_smoothing.reset()
+      return new_desired_curvature
+    jerk_factor = self.lane_change_smoothing.update(sm['carState'], sm['modelV2'], lat_active, new_desired_curvature, prev_desired_curvature)
+    return clip_curvature_rate(v_ego, prev_desired_curvature, new_desired_curvature, jerk_factor)
+
   def note_lat_active(self, lat_active: bool) -> None:
     self._inactive_frames = 0 if lat_active else self._inactive_frames + 1
 
   def dispatch_speed_bins(self, sm: messaging.SubMaster) -> None:
     """Speed-dependent torque: apply per-bin learned values to the lateral controllers."""
-    if (self.CP.lateralTuning.which() == 'torque'
+    if (self.CP.steerControlType == structs.CarParams.SteerControlType.torque
+        and self.CP.lateralTuning.which() == 'torque'
         and sm.updated.get('lateralTorqueParameters', False)
         and sm.all_checks(['lateralTorqueParameters'])):
       tp = sm['lateralTorqueParameters']
@@ -154,5 +194,6 @@ class ControlsLateralZP:
   def run_lateral_zp(self, sm: messaging.SubMaster) -> None:
     """run_ext's tail: the steer-limit flag for the next frame, the speed bins, then the tune swap."""
     self.reclassify_steer_limit(sm)
+    self.angle_eps_steer_limit(sm)
     self.dispatch_speed_bins(sm)
     self.select_lateral_control(sm)

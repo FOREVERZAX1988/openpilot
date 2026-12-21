@@ -102,9 +102,13 @@ def use_github_runner(started: bool, params: Params, CP: car.CarParams) -> bool:
     not params.get_bool("NetworkMetered") and not params.get_bool("GithubRunnerSufficientVoltage"))
 
 
+def always(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return True
+
+
 def extend_procs(procs: list[ManagerProcess]) -> list[ManagerProcess]:
   """process_config's list with micd and soundd as AudioProcess, jetlinkd beside
-  the model manager, and the GitHub runner at the end."""
+  the model manager, zoomlinkd, and the GitHub runner at the end."""
   procs = [AudioProcess(p.name, p.module, p.should_run, enabled=p.enabled, sigkill=p.sigkill) if p.name in AUDIO_PROCESSES else p
            for p in procs]
 
@@ -113,6 +117,9 @@ def extend_procs(procs: list[ManagerProcess]) -> list[ManagerProcess]:
   # the same name left procs at 73 entries for 72 names, and TestManager.test_duplicate_procs
   # failed; the later insert also shadowed the onroad-capable one whenever the dict was built
   # the other way round. Nothing to add: process_config's entry is the one that runs.
+
+  # sends the install-base check-in, reports and picked drives to zoompilot's server whenever there is a connection
+  procs.append(PythonProcess("zoomlinkd", "openpilot.sunnypilot.zoomlink.zoomlinkd", always, enabled=not PC))
 
   if os.path.exists("../../../release/ci/github_runner.sh"):
     procs.append(NativeProcess("github_runner_start", "release/ci", ["./github_runner.sh", "start"], use_github_runner))

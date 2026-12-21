@@ -5,7 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 from collections.abc import Callable
-import pyray as rl
+import raylib_nb as rl
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.scroller_sp import ScrollerSP
 from openpilot.selfdrive.ui.sunnypilot.mici.onroad.augmented_road_view import AugmentedRoadViewSP

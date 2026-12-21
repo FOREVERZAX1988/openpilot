@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import time
+from pathlib import Path
 
 from openpilot.common.async_process import prepare_repo, run_locked_thread, run_process
 from openpilot.common.repo_update import RepoBusyError, repo_lock
@@ -24,6 +25,11 @@ AUTO_REBOOT_DISENGAGED_DELAY = 1.0
 RESET_TIMEOUT = 120.0
 PULL_TIMEOUT = 180.0
 GIT_INFO_TIMEOUT = 10.0    # cheap rev-parse/log/diff lookups
+SUBMODULE_TIMEOUT = 600.0  # per-submodule update --init: clone/fetch over the network
+SUBMODULE_BUDGET = 900.0   # total wall-clock budget for the whole sync; the
+                           # whole thing runs inside repo_lock(), so an
+                           # unbounded sync would block the dispatcher's
+                           # synchronous "git pull" (409 GIT_BUSY) for minutes
 AUTO_UPDATE_ERROR_ALERT = "Offroad_CarrotAutoUpdateFailed"
 AUTO_UPDATE_ERROR_DETAIL_LIMIT = 2000
 
@@ -330,6 +336,65 @@ async def _wait_for_auto_reboot(initial_mode: str, updated_head: str) -> None:
     await asyncio.sleep(AUTO_REBOOT_POLL_INTERVAL)
 
 
+async def _sync_submodules() -> list[str]:
+  """Sync vendored sub-repos after a main-repo pull.
+
+  The main-repo "git pull" (reset --hard + ff merge) never touches the nested
+  repos, so a device could sit on the newest openpilot with stale panda/
+  opendbc/msgq/... code. Sync strategy:
+
+  - registered submodules are updated one at a time, so a single broken/
+    un-initialized path (e.g. ai/ deployed as a plain directory) cannot abort
+    the rest;
+  - nested independent repos that ship a .git (webui) are ff-pulled too;
+  - everything is best-effort: failures are reported back to the caller and
+    never fail the main-repo update that already succeeded.
+  """
+  errors: list[str] = []
+  sync_started = time.monotonic()
+  # `git config --get-regexp` prints "key value" (space separated), NOT
+  # "key=value" -- splitting on "=" yields an empty list and the whole sync
+  # silently does nothing. Split on the first whitespace run instead.
+  rc, out = await _git(["config", "--file", ".gitmodules", "--get-regexp", r"submodule\..*\.path"], GIT_INFO_TIMEOUT)
+  sub_paths: list[str] = []
+  if rc == 0:
+    for line in out.splitlines():
+      parts = line.split(None, 1)
+      if len(parts) == 2 and parts[1].strip():
+        sub_paths.append(parts[1].strip())
+  for path in sub_paths:
+    if not path:
+      continue
+    if time.monotonic() - sync_started > SUBMODULE_BUDGET:
+      errors.append(f"submodule sync budget exhausted after {len(errors)} error(s); remaining paths skipped")
+      break
+    # A deployed device often carries the sub-repo as a plain directory (copied
+    # in by the image or by a tar deployment), with no .git inside. `git
+    # submodule update --init` then tries to clone it fresh into that
+    # non-empty path and fails ("Could not access submodule"). Detect that and
+    # report it instead of burning the clone attempt.
+    sub_dir = Path(REPO_DIR) / path
+    # (sub_dir / ".git") is a file for a real submodule (gitdir pointer) and a
+    # directory for a standalone clone -- either way the path is managed by git.
+    if sub_dir.exists() and not (sub_dir / ".git").exists():
+      errors.append(f"submodule {path}: not a git checkout (plain directory) - skipped")
+      continue
+    try:
+      rc, out = await _git(["submodule", "update", "--init", "--recursive", "--", path], SUBMODULE_TIMEOUT)
+      if rc != 0:
+        errors.append(f"submodule {path}: {out.strip()[-300:]}")
+    except asyncio.CancelledError:
+      raise
+    except Exception as exc:
+      errors.append(f"submodule {path}: {str(exc)[-300:]}")
+  # webui is a registered submodule too (gitlink in the main repo), so the
+  # loop above covers it. Its .git is a gitdir pointer file and its worktree
+  # sits on a detached HEAD at the recorded gitlink -- a "git pull --ff-only"
+  # there fails with "not currently on a branch" and would also drift past
+  # the main repo's pinned SHA, so it must NOT be pulled separately.
+  return errors
+
+
 async def _run_git_pull(target_head: str) -> tuple[bool, bool, str]:
   if not target_head:
     _record_error("upstream_read_failed", "No verified update target")
@@ -435,6 +500,14 @@ async def _run_git_pull(target_head: str) -> tuple[bool, bool, str]:
     )
     return True, False, new_head
 
+  submodule_errors = await _sync_submodules()
+  if submodule_errors:
+    _record_error(
+      "submodule_sync_partial",
+      "; ".join(submodule_errors)[:AUTO_UPDATE_ERROR_DETAIL_LIMIT],
+      **common_fields,
+    )
+
   updated = write_auto_update_event(
     "updated",
     error_code="",
@@ -471,7 +544,7 @@ async def _auto_update_loop(monitor, interval: float, initial_delay: float) -> N
   while True:
     try:
       if _auto_update_enabled() and monitor.ready() and time.monotonic() >= next_check:
-        ok, updated, new_head = await _attempt_update(monitor)
+        _ok, updated, new_head = await _attempt_update(monitor)
         next_check = time.monotonic() + interval
         mode = _auto_reboot_mode()
         if updated and mode != AUTO_REBOOT_OFF:

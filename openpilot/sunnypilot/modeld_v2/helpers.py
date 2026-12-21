@@ -20,12 +20,14 @@ import mmap
 import os
 import pickle
 import struct
+import sys
 from typing import Any
 
 MAGIC = b"SPTGPLN1"
 ALIGNMENT = 256
 METADATA_TYPES = ("slice", "tuple", "list", "dict", "set", "frozenset", "complex")
 RUNTIME_ENVIRONMENT = ("GMMU", "AMD_AQL", "AMD_DISABLE_SDMA", "GRAPH_ONE_KERNEL")
+MAP_NORESERVE = 0x4000  # not in python 3.12's mmap; without it the kernel charges a private writable map up front and, with no swap, refuses a big model
 
 
 def _patch_system_flock_acquire():
@@ -104,7 +106,16 @@ def write_bundle(path: str, parts: dict, extras: dict | None = None):
 
 def read_parts(path: str) -> tuple[dict, dict]:
   with open(path, "rb") as file:
-    data = memoryview(mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_COPY))
+    if sys.platform == "linux":
+      # MAP_NORESERVE avoids charging a private writable mapping up front;
+      # without it the kernel refuses a big model on a swapless device.
+      flags = mmap.MAP_PRIVATE | MAP_NORESERVE
+      data = memoryview(mmap.mmap(file.fileno(), 0, flags=flags, prot=mmap.PROT_READ | mmap.PROT_WRITE))
+    else:
+      # Python on Windows has no MAP_PRIVATE/PROT_* constants and its mmap()
+      # has no flags/prot kwargs. Keep the portable copy-on-write path so the
+      # helpers stay importable for dev tests off-device.
+      data = memoryview(mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_COPY))
   if bytes(data[:len(MAGIC)]) != MAGIC:
     raise ValueError(f"{path} is not a plain tinygrad model, recompile it with compile_modeld.py")
   start = len(MAGIC) + 8 + struct.unpack_from("<Q", data, len(MAGIC))[0]

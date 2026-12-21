@@ -13,6 +13,7 @@
 #include "media/cam_isp_ife.h"
 #include "media/cam_sync.h"
 
+#include "common/params.h"
 #include "common/util.h"
 #include "common/swaglog.h"
 #include "system/camerad/cameras/ife.h"
@@ -1067,27 +1068,133 @@ bool SpectraCamera::openSensor() {
     return (sensors_init() == 0);
   };
 
-  // Figure out which sensor we have
-  // Probe in this order for C3: the cabin camera is OS04C10 and it must be
-  // probed first - on C3 (incl. clones) a sensor that survives earlier failed
-  // probe attempts probes fine but then delivers no frames ("Reg upd ack with
-  // no waiting request"), stalling the whole first-frame sync. OS04C10-first
-  // is what zoompilot ships and is verified working on multiple C3 clones.
-  // AR0231 (tici road/driver cameras) goes last for the same reason.
-  if (!init_sensor_lambda(new OS04C10) &&
-      !init_sensor_lambda(new OX03C10) &&
-      !init_sensor_lambda(new AR0231)) {
-    LOGE("** sensor %d FAILED bringup, disabling", cc.camera_num);
-    enabled = false;
-    // This camera will never deliver a frame: exclude it from the first-frame
-    // sync instead of waiting for it forever, and don't let the main loop
-    // restart camerad for a sensor that is simply not fitted.
-    sensor_missing = true;
-    disabled_cameras.insert(cc.camera_num);
-    disabled_at_ns = nanos_since_boot();
-    return false;
+  // Figure out which sensor we have.
+  //
+  // A sensor that survives a failed probe of another driver (the kernel CAM
+  // sensor ioctl powers the module up, reads the chip id, mismatches, powers
+  // down) probes fine afterwards but then delivers no frames ("Reg upd ack
+  // with no waiting request"): the mismatched power cycle leaves the sensor's
+  // CCI/PLL state toxic for streaming. Which driver hits first depends on the
+  // clone batch (some C3 units carry an OX03C10 road sensor, others OS04C10),
+  // so a single fixed probe order can never be right for every unit.
+  //
+  // Fix: remember the per-camera sensor model in params after the first
+  // successful identification, and on every later boot construct that driver
+  // directly -- no failed probes, no toxic state, frames on the first stream.
+  // The very first boot still pays one poisoned probe; exiting here lets the
+  // manager relaunch camerad, which now boots clean from the cache.
+  Params params;
+  std::string cached = params.get("CameraSensorLayout");
+  bool used_cache = false;
+  bool probe_poisoned = false;
+
+  auto sensor_from_name = [](const std::string &name) -> SensorInfo * {
+    if (name == "OX03C10") return new OX03C10;
+    if (name == "OS04C10") return new OS04C10;
+    if (name == "AR0231") return new AR0231;
+    return nullptr;
+  };
+
+  // expected layout key for this camera: "num:model" pairs joined by commas
+  std::string want_key = "cam" + std::to_string(cc.camera_num) + ":";
+  size_t pos = cached.find(want_key);
+  // A previously-recorded MISSING sensor is skipped entirely: probing it
+  // again burns ~5 s of toxic-power-cycle attempts on hardware that could not
+  // even answer an I2C read, and its entry already tells downstream consumers
+  // the camera is absent.
+  {
+    size_t mpos = cached.find(want_key + "MISSING");
+    if (mpos != std::string::npos) {
+      LOGE("-- camera %d is MISSING per layout cache, skipping probe", cc.camera_num);
+      enabled = false;
+      sensor_missing = true;
+      disabled_cameras.insert(cc.camera_num);
+      disabled_at_ns = nanos_since_boot();
+      return false;
+    }
   }
-  LOGD("-- Probing sensor %d success", cc.camera_num);
+  if (!cached.empty() && pos != std::string::npos) {
+    size_t start = pos + want_key.size();
+    size_t end = cached.find(',', start);
+    std::string name = cached.substr(start, end == std::string::npos ? end : end - start);
+    SensorInfo *s = sensor_from_name(name);
+    if (s != nullptr && init_sensor_lambda(s)) {
+      used_cache = true;
+      LOGD("-- sensor %d from cached layout: %s", cc.camera_num, name.c_str());
+    } else {
+      // cached model doesn't probe (hardware changed?): fall through to discovery
+      // (s already owned by sensor.reset -- do not delete)
+      LOGE("-- cached sensor %s for camera %d failed probe, rediscovering", name.c_str(), cc.camera_num);
+    }
+  }
+
+  if (!used_cache) {
+    // Discovery order: OS04C10 first (zoompilot's verified order for C3 clones
+    // that carry one), then OX03C10, then the tici road AR0231 last. Any driver
+    // that fails here poisons the sensors probed after it on this boot, hence
+    // the cache + relaunch above for every boot after this one.
+    std::string found;
+    for (SensorInfo *s : {static_cast<SensorInfo *>(new OS04C10),
+                          static_cast<SensorInfo *>(new OX03C10),
+                          static_cast<SensorInfo *>(new AR0231)}) {
+      // name comes from the enum the driver stamped on itself -- no RTTI needed
+      auto actual = [](SensorInfo *s2) -> std::string {
+        switch (s2->image_sensor) {
+          case cereal::FrameData::ImageSensor::OS04C10: return "OS04C10";
+          case cereal::FrameData::ImageSensor::OX03C10: return "OX03C10";
+          case cereal::FrameData::ImageSensor::AR0231: return "AR0231";
+          default: return "UNKNOWN";
+        }
+      }(s);
+      bool probed = init_sensor_lambda(s);
+      if (probed) {
+        found = actual;
+        break;
+      }
+      // sensor.reset() inside init_sensor_lambda already owns s -- re-reset on
+      // the next iteration releases it. Deleting here would double-free.
+      probe_poisoned = true;  // next driver in this boot inherits the toxic state
+    }
+
+    if (found.empty()) {
+      LOGE("** sensor %d FAILED bringup, disabling", cc.camera_num);
+      enabled = false;
+      // This camera will never deliver a frame: exclude it from the first-frame
+      // sync instead of waiting for it forever, and don't let the main loop
+      // restart camerad for a sensor that is simply not fitted.
+      sensor_missing = true;
+      disabled_cameras.insert(cc.camera_num);
+      disabled_at_ns = nanos_since_boot();
+      // Record the missing sensor in the layout cache: downstream consumers
+      // (selfdrived ignore list, dm_process gating) treat "cam<N>:MISSING" as
+      // "cabin hardware absent" and drop the DM chain instead of crash-looping
+      // against a camera that cannot even answer an I2C read.
+      std::string stored = params.get("CameraSensorLayout");
+      std::string miss_entry = (stored.empty() ? "" : stored + ",") + want_key + "MISSING";
+      params.put("CameraSensorLayout", miss_entry.c_str());
+      LOGE("-- camera %d recorded MISSING in layout cache", cc.camera_num);
+      return false;
+    }
+
+    // cache for every boot after this one. Re-read the stored layout instead
+    // of reusing the boot-time snapshot: several cameras probe in sequence and
+    // each put() replaces the whole string, so appending to the snapshot would
+    // drop the entries the earlier cameras just wrote.
+    std::string stored = params.get("CameraSensorLayout");
+    std::string entry = (stored.empty() ? "" : stored + ",") + want_key + found;
+    params.put("CameraSensorLayout", entry.c_str());
+    LOGD("-- Probing sensor %d success (%s), layout cached", cc.camera_num, found.c_str());
+
+    if (probe_poisoned) {
+      // The sensor that just probed success sat behind at least one failed
+      // probe: it will register and acquire but never stream. Exit so the
+      // manager relaunches camerad against the cached layout, clean.
+      LOGE("-- poisoned probe on camera %d; exiting for a clean cached relaunch", cc.camera_num);
+      exit(0);
+    }
+  } else {
+    LOGD("-- Probing sensor %d success", cc.camera_num);
+  }
   if (sensor->image_sensor == cereal::FrameData::ImageSensor::AR0231) {
     cc.staggered_sof = false;
   }

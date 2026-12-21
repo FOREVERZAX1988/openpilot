@@ -107,29 +107,31 @@ class TestAutoLaneChangeController(OpenpilotTestCase):
     assert self.alc.auto_lane_change_allowed
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
-  def test_brake_pressed_disables_auto_lane_change(self, timer_state, timer_delay):
-    """Test that pressing the brake disables auto lane change."""
+  def test_brake_does_not_block_auto_lane_change(self, timer_state, timer_delay):
+    """Braking must not veto auto lane change: on ramp/gate exits the driver
+    brakes for the lower speed and signals the lane change at the same time.
+    The old brake veto latched prev_brake_pressed for the whole blinker
+    session (reset only ran in LaneChangeState.off, never reached while the
+    lamp was on), killing auto lane change after every interchange."""
     self._reset_states()
     # Setup auto lane change mode
     self.alc.lane_change_bsm_delay = False
     self.alc.lane_change_set_timer = timer_state
     num_updates = int(timer_delay / DT_MDL) + 1  # Add one extra updates to ensure we exceed the threshold
 
-    # Update with brake pressed for 1 second
+    # Update with brake pressed for 1 second: the timer keeps accumulating
     for _ in range(num_updates):
       self.alc.update_lane_change(blindspot_detected=False, edge_detected=False, brake_pressed=True)
 
-    # Even though it is an auto lane change mode, lane change should be disallowed due to brake pressed prior initiating lane change
-    assert not self.alc.auto_lane_change_allowed
+    # Braking does not veto the change (zoompilot semantics: the blinker
+    # carries the intent, blind spot / road edge hard blocks stay in force)
+    assert self.alc.auto_lane_change_allowed
 
-    # Check that prev_brake_pressed is saved
-    assert self.alc.prev_brake_pressed
-
-    # Even releasing brake shouldn't allow auto lane change
+    # And it keeps working after the brake is released
     for _ in range(num_updates):
       self.alc.update_lane_change(blindspot_detected=False, edge_detected=False, brake_pressed=False)
 
-    assert not self.alc.auto_lane_change_allowed
+    assert self.alc.auto_lane_change_allowed
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
   def test_blindspot_detected_with_bsm_delay(self, timer_state, timer_delay):
@@ -340,11 +342,22 @@ class TestOneLanePerBlinker(OpenpilotTestCase):
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
   def test_auto_mode_nudge_after_brake_still_works(self, timer_state, timer_delay):
+    # Fork semantics: braking does not veto an auto lane change. On ramp/gate
+    # exits the driver brakes for the lower speed and signals at the same time;
+    # the blinker still carries the intent. Upstream sp/zp keep a brake veto,
+    # but it latched for the whole blinker session and killed every interchange
+    # exit. Blind spot / road edge / carrot lane-line hard blocks remain in force.
     self.DH.alc.lane_change_set_timer = timer_state
     self._step(FakeCarState())
     cs = FakeCarState(left_blinker=True)
     cs.brakePressed = True
-    self._step(cs, n=int(5.0 / DT_MDL))
-    assert self.DH.lane_change_state == LaneChangeState.preLaneChange
-    self._step(FakeCarState(left_blinker=True, steering_torque=30.0), n=2)
-    assert self.DH.lane_change_state == LaneChangeState.laneChangeStarting
+    # A brake press must not veto the change. Watch the whole activation: at
+    # some point it must reach laneChangeStarting, regardless of how long the
+    # configured delay is (nudgeless vs 0.5/1/2/3 s).
+    saw_starting = False
+    for _ in range(int(5.0 / DT_MDL)):
+      self._step(cs)
+      if self.DH.lane_change_state == LaneChangeState.laneChangeStarting:
+        saw_starting = True
+        break
+    assert saw_starting

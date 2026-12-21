@@ -40,12 +40,16 @@ def lateral_only_experimental_available(CP) -> bool:
 DISTANCE_LONG_PRESS = 50  # frames the distance button is held to switch Set Speed Assist
 PARAMS_READ_FRAMES = 50  # also how soon a switch from the UI is announced
 SPEED_ASSIST = "ExperimentalModeSetSpeed"
+# The personality for each of the stock cruise's distance bars, closest first: the dash has four
+# settings and openpilot three, so the two middle ones share standard
+STOCK_GAP_PERSONALITY = (0, 1, 1, 2)
 
 
 class SelfdrivedZP:
   """zoompilot's additions to selfdrived: Set Speed Assist's switch on a distance button long press
   (upstream's experimental/chill switch, which went with chill) and its alert, the wheel's "farther"
-  distance button, ICBM's activation following card and the road edge alert's sound."""
+  distance button, the personality following the stock cruise's distance bars where it keeps them,
+  ICBM's activation following card and the road edge alert's sound."""
 
   # Set Speed Assist's state after the last switch, for the alert (one selfdrived per process)
   switched_to: bool = True
@@ -82,6 +86,10 @@ class SelfdrivedZP:
     # press or longitudinal is not ready (update() sets it True once a press is seen)
     self.gap_release_steps = False
     self.distance_farther_prev = False
+    # the stock cruise follows the wheel's distance buttons itself (carStateSP.zoompilot.stockGapBars
+    # seen this session): the dash is the one setting and the buttons step nothing here
+    self.stock_gap = False
+    self.gap_bars_prev = 0
 
   def _read_experimental_mode(self) -> bool:
     return self.experimental_mode_available and self.params.get_bool("ExperimentalMode")
@@ -97,7 +105,9 @@ class SelfdrivedZP:
       self._read_speed_assist(events_sp)
       self._read_road_edge_silent()
 
-    self.gap_release_steps = True
+    gap_bars = int(CS_SP.zoompilot.stockGapBars) if self.CP.openpilotLongitudinalControl else 0
+    self.stock_gap = self.stock_gap or gap_bars > 0
+    self.gap_release_steps = self.long_ready and not self.stock_gap
     if self.experimental_mode_available:
       gap_released = any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents)
       if CS.cruiseState.available:
@@ -116,13 +126,14 @@ class SelfdrivedZP:
           events_sp.add(EventNameSP.experimentalModeSwitchedDEPRECATED)
           self.experimental_mode_switched = True
       if gap_released:
-        self.gap_release_steps = not self.speed_assist_switched
+        self.gap_release_steps = not self.speed_assist_switched and not self.stock_gap
         self.speed_assist_switched = False
 
       # the farther button steps the personality up, unless upstream's gapAdjustCruise release
       # steps it down this frame. Longitudinal personality has no actuator to act on without
-      # openpilot long, so the step stays long-only (lateral-only whitelist cars skip it).
-      if self.distance_farther_released(CS_SP) and not gap_released and self.CP.openpilotLongitudinalControl:
+      # openpilot long, so the step stays long-only (lateral-only whitelist cars skip it),
+      # and a stock cruise that keeps hearing the wheel never gets the step (stock gap).
+      if self.distance_farther_released(CS_SP) and not gap_released and self.CP.openpilotLongitudinalControl and not self.stock_gap:
         personality = (personality + 1) % 3
         self.params.put('LongitudinalPersonality', personality)
         events.add(EventName.personalityChanged)
@@ -130,6 +141,16 @@ class SelfdrivedZP:
       self.gap_timers[ButtonType.gapAdjustCruise] = 0
       self.speed_assist_switched = False
       self.distance_farther_released(CS_SP)
+
+    if 0 < gap_bars <= len(STOCK_GAP_PERSONALITY):
+      stock_personality = STOCK_GAP_PERSONALITY[gap_bars - 1]
+      if stock_personality != personality:
+        personality = stock_personality
+        self.params.put('LongitudinalPersonality', personality)
+        # announced on a press, not when the bars first show or a setting made elsewhere is undone
+        if self.gap_bars_prev not in (0, gap_bars):
+          events.add(EventName.personalityChanged)
+      self.gap_bars_prev = gap_bars
 
     icbm.update_activation(CS_SP)
     return personality

@@ -13,13 +13,6 @@ from openpilot.system.manager.process import PythonProcess, NativeProcess, Daemo
 from openpilot.common.hardware.hw import Paths
 from openpilot.common.swaglog import cloudlog
 
-# A process that is alive but has stopped making progress is not caught by
-# restart_if_crash. These are the thresholds for the processes that are
-# watched. The control chain (controlsd, selfdrived, plannerd) is never
-# watched: restarting it leaves a gap in the control output.
-UI_WATCHDOG_MAX_DT = int(os.getenv("UI_WATCHDOG_MAX_DT", "10"))
-CAMERAD_WATCHDOG_MAX_DT = int(os.getenv("CAMERAD_WATCHDOG_MAX_DT", "5"))
-
 from openpilot.common.dm import is_dm_disabled
 from openpilot.sunnypilot.mapd.mapd_manager import MAPD_PATH
 from openpilot.sunnypilot import jetlink_adapter
@@ -45,6 +38,14 @@ def driverview(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started or params.get_bool("IsDriverViewEnabled")
 
 def dm_process(started: bool, params: Params, CP: car.CarParams) -> bool:
+  # A cabin camera recorded MISSING in the layout cache (spectra.cc probed it,
+  # every driver failed at the I2C level, hardware absent) cannot feed
+  # dmonitoringmodeld any frames: launching it just crash-loops it and pins
+  # dmonitoringd without driverStateV2. Auto-degrade: skip the DM chain until
+  # the camera comes back (delete CameraSensorLayout or fix the hardware and
+  # clear the cache to re-enable).
+  if 'cam2:MISSING' in (params.get("CameraSensorLayout") or ''):
+    return False
   return driverview(started, params, CP) and not is_dm_disabled(params)
 
 def notcar(started: bool, params: Params, CP: car.CarParams) -> bool:
@@ -122,6 +123,9 @@ def long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
 
 def lat_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and params.get_bool("LateralManeuverMode")
+
+def lat_excitation(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return started and params.get_bool("LateralExcitationMode") and not params.get_bool("LateralManeuverMode")
 
 def not_long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and not params.get_bool("LongitudinalManeuverMode")
@@ -521,6 +525,7 @@ procs = [
   PythonProcess("radard", "openpilot.selfdrive.controls.radard", radar_tracks_disabled),
   PythonProcess("radard_dpath", "openpilot.sunnypilot.carrot.radar.radard_dpath", radar_tracks_enabled),
   PythonProcess("radarcan", "openpilot.sunnypilot.carrot.radar.radarcan", radar_tracks_enabled),
+  PythonProcess("lateral_excitationd", "openpilot.tools.lateral_excitation.lateral_excitationd", lat_excitation),
   PythonProcess("hardwared", "openpilot.system.hardware.hardwared", always_run),
   PythonProcess("modem", "openpilot.common.hardware.comma.modem", always_run, enabled=COMMA_HARDWARE and not LITE),
   PythonProcess("tombstoned", "openpilot.system.tombstoned", always_run, enabled=not PC),
@@ -547,6 +552,7 @@ procs += [
   # that is the unplug at every ignition edge this arrangement removes
   RestartingPythonProcess(jetlink_adapter.OWNER, jetlink_adapter.__name__, and_(always_run, jetlink_adapter.should_run)),
   NativeProcess("modeld_tinygrad", "openpilot/sunnypilot/modeld_v2", ["./modeld"], and_(or_(only_onroad, onroad_preview), is_tinygrad_model)),
+  PythonProcess("epsflashd", "openpilot.sunnypilot.system.eps_flash.epsflashd", only_offroad, enabled=not PC),
   # after modeld_tinygrad: warmup spawns a child that loads a model, and both want the tinygrad device
   PythonProcess("modeld_warmup", "openpilot.sunnypilot.modeld_v2.warmup", only_offroad),
 

@@ -58,12 +58,12 @@ PORT_MODES = ('usb', 'ios')
 # they are written out here. preview is our fork's IsOnroadPreview: jetlink
 # reads it to know a preview from a drive, since a host that is slow but
 # answering is the feature there and its drop ratio hands back on the road
-# alone (jetlink joining.run).
-_Keys = namedtuple('_Keys', 'link offroad progress spec big_model catalog charge_phone select preview')
+# alone (jetlink joining.run); fetch is the comma's own download of the pick.
+_Keys = namedtuple('_Keys', 'link offroad progress spec big_model catalog charge_phone select preview fetch')
 KEYS = _Keys(link='JetlinkLink', offroad='IsOffroad', progress='AcceleratorProgress', spec='JetlinkSpec',
              big_model='ModelManager_ActiveBundleChestnut',
              catalog='ModelManager_ModelsCache_Chestnut', charge_phone='JetlinkChargePhone',
-             select='ModelManager_DownloadRef', preview='IsOnroadPreview')
+             select='ModelManager_DownloadRef', preview='IsOnroadPreview', fetch='JetlinkFetch')
 
 _AGNOS = os.path.isfile('/AGNOS')
 
@@ -161,6 +161,18 @@ def _adapter_class():
       # running or in its ROM), so it never holds a chestnut as a host
       from openpilot.selfdrive.modeld.helpers import chestnut_present
       return chestnut_present()
+
+    def small_reset(self, small):
+      # stock modeld swaps each recurrent state with its next_ output every frame (openpilot
+      # #39534), so the state the next frame reads is either buffer of the pair: zero both.
+      # Stock's reset holds only the input_queues entries it saw before the first frame
+      names = ('input_queues', 'state_pairs', 'packed_input', 'outputs')
+      if not all(hasattr(small, name) for name in names):
+        return super().small_reset(small)
+      from jetlink.openpilot.warp import reset_queues
+      queues = [q for name, next_name in small.state_pairs.items()
+                for q in (small.input_queues[name], small.outputs[next_name])]
+      return reset_queues(queues, (small.packed_input,), getattr(small, 'prev_desire', None))
 
     def model_constants(self):
       # modeld_tinygrad reads modeld_v2's off the model

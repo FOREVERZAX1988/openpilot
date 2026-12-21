@@ -134,6 +134,16 @@ pip_requirement_for() {
       # before it can install AGNOS. See ensure_updater_deps().
       echo "pyserial"
       ;;
+    capnp)
+      # `capnp` is the import name; the wheel is pycapnp (pinned: 2.2 leaks via
+      # cyclic references, see pyproject.toml). Cereal imports it at module scope,
+      # so a missing pycapnp crash-loops manager.py on a git-clone install.
+      echo "pycapnp==2.1.0"
+      ;;
+    shapely)
+      # carrot navigation path resampling imports shapely at module scope.
+      echo "shapely>=2.0"
+      ;;
     *)
       echo "$1"
       ;;
@@ -985,7 +995,10 @@ bootstrap_deps() {
   # pass while `import aiohttp` still dies later. Probing it directly makes the
   # retry loop install it from the mirror; without this, aid (5090) and webui
   # (5080) crash-loop with ModuleNotFoundError: typing_extensions.
-  ensure_pip_deps numpy aiohttp jinja2 zstandard requests typing_extensions
+  # pycapnp: cereal imports it first thing (manager.py -> cereal/__init__.py -> import capnp);
+  # without this probe a git-clone install that skipped the bundled wheels crash-loops manager
+  # with "No module named 'capnp'" before bootstrap_deps ever reports satisfied.
+  ensure_pip_deps numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
 
   stop_boot_spinner
 }

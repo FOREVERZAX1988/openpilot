@@ -196,9 +196,6 @@ class ModelState(ModelStateBase):
     self.run_model = jits['run']
     self.run_model.captured._linear = lower_and_compile(self.run_model.captured._linear)
     self.outputs = {name: Tensor(np.zeros(shape, dtype=dtype), device=device).realize() for name, (shape, dtype, device) in jits['output_specs'].items()}
-    for name, next_name in self.state_pairs.items():
-      state = self.input_queues[name]
-      self.outputs[next_name] = input_view(state._buffer(), self.input_shapes[name][0], state.dtype, 0)
     self.copy_outputs = compile_copy(self.outputs['outputs'].to('CPU'))
     self.parser = Parser()
 
@@ -285,6 +282,8 @@ class ModelState(ModelStateBase):
     shadow_payload = self.signal_shadow.capture(model_output, self.shadow_inputs) if self.shadow_inputs is not None else None
     if self.chestnut and not np.all(np.isfinite(model_output)):
       raise RuntimeError("model output not finite")
+    for name, next_name in self.state_pairs.items():
+      self.input_queues[name], self.outputs[next_name] = self.outputs[next_name], self.input_queues[name]
     outputs_dict = self.parser.parse_outputs(self.slice_outputs(model_output, self.output_slices))
 
     if SEND_RAW_PRED:
@@ -608,6 +607,8 @@ def main(demo=False):
       # fork's big_model_ready_alert (selfdrived/events.py) reads the top-level field
       mdv2sp_send.modelDataV2SP.acceleratorState = _accel_state
       left_edge, right_edge = RELC.update_and_fill(modelv2_send.modelV2, mdv2sp_send.modelDataV2SP, v_ego)
+      DH.lane_turn_controller.update_plan(sm['carState'], sm['controlsState'].curvature, modelv2_send.modelV2, mdv2sp_send.modelDataV2SP)
+
       carrot_man = get_carrot_man(sm)
 
       # Navigation lane-change coordination (exit-convergence constraint).

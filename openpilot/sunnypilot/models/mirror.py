@@ -200,15 +200,24 @@ def get_github_proxy(params) -> str:
   return base + "/"
 
 
+def is_github_raw_url(url: str) -> bool:
+  """True only for raw.githubusercontent.com URLs -- the only shape the
+  CDN/proxy family can serve. Self-hosted catalogs (e.g. cnb.cool) must not
+  be prefixed with a GitHub proxy: those candidates would all 404/time out
+  and the latency probe would waste its budget on them."""
+  return isinstance(url, str) and url.startswith(RAW_GITHUB_HOSTS)
+
+
 def catalog_fetch_candidates(url: str, params) -> list[str]:
   """Ordered catalog URLs to try; the first one that serves a verifiable catalog wins.
 
-  The order here is only the starting point - the caller latency-probes the
-  candidates and reorders them by measurement (see http_probe). The order
-  still decides the winner on a tie, so the official source comes first and
-  keeps the win when everything measures the same.
+  The acceleration families (jsDelivr path form, read-through proxy prefix
+  form) only apply to raw.githubusercontent.com URLs. A self-hosted catalog
+  (cnb.cool, an internal mirror, etc.) is already reachable directly and is
+  returned as a single candidate -- no proxy prefix, no CDN mapping, no
+  latency probing, so nothing is slowed down by unusable candidates.
 
-  Three families, in the shape each one actually serves:
+  Three families, in the shape each one actually serves (raw URLs only):
   1. the direct raw.githubusercontent.com URL;
   2. the jsDelivr CDN family, in its path form;
   3. the read-through proxies, in prefix form.
@@ -216,6 +225,11 @@ def catalog_fetch_candidates(url: str, params) -> list[str]:
   A user-set proxy prefix replaces the built-in proxy family: it is the
   user's explicit pick and it goes first.
   """
+  # Self-hosted / non-GitHub catalog: no acceleration applies. Return the
+  # URL alone so fetcher skips probe_sorted (len == 1) and fetches it directly.
+  if not is_github_raw_url(url):
+    return [url]
+
   proxy = get_github_proxy(params)
   if proxy == PROXY_DIRECT_VALUE:
     return [url]

@@ -190,6 +190,15 @@ class SelfdriveD:
       # timeline - the DM stack self-heals with no dedicated alert. Accepted
       # posture: DM is not on the controls critical path.
       ignore += ['driverMonitoringState']
+    # A cabin camera recorded MISSING in the layout cache (spectra.cc probed it,
+    # every driver failed, hardware absent) can never deliver cabinCameraState.
+    # Demote it to ignore -- same posture as disable_dm -- so its outage does
+    # not raise commIssue on every drive. This is an automated degradation: no
+    # DM frames exist to monitor, and the rest of the driving stack is
+    # unaffected.
+    self.cabin_camera_missing = 'cam2:MISSING' in (self.params.get("CameraSensorLayout") or '')
+    if self.cabin_camera_missing and not disable_dm:
+      ignore += ['cabinCameraState']
     if REPLAY:
       # no vipc in replay will make them ignored anyways
       ignore += ['narrowRoadCameraState', 'wideRoadCameraState']

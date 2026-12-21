@@ -19,7 +19,7 @@ def post_stream_request(body: StreamRequestBody) -> dict:
   t_start = time.monotonic()
   try:
     # webrtcd may take ~30s to build the first SDP answer on device
-    resp = requests.post(f"http://localhost:{WEBRTCD_PORT}/stream", json=asdict(body), timeout=45)
+    resp = requests.post(f"http://127.0.0.1:{WEBRTCD_PORT}/stream", json=asdict(body), timeout=45)
     t_end = time.monotonic()
     ret = resp.json()
     ret["time"] = (t_end - t_start) * 1000
@@ -30,11 +30,13 @@ def post_stream_request(body: StreamRequestBody) -> dict:
     raise Exception("webrtc server on device is not running.") from e
 
 
-def wait_for_webrtcd(max_retries: float = 10) -> None:
+def wait_for_webrtcd(max_retries: float = 40) -> None:
+  # manager spawn + aiortc import takes ~10-15 s on device; 10 attempts (1 s)
+  # timed out right in that window and surfaced as "did not initialize".
   attempts = 0
   while attempts < max_retries:
     try:
-      if requests.get(f"http://localhost:{WEBRTCD_PORT}/schema", timeout=1).ok:
+      if requests.get(f"http://127.0.0.1:{WEBRTCD_PORT}/schema", timeout=1).ok:
         return
     except requests.ConnectionError:
       attempts += 1

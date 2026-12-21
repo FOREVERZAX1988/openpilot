@@ -4,6 +4,9 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
+import contextlib
+import os
+import re
 import time
 
 from openpilot.common.hardware.hw import Paths
@@ -14,6 +17,24 @@ from openpilot.sunnypilot.models.model_sizes import bundle_download_fraction
 from openpilot.sunnypilot import jetlink_adapter
 from openpilot.sunnypilot.models.model_name import DEFAULT_MODEL
 from openpilot.system.ui.lib.multilang import tr
+
+# a manifest display name's release date, "(September 17, 2026)"
+RELEASE_DATE = re.compile(r"\s*\([^()]*\)$")
+
+
+def undated(name: str) -> str:
+  """A catalog name without its release date: the picker's folders group and
+  order the models already, and the date wraps a mici button to three lines."""
+  return RELEASE_DATE.sub("", name)
+
+# a manifest display name's release date, "(September 17, 2026)"
+RELEASE_DATE = re.compile(r"\s*\([^()]*\)$")
+
+
+def undated(name: str) -> str:
+  """A catalog name without its release date: the picker's folders group and
+  order the models already, and the date wraps a mici button to three lines."""
+  return RELEASE_DATE.sub("", name)
 
 
 def model_cache_size_mb() -> float:

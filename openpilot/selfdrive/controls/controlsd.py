@@ -35,6 +35,7 @@ from openpilot.sunnypilot.common.safe_mode_runtime import enforce_safe_mode
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 
 from openpilot.sunnypilot.selfdrive.controls.controlsd_ext import ControlsExt
+from openpilot.sunnypilot.selfdrive.controls.lib.maneuver_plan import maneuver_plan_live
 
 State = log.SelfdriveState.OpenpilotState
 LaneChangeState = log.LaneChangeState
@@ -265,7 +266,8 @@ class Controls(ControlsExt):
 
     # Steering PID loop and lateral MPC
     # Reset desired curvature to current to avoid violating the limits on engage
-    if self.sm.valid['lateralManeuverPlan']:
+    maneuver_active = maneuver_plan_live(self.sm)
+    if maneuver_active:
       new_desired_curvature = self.sm['lateralManeuverPlan'].desiredCurvature if CC.latActive else self.curvature
     else:
       new_desired_curvature = model_v2.action.desiredCurvature if CC.latActive else self.curvature
@@ -306,6 +308,10 @@ class Controls(ControlsExt):
                                                      self.steer_limited_by_safety, self.desired_curvature,
                                                      self.calibrated_pose, curvature_limited, lat_delay)
     actuators.torque = float(steer)
+    if (maneuver_active and self.sm['lateralManeuverPlan'].torqueOverride and CC.latActive and
+        self.CP.steerControlType == car.CarParams.SteerControlType.torque):
+      # steering excitation mode: an open-loop torque in place of the controller's (tools/lateral_excitation)
+      actuators.torque = float(min(max(self.sm['lateralManeuverPlan'].torque, -1.), 1.))
     if self.CP.steerControlType == car.CarParams.SteerControlType.curvature:
       actuators.curvature = float(lateral_output)
     else:

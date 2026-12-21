@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from openpilot.common.parameterized import parameterized
 
-from openpilot.common.parameterized import parameterized
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.cereal import log
 from opendbc.car.structs import car

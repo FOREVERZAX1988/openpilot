@@ -25,6 +25,7 @@ from openpilot.sunnypilot.selfdrive.locationd.speed_bin_learner import LIVE_TORQ
 from openpilot.sunnypilot.carrot.carrot_controls import CarrotControls
 from openpilot.sunnypilot.selfdrive.controls.controls_lateral_zp import ControlsLateralZP
 from openpilot.sunnypilot.selfdrive.controls.lib.blinker_pause_lateral import BlinkerPauseLateral
+from openpilot.sunnypilot.selfdrive.controls.lib.maneuver_plan import maneuver_plan_live
 from openpilot.sunnypilot.selfdrive.controls.lib.stopping_controller import StoppingController
 from openpilot.sunnypilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate
 from openpilot.sunnypilot.selfdrive.controls.lib.cruise_coasting import CruiseCoastingControl, coasting_relief
@@ -157,11 +158,11 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
     """Runs after publish() has set this frame's steer_limited_by_safety from the raw torque
     mismatch. Replaces it with the classifier's directional, rail-aware flag (lib/steer_limit.py)
     before the next frame's LaC.update reads it. Torque tunes only; while lateral is inactive
-    (get_lat_active's last value, the one publish() gated on) the flag is left as controlsd set it."""
+    (lat_active, the one publish() gated on) the flag is left as controlsd set it."""
     ext = getattr(self.LaC, 'extension', None)
     if ext is None or self._steer_slew_schedule is None:
       return
-    if not self._lat_active_last:
+    if not self.lat_active:
       self._applied_torque_prev = None
       return
     v_ego = sm['carState'].vEgo
@@ -181,7 +182,7 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
     change). The lateral maneuver mode's scripted commands pass through the stock clip.
     Called once a frame with CC.latActive, which select_lateral_control waits on."""
     self.note_lat_active(lat_active)
-    if sm.valid['lateralManeuverPlan']:
+    if maneuver_plan_live(sm):
       # a lane-change unwind armed before maneuver mode must not resume stale after it
       self.lane_change_smoothing.reset()
       return 1.0
@@ -230,6 +231,9 @@ class ControlsExt(ModelStateBase, ControlsLateralZP):
     CC_SP.intelligentCruiseButtonManagement.sendButton = icbm_src.sendButton
     CC_SP.intelligentCruiseButtonManagement.vTarget = icbm_src.vTarget
     CC_SP.zoompilot.icbmHold = sm['selfdriveStateSP'].zoompilot.icbmHold
+    # the plan's accel also while the driver's gas overrides, when controlsd's own output is zero: the
+    # Mazda radar race keeps the PCM on openpilot's command through a press, as stock MRCC does
+    CC_SP.zoompilot.planAccel = float(sm['longitudinalPlan'].aTarget)
 
     # lane-change pace clamp telemetry, for offline validation
     CC_SP.zoompilot.laneChangeSmoothing.jerkFactor = float(self.lane_change_smoothing.jerk_factor)

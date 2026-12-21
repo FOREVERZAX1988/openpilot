@@ -216,7 +216,7 @@ void fill_panda_can_state(cereal::PandaState::PandaCanState::Builder &cs, const 
   cs.setCanCoreResetCnt(can_health.can_core_reset_cnt);
 }
 
-std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_panda, bool dual_can, bool is_onroad, bool spoofing_started, bool always_offroad) {
+std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_panda, bool dual_can, bool is_onroad, bool spoofing_started, bool always_offroad, bool eps_flash, bool eps_listen) {
   // build msg
   MessageBuilder msg;
   auto evt = msg.initEvent();
@@ -260,21 +260,33 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
 
     bool ignition_local = ((health.flags_pkt & (HEALTH_FLAG_IGNITION_LINE | HEALTH_FLAG_IGNITION_CAN)) != 0U) && !always_offroad;
 
-    // Make sure CAN buses are live: safety_setter_thread does not work if Panda CAN are silent and there is only one other CAN node
-    if (health.safety_mode_pkt == (uint8_t)(cereal::CarParams::SafetyModel::SILENT)) {
-      p->set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
-    }
-
-    bool power_save_desired = !ignition_local;
+    // eps_flash (EpsFlashSession, offroad only): epsflashd talks to the EPS through sendcan. The CAN transceivers
+    // stay on whatever the ignition does, so the EPS boot's start-up window is caught after an ignition cycle.
+    // eps_listen (EpsFlashListen, offroad only, the EPS page open): the transceivers stay on with the ignition off and
+    // the safety mode unchanged, so epsflashd can see the car's bus go quiet before an install.
+    bool power_save_desired = !ignition_local && !eps_flash && !eps_listen;
     if (((health.flags_pkt & HEALTH_FLAG_POWER_SAVE_ENABLED) != 0U) != power_save_desired) {
       p->set_power_saving(power_save_desired);
     }
 
     // set safety mode to NO_OUTPUT when car is off or we're not onroad. ELM327 is an alternative if we want to leverage athenad/connect
+    // eps_flash: ELM327 instead, relay closed as in NO_OUTPUT; it lets 8-byte frames out on 0x600-0x7FF only, and
+    // epsflashd narrows that to 0x730 and 0x6B0 (eps_flash/canio.py)
+    // safety: only the primary panda (i==0) may enter ELM327; the aux panda must stay NO_OUTPUT.
     bool should_close_relay = !ignition_local || !is_onroad;
-    if (should_close_relay && (health.safety_mode_pkt != (uint8_t)(cereal::CarParams::SafetyModel::NO_OUTPUT))) {
+    if (should_close_relay && eps_flash && (i == 0)) {
+      if ((health.safety_mode_pkt != (uint8_t)(cereal::CarParams::SafetyModel::ELM327)) || (health.safety_param_pkt != 1U)) {
+        p->set_safety_model(cereal::CarParams::SafetyModel::ELM327, 1U);
+      }
+    } else if (should_close_relay && (health.safety_mode_pkt != (uint8_t)(cereal::CarParams::SafetyModel::NO_OUTPUT))) {
       p->set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
     }
+
+    // Make sure CAN buses are live: safety_setter_thread does not work if Panda CAN are silent and there is only one other CAN node
+    if (health.safety_mode_pkt == (uint8_t)(cereal::CarParams::SafetyModel::SILENT)) {
+      p->set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
+    }
+
 
     if (i == 0) {
       if (!p->comms_healthy()) {
@@ -333,8 +345,8 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
   pm->send("peripheralState", msg);
 }
 
-void process_panda_state(Panda *panda, Panda *peripheral_panda, PubMaster *pm, bool engaged, bool engaged_mads, bool is_onroad, bool spoofing_started, bool always_offroad, bool dual_can) {
-  auto ignition_opt = send_panda_states(pm, panda, peripheral_panda, dual_can, is_onroad, spoofing_started, always_offroad);
+void process_panda_state(Panda *panda, Panda *peripheral_panda, PubMaster *pm, bool engaged, bool engaged_mads, bool is_onroad, bool spoofing_started, bool always_offroad, bool dual_can, bool eps_flash, bool eps_listen) {
+  auto ignition_opt = send_panda_states(pm, panda, peripheral_panda, dual_can, is_onroad, spoofing_started, always_offroad, eps_flash, eps_listen);
   if (!ignition_opt) {
     LOGE("Failed to get ignition_opt");
     return;
@@ -464,6 +476,9 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
   bool engaged_mads = false;
   bool is_onroad = false;
   bool always_offroad = false;
+  bool eps_flash = false;
+  bool eps_listen = false;
+  Params params;
 
   // Main loop: receive CAN first, then process lower priority panda and peripheral state.
   while (!do_exit) {
@@ -483,7 +498,9 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
       }
       engaged_mads = process_mads_heartbeat(&sm);
       always_offroad = panda_safety.getOffroadMode();
-      process_panda_state(panda, peripheral_panda, &pm, engaged, engaged_mads, is_onroad, spoofing_started, always_offroad, dual_can);
+      eps_flash = !is_onroad && params.getBool("EpsFlashSession");
+      eps_listen = !is_onroad && params.getBool("EpsFlashListen");
+      process_panda_state(panda, peripheral_panda, &pm, engaged, engaged_mads, is_onroad, spoofing_started, always_offroad, dual_can, eps_flash, eps_listen);
       panda_safety.configureSafetyMode(is_onroad);
       if (aux_safety) {
         aux_safety->configureSafetyMode(is_onroad);

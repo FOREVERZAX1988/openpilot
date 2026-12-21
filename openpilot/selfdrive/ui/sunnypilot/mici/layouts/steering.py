@@ -7,6 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 
 from opendbc.car.structs import car
 from opendbc.sunnypilot.car.interfaces import has_bsm
+from opendbc.sunnypilot.car.mazda.angle_mode import ANGLE_MODE_PARAM, angle_eps_fitted
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import (
   BigButtonSP,
   BigMultiParamToggleSP,
@@ -108,26 +109,20 @@ class SteeringLayoutMici(NavScroller):
     for btn in [self._mads_settings_btn, self._lane_change_btn, self._blinker_settings_btn, self._torque_settings_btn]:
       btn.set_subtitle_font_size(24)
 
-    # Steer-ratio resolution knobs consumed by controlsd via
-    # steer_ratio.resolve_vehicle_model_steer_ratio: a custom ratio (0.1 units,
-    # used only when it resolves above 1.0) overrides, otherwise the live ratio
-    # is scaled by SteerRatioRate (percent).
-    self._steer_ratio_rate = BigParamOption(tr("steer ratio rate"), "SteerRatioRate",
-                                            min_value=30, max_value=200, value_change_step=5,
-                                            label_callback=lambda v: f"{v}%",
-                                            description=tr("Scales the live steering ratio, in percent.\n" +
-                                                           "100 keeps the vehicle's ratio."))
-    self._custom_steer_ratio = BigParamOption(tr("custom steer ratio"), "CustomSR",
-                                              min_value=0, max_value=300, value_change_step=5,
-                                              label_callback=lambda v: tr("stock") if v == 0 else f"{v / 10.0:.1f}",
-                                              description=tr("Fixed steering ratio in 0.1 units (e.g. 130 = 13.0).\n" +
-                                                             "Overrides the live ratio when above 10. 0 uses the vehicle's ratio."))
+    # how openpilot steers a Mazda angle EPS. card reads it at the car start, so onroad a change cycles onroad
+    self._angle_mode = BigParamControlSP(tr("steer by angle"), ANGLE_MODE_PARAM, toggle_callback=self._on_angle_mode,
+                                         description=tr("Off steers by torque, like stock firmware.\n" +
+                                                        "Changes only while disengaged. Onroad, steering restarts to switch."))
+    self._angle_mode.set_visible(self._angle_eps_fitted)
+    self._angle_mode.set_enabled(lambda: not ui_state.engaged)
+    ui_state.add_engaged_transition_callback(self._angle_mode.refresh)
 
     self._scroller.add_widgets([
       self._mads_settings_btn, self._lane_change_btn,
       self._blinker_settings_btn,
       self._torque_settings_btn, self._nnlc_toggle,
       self._steer_ratio_rate, self._custom_steer_ratio,
+      self._torque_settings_btn, self._nnlc_toggle, self._angle_mode,
     ])
 
     self._mads_toggle = BigParamControlSP(tr("steer without cruise"), "Mads",
@@ -379,6 +374,14 @@ class SteeringLayoutMici(NavScroller):
   @staticmethod
   def _is_mazda() -> bool:
     return ui_state.offroad_brand() == "mazda"
+
+  @staticmethod
+  def _angle_eps_fitted() -> bool:
+    return angle_eps_fitted(ui_state.CP)
+
+  @staticmethod
+  def _on_angle_mode(on: bool):
+    ui_state.set_car_setup_param(ANGLE_MODE_PARAM, on)
 
   def _bsm_delay_on(self, alc_val: int) -> bool:
     """The BSM delay is stored on and applies: an auto mode on a car with BSM."""

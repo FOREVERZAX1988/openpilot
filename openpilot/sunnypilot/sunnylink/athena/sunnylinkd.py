@@ -11,8 +11,11 @@ import base64
 import errno
 import gzip
 import json
+import math
+import multiprocessing
 import os
 import ssl
+import sys
 import threading
 import time
 
@@ -22,8 +25,8 @@ from openpilot.common.params import Params, ParamKeyType
 from openpilot.common.realtime import set_core_affinity
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.hardware.hw import Paths
-from openpilot.system.athena.athenad import ws_send, jsonrpc_handler, \
-  recv_queue, UploadQueueCache, upload_queue, cur_upload_items, backoff, ws_manage, log_handler, start_local_proxy_shim, upload_handler, stat_handler
+from openpilot.system.athena.athenad import ws_send, jsonrpc_handler, die_with_parent, fork, get_route_source, \
+  recv_queue, UploadQueueCache, upload_queue, backoff, ws_manage, log_handler, start_local_proxy_shim, upload_handler, stat_handler
 from websocket import (ABNF, WebSocket, WebSocketException, WebSocketTimeoutException,
                        create_connection, WebSocketConnectionClosedException)
 
@@ -75,7 +78,8 @@ SUNNYLINK_PING_INTERVAL_S = 20
 # made a single dropped socket -- routine behind a flaky gateway -- blank the status even though the
 # next attempt usually succeeds within seconds. The UI's own staleness window expires it if the link
 # really stays down.
-DISALLOW_LOG_UPLOAD = threading.Event()
+# set by an RPC inside a session process, read by the next session after a reconnect
+DISALLOW_LOG_UPLOAD = multiprocessing.get_context("fork").Event()
 
 LOCAL_PAIRING_SESSION_TIMEOUT_S = PAIRING_WINDOW_S
 LOCAL_PROBE_INTERVAL_S = 60
@@ -93,10 +97,22 @@ BLOCKED_PARAMS = {
   "AdbEnabled",
   "CompletedSunnylinkConsentVersion",
   "CompletedTrainingVersion",
+  "EpsFlashCommand",  # EPS flashing is started from the device's own page only (sunnypilot/system/eps_flash)
+  "EpsFlashLock",
+  "EpsFlashPage",
+  "EpsFlashSession",  # set, it holds the device offroad and manager's shutdown waits on it
+  "EpsFlashStatus",
+  "RaceProbeCommand",  # the parked radar race test is started from the device's own page only (sunnypilot/system/race_probe)
+  "RaceProbePage",
+  "RaceProbeResult",
+  "RaceProbeSession",  # set, it holds the device offroad and pandad puts the panda in Mazda's probe mode
+  "RaceProbeStatus",
   "GithubUsername",  # Could grant SSH access
   "GithubSshKeys",   # Direct SSH key injection
   "HasAcceptedTerms",
   "HasAcceptedTermsSP",
+  "LateralExcitationMode",  # developer test modes: offroad-only on the device, manager stops their daemon mid-run
+  "LateralManeuverMode",
   "OnroadCycleRequested",      # Prevent remote cycle trigger
   "ParamsVersion",         # Device-managed version counter
 }
@@ -122,6 +138,13 @@ ONROAD_CYCLE_PARAMS = {
   "ToyotaTSS2Smooth",
 }
 
+# Written offroad only. IsEngaged follows selfdriveState alone, so it misses MADS-only lateral, and a cycle
+# then drops steering mid-drive; onroad the device's own toggle, which checks MADS too, is the way.
+OFFROAD_ONLY_PARAMS = {
+  "MazdaEpsAngleMode",  # the angle EPS's steering mode, read at fingerprint
+  "MazdaRadarMode",  # alpha long's radar mode, read at fingerprint
+}
+
 
 def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
   cloudlog.info("sunnylinkd.handle_long_poll started")
@@ -143,6 +166,7 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
             ]
 
   for thread in threads:
+    thread.daemon = True
     thread.start()
   try:
     while not end_event.wait(0.1):
@@ -171,10 +195,6 @@ def handle_long_poll(ws: WebSocket, exit_event: threading.Event | None) -> None:
   finally:
     end_event.set()
     comma_prime_cellular_end_event.set()
-    for thread in threads:
-      cloudlog.debug(f"sunnylinkd athena.joining {thread.name}")
-      thread.join()
-      cloudlog.debug(f"sunnylinkd athena.joined {thread.name}")
 
 
 def ws_recv(ws: WebSocket, end_event: threading.Event) -> None:
@@ -307,6 +327,9 @@ def saveParams(params_to_update: dict[str, str], compression: bool = False) -> N
       cloudlog.warning(f"sunnylinkd.saveParams.blocked: Attempted to modify blocked parameter '{key}'")
       continue
     key = REDIRECTED_PARAMS.get(key, key)
+    if key in OFFROAD_ONLY_PARAMS and not Params().get_bool("IsOffroad"):
+      cloudlog.warning(f"sunnylinkd.saveParams.blocked: {key} while onroad")
+      continue
     if key in PLAIN_TEXT_PARAMS:
       value = base64.b64encode(value.encode()).decode()
 
@@ -525,6 +548,7 @@ def _pairing_watchdog(active_ws: WebSocket, backoffs: dict[str, float],
 
 
 def main(exit_event: threading.Event | None = None):
+  exit_event = exit_event or threading.Event()
   try:
     set_core_affinity([0, 1, 2, 3])
   except Exception:
@@ -604,7 +628,10 @@ def _connection_loop(exit_event: threading.Event | None, discovery: LocalDiscove
                    duration=time.monotonic() - conn_start)
     conn_start = None
     conn_retries = 0
-    cur_upload_items.clear()
+    # NOTE: the upstream #2182 refactor removed cur_upload_items entirely (the
+    # athenad import dropped it along with the call). The merge kept this
+    # stray clear() while dropping the import, so every connection raised
+    # NameError and sunnylinkd crash-looped at ~85% CPU.
     _active_ws = ws
 
     probe_stop: threading.Event | None = None

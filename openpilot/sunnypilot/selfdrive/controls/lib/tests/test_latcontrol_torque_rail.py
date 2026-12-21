@@ -68,9 +68,10 @@ class TestRailFromPlatform(OpenpilotTestCase):
     for _ in range(5):
       step(lac, make_cs(20.0), 0.0)
     assert calls == []
-    step(lac, make_cs(14.2), 0.0)  # this frame still reads 20 m/s
+    step(lac, make_cs(13.0), 0.0)  # this frame still reads 20 m/s
     assert calls == []
-    step(lac, make_cs(14.2), 0.0)  # now the 14.2 rail (648/1200)
+    step(lac, make_cs(13.0), 0.0)  # now the 13 m/s rail, inside the 40-50 km/h blend
+    bp, rail = get_steer_rail_schedule(make_cp(mazda=True))
     assert len(calls) == 1
     assert lac.steer_max == approx(648.0 / 1200.0)
     step(lac, make_cs(10.3), 0.0)

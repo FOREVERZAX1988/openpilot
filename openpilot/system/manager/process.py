@@ -1,5 +1,6 @@
 import importlib
 import os
+import sys
 import signal
 import time
 import subprocess
@@ -181,7 +182,10 @@ class ManagerProcess(ABC):
       return
 
     cloudlog.info(f"sending signal {sig} to {self.name}")
-    os.kill(self.proc.pid, sig)
+    if os.getpgid(self.proc.pid) == self.proc.pid:
+      os.killpg(self.proc.pid, sig)
+    else:
+      os.kill(self.proc.pid, sig)
 
   def get_process_state_msg(self):
     state = log.ManagerState.ProcessState.new_message()
@@ -276,7 +280,10 @@ class DaemonProcess(ManagerProcess):
         pass
 
     cloudlog.info(f"starting daemon {self.name}")
-    proc = subprocess.Popen(['python', '-m', self.module],
+    # sys.executable instead of a bare 'python': AGNOS images may not provide the
+    # unversioned name, and the daemons must run under the same interpreter the
+    # manager verified (PYTHONPATH is inherited either way).
+    proc = subprocess.Popen([sys.executable, '-m', self.module],
                                stdin=open('/dev/null'),
                                stdout=open('/dev/null', 'w'),
                                stderr=open('/dev/null', 'w'),

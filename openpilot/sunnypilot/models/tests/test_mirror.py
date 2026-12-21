@@ -164,6 +164,21 @@ class TestGithubProxy(unittest.TestCase):
     candidates = catalog_fetch_candidates(CATALOG_URL, FakeParams())
     self.assertEqual(len(set(candidates)), len(candidates))
 
+  def test_self_hosted_catalog_gets_no_proxy(self):
+    # The two live catalogs are served from cnb.cool: a GitHub proxy prefix
+    # would turn them into unusable URLs (404/timeouts) and the latency probe
+    # would waste its budget on them. Only raw.githubusercontent.com is
+    # accelerated.
+    cnb = "https://cnb.cool/mouxancnb/sunnypilot-models/-/git/raw/gh-pages/docs/driving_models_v27.json"
+    self.assertEqual(catalog_fetch_candidates(cnb, FakeParams()), [cnb])
+    # even with an explicit user proxy configured, a self-hosted URL is direct
+    with_proxy = FakeParams({GH: "https://gh-proxy.com"})
+    self.assertEqual(catalog_fetch_candidates(cnb, with_proxy), [cnb])
+    # direct-only and legacy http raw URL still behave as before
+    self.assertEqual(catalog_fetch_candidates(CATALOG_URL, FakeParams({GH: "direct"})), [CATALOG_URL])
+    self.assertIn(github_raw_to_jsdelivr(LEGACY_RAW_URL),
+                  catalog_fetch_candidates(LEGACY_RAW_URL, FakeParams()))
+
   def test_candidates_proxy_first_then_the_rest(self):
     proxy = FakeParams({GH: "https://gh-proxy.com"})
     candidates = catalog_fetch_candidates(CATALOG_URL, proxy)
@@ -178,13 +193,13 @@ class TestGithubProxy(unittest.TestCase):
     self.assertEqual(catalog_fetch_candidates(CATALOG_URL, FakeParams({GH: "direct"})), [CATALOG_URL])
 
   def test_candidates_non_raw_url_gets_no_cdn_fallback(self):
-    # not a raw.githubusercontent.com URL: no CDN mapping exists, but the
-    # proxies still forward any URL
+    # not a raw.githubusercontent.com URL: no CDN mapping exists, and the
+    # proxies must not be applied either (they cannot usefully forward a
+    # self-hosted catalog and the latency probe would waste its budget).
     url = "https://example.com/catalog.json"
     candidates = catalog_fetch_candidates(url, FakeParams())
-    self.assertEqual(candidates[0], url)
+    self.assertEqual(candidates, [url])
     self.assertNotIn(github_raw_to_jsdelivr(url), candidates)
-    self.assertIn("https://gh-proxy.com/" + url, candidates)
 
   def test_describe(self):
     self.assertEqual(describe_github_proxy(FakeParams()), "auto")

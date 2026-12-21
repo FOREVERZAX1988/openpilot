@@ -4,8 +4,8 @@ Copyright (c) 2026-, Zeph Leggett.
 This file is part of zoompilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 
-NNLC's models were trained on upstream's STEER_MAX; on the Mazda EPS envelope's 1200 counts
-their torque is scaled by 800/1200 so the same counts reach the wire.
+NNLC's models were trained on upstream's STEER_MAX in request counts; a Mazda commands 1200
+delivered counts, so their torque is scaled by 800 x 0.94 (the EPS's highway gain) / 1200.
 """
 import unittest
 
