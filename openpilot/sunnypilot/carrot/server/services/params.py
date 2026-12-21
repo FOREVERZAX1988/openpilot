@@ -235,7 +235,7 @@ def _to_int(value: Any) -> int:
 
   int(float(v)) turns 14.999 into 14, so a value that is a hair under its
   target lands one whole step below it. Nothing produces such a value today --
-  every parameter in carrot_settings.json is declared with integer bounds --
+  every parameter in carrot_settings_sp.json (the single catalog) is declared with integer bounds --
   but the moment a fractional one is added, the symptom would be settings that
   read one lower than what was saved. That is exactly the complaint this whole
   effort started from, so it is not a difference worth leaving in place.
@@ -1240,7 +1240,7 @@ def _inferred_param_key_type(definition: dict[str, Any] | None) -> Any:
 def resolve_param_type(params: "Params", key: str, definition: dict[str, Any] | None = None) -> Any:
   """The key's type, preferring the native table and falling back to the catalog.
 
-  A parameter added to carrot_settings.json is usable from the web (single
+  A parameter added to carrot_settings_sp.json is usable from the web (single
   writes and reads already fall back) before params_pyx is rebuilt, but the
   profile preview and apply used to call params.get_type() directly and mark
   such a key as an error. This resolves the type the same way the write path

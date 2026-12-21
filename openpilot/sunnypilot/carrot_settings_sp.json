@@ -678,7 +678,11 @@
         "DynamicBlindRange",
         "EnableSpeedTF",
         "LeadBrakeLights",
+        "LoudBlindspotAlert",
+        "LoudBlindspotAlertMuteAtStandstill",
+        "LoudBlindspotAlertWhenDisengaged",
         "NewLaneWidthDiff",
+        "OnnxBsdEnabled",
         "RelaxedFollow",
         "RelaxedJerkAcceleration",
         "SameSpiCamFilter",
@@ -870,6 +874,7 @@
         "CarrotNaviV2Enabled",
         "CarrotAtcBlinkerEnabled",
         "CarrotNavCruiseSpeedEnabled",
+        "NavLaneGuideEnabled",
         "HapticFeedbackWhenSpeedCamera",
         "CarrotNaviDebug"
        ]
@@ -988,9 +993,9 @@
         "ToyotaEnforceStockLongitudinal",
         "ToyotaStopAndGoHack",
         "ToyotaAutoHold",
-        "ToyotaEnhancedBsm",
         "ToyotaTSS2Long",
         "ToyotaDriveMode",
+        "ToyotaEnhancedBsm",
         "ToyotaTSS2Smooth",
         "AlphaLongitudinalEnabled",
         "OnroadCycleRequested"
@@ -4531,7 +4536,7 @@
    "ctitle": "高速公路限速自动提升",
    "cdescr": "高速上低于 60 km/h 的限速自动上调（0 = 关）。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -4562,7 +4567,7 @@
    "ctitle": "自动提升道路限速",
    "cdescr": "普通道路低于 60 km/h 的限速自动上调（0 = 关）。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -4775,7 +4780,7 @@
    "ctitle": "仪表地图配置",
    "cdescr": "启用外接仪表地图 HUD 的 profile 叠加。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -4915,7 +4920,7 @@
    "ctitle": "仪表 HUD 核心模式",
    "cdescr": "仪表 HUD 渲染的 CPU 核心绑定模式。",
    "default": 0,
-   "type": "bool",
+   "type": "int",
    "min": 0,
    "max": 10
   },
@@ -5045,6 +5050,48 @@
   },
   {
    "group": "sunnypilot",
+   "name": "LoudBlindspotAlert",
+   "title": "Loud Blindspot Alert",
+   "descr": "Replace the blocked-lane-change alert with a louder blind-spot alert while a lane change is blocked by a car in the blind spot.",
+   "egroup": "MISC",
+   "etitle": "Loud blind-spot alert",
+   "edescr": "Replace the blocked-lane-change alert with a louder blind-spot alert while a lane change is blocked by a car in the blind spot.",
+   "cgroup": "sunnypilot",
+   "ctitle": "盲区声音告警",
+   "cdescr": "变道被盲区车辆阻挡时，用更强的盲区告警（提示音）替换原变道受阻提示。",
+   "default": 0,
+   "type": "bool"
+  },
+  {
+   "group": "sunnypilot",
+   "name": "LoudBlindspotAlertMuteAtStandstill",
+   "title": "Loud Blindspot Alert Mute At Standstill",
+   "descr": "Mute only the disengaged blind-spot alert while the car is parked or stopped.",
+   "egroup": "MISC",
+   "etitle": "Mute blind-spot alert at standstill",
+   "edescr": "Mute only the disengaged blind-spot alert while the car is parked or stopped.",
+   "cgroup": "sunnypilot",
+   "ctitle": "静止时静音盲区告警",
+   "cdescr": "车辆停住或驻车时静音脱管状态的盲区告警。",
+   "default": 0,
+   "type": "bool"
+  },
+  {
+   "group": "sunnypilot",
+   "name": "LoudBlindspotAlertWhenDisengaged",
+   "title": "Loud Blindspot Alert When Disengaged",
+   "descr": "Chime while lateral control is off and you signal toward a blind spot occupied on the same side.",
+   "egroup": "MISC",
+   "etitle": "Blind-spot alert while disengaged",
+   "edescr": "Chime while lateral control is off and you signal toward a blind spot occupied on the same side.",
+   "cgroup": "sunnypilot",
+   "ctitle": "脱管盲区告警",
+   "cdescr": "横向控制未接管时，打开转向灯且同侧盲区有车则提示音提醒。",
+   "default": 0,
+   "type": "bool"
+  },
+  {
+   "group": "sunnypilot",
    "name": "NewLaneWidthDiff",
    "title": "New Lane Width Diff",
    "descr": "Lane-width delta threshold used by lane keeping.",
@@ -5056,6 +5103,20 @@
    "cdescr": "车道保持所用车道宽度差的判定阈值。",
    "default": 8,
    "type": "int"
+  },
+  {
+   "group": "sunnypilot",
+   "name": "OnnxBsdEnabled",
+   "title": "ONNX Blind Spot Detection",
+   "descr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
+   "egroup": "MISC",
+   "etitle": "ONNX Blind Spot Detection",
+   "edescr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
+   "cgroup": "sunnypilot",
+   "ctitle": "ONNX 盲区检测",
+   "cdescr": "在摄像头画面上运行 ONNX 盲区模型，并在 UI 中报告侧方障碍物。关闭时卸载模型并释放内存；下方阈值设置将不起作用。",
+   "default": 0,
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -5203,7 +5264,7 @@
    "ctitle": "原厂转向灯控制",
    "cdescr": "转向灯交由原厂车身控制器管理。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -6245,7 +6306,7 @@
    "edescr": "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads.",
    "cgroup": "模型选择",
    "ctitle": "大模型平滑",
-   "cdescr": "让大模型使用小模型的转向平滑。可减轻直路上的轻微左右摆动。",
+   "cdescr": "为大模型提供小模型的转向平滑，可缓解直路上小幅的左右摆动。",
    "default": true,
    "type": "bool",
    "options": {
@@ -6390,6 +6451,20 @@
    "cgroup": "导航",
    "ctitle": "导航巡航速度",
    "cdescr": "使用导航建议速度限制巡航速度。",
+   "default": false,
+   "type": "bool"
+  },
+  {
+   "group": "navigation",
+   "name": "NavLaneGuideEnabled",
+   "title": "Show Lane Guidance",
+   "descr": "Display the per-lane turn arrow band below the navigation card while navigation is active.",
+   "egroup": "NAVIGATION",
+   "etitle": "Show Lane Guidance",
+   "edescr": "Display the per-lane turn arrow band below the navigation card while navigation is active.",
+   "cgroup": "导航",
+   "ctitle": "显示车道引导",
+   "cdescr": "导航激活时，在导航卡片下方显示分车道转向箭头带。",
    "default": false,
    "type": "bool"
   },
@@ -7228,20 +7303,6 @@
   },
   {
    "group": "vehicle",
-   "name": "ToyotaEnhancedBsm",
-   "title": "Toyota: Prius TSS2 BSM and some tssp",
-   "descr": "Enable enhanced blind-spot monitoring behavior for certain Prius TSS2 and TSS-P Toyotas.",
-   "egroup": "VEHICLE",
-   "etitle": "Toyota: Prius TSS2 BSM and some tssp",
-   "edescr": "Enable enhanced blind-spot monitoring behavior for certain Prius TSS2 and TSS-P Toyotas.",
-   "cgroup": "车辆",
-   "ctitle": "Toyota：Prius TSS2 BSM 及部分 TSS-P",
-   "cdescr": "为部分 Prius TSS2 和 TSS-P Toyota 车型启用增强盲区监测功能。",
-   "default": false,
-   "type": "bool"
-  },
-  {
-   "group": "vehicle",
    "name": "ToyotaTSS2Long",
    "title": "Toyota: custom longitudinal for TSS2",
    "descr": "Use a custom longitudinal tuning profile for TSS2 Toyota vehicles.",
@@ -7265,6 +7326,20 @@
    "cgroup": "车辆",
    "ctitle": "启用驾驶模式按钮联动",
    "cdescr": "将丰田驾驶模式按钮（ECO/NORMAL/SPORT）接入 sunnypilot 逻辑。",
+   "default": false,
+   "type": "bool"
+  },
+  {
+   "group": "vehicle",
+   "name": "ToyotaEnhancedBsm",
+   "title": "Enhanced Blind Spot Monitoring (Alpha)",
+   "descr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
+   "egroup": "VEHICLE",
+   "etitle": "Enhanced Blind Spot Monitoring (Alpha)",
+   "edescr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
+   "cgroup": "车辆",
+   "ctitle": "增强型盲区监测（Alpha）",
+   "cdescr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
    "default": false,
    "type": "bool"
   },
@@ -7749,7 +7824,11 @@
    "DynamicBlindRange",
    "EnableSpeedTF",
    "LeadBrakeLights",
+   "LoudBlindspotAlert",
+   "LoudBlindspotAlertMuteAtStandstill",
+   "LoudBlindspotAlertWhenDisengaged",
    "NewLaneWidthDiff",
+   "OnnxBsdEnabled",
    "RelaxedFollow",
    "RelaxedJerkAcceleration",
    "RoadType",
@@ -7866,6 +7945,7 @@
    "ModelManager_ClearCache",
    "ModelManager_DownloadRef",
    "ModelManager_Favs",
+   "NavLaneGuideEnabled",
    "NeuralNetworkLateralControl",
    "OSMDownloadBounds",
    "OSMDownloadLocations",
@@ -7953,7 +8033,7 @@
    "visuals",
    "visuals_zp"
   ],
-  "labelled_by_sp_param_labels": 233,
-  "labelled_from_on_device_pages": 219
+  "labelled_by_sp_param_labels": 238,
+  "labelled_from_on_device_pages": 221
  }
 }

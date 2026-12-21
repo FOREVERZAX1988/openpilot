@@ -4,9 +4,9 @@ import unittest
 
 class FakeParams:
   def __init__(self) -> None:
-    self.writes: list[tuple[str, int]] = []
+    self.writes: list[tuple[str, bool]] = []
 
-  def put_int_nonblocking(self, key: str, value: int) -> None:
+  def put_bool_nonblocking(self, key: str, value: bool) -> None:
     self.writes.append((key, value))
 
 
@@ -22,8 +22,8 @@ class TestCarrotNaviHudProfile(unittest.TestCase):
     bridge.set_hud_map_profile(False)
 
     assert params.writes == [
-      ("CarrotNaviHudMapProfile", 1),
-      ("CarrotNaviHudMapProfile", 1),
-      ("CarrotNaviHudMapProfile", 1),
-      ("CarrotNaviHudMapProfile", 0),
+      ("CarrotNaviHudMapProfile", True),
+      ("CarrotNaviHudMapProfile", True),
+      ("CarrotNaviHudMapProfile", True),
+      ("CarrotNaviHudMapProfile", False),
     ]

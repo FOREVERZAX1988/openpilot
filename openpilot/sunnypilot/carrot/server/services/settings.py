@@ -9,7 +9,7 @@ from .settings_sp import attach_tuning_metadata
 from openpilot.sunnypilot.carrot.cruise_gap import supported_gap_levels
 
 
-# mtime-based cache for carrot_settings.json
+# mtime-based cache for the settings catalog (carrot_settings_sp.json by default)
 # - "path" is mutated by carrot_server.py at startup if --settings is passed
 # - "mtime" tracks the last loaded file mtime so reload happens only on change
 settings_cache: dict = {

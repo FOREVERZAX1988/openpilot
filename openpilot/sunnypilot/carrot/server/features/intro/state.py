@@ -47,7 +47,7 @@ Consequences that broke the obvious approaches:
     Testing it for truthiness matches every device and would hide the intro
     from everyone, forever. (This module had exactly that bug.)
   · Compare against params_keys.h defaults, which manager uses to initialize
-    params, rather than relying on the separate carrot_settings.json catalog.
+    params, rather than relying on the separate carrot_settings_sp.json catalog.
 
 What DOES work: compare against `params.get_default_value(k)`, the same value
 manager wrote. 159 of the 163 carrot settings have one. Any difference means

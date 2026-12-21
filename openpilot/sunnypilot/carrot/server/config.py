@@ -15,13 +15,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # carrot/server -> carrot
 ROOT_DIR = os.path.dirname(BASE_DIR)
 
-# CarrotPilot's tuning catalog (names, groups, ranges, labels) that drives the settings page.
-# Copied from selfdrive/carrot_settings.json; CARROT_SETTINGS_PATH overrides it.
-# The fork's own build of CarrotPilot's settings catalog: its menu tree, labels and ranges
-# with the params this fork does not declare removed and its own carrot params added.
+# The fork's own tuning catalog (names, groups, ranges, labels) that drives the settings
+# page: carrot_settings_sp.json, not the stale CarrotPilot copy (carrot_settings.json).
+# CARROT_SETTINGS_PATH overrides the path. Its menu tree, labels and ranges have the params
+# this fork does not declare removed and its own carrot params added; it is the single source
+# of truth for the panel, setting profiles, popular-value upload and intro presets.
 # Regenerate with `python -m openpilot.sunnypilot.carrot.tools.build_settings_catalog`.
-# Serving this one file is what keeps the panel, the setting profiles, the popular-value
-# upload and the intro presets on a single catalog.
 DEFAULT_SETTINGS_PATH = os.environ.get(
   "CARROT_SETTINGS_PATH",
   os.path.join(os.path.dirname(ROOT_DIR), "carrot_settings_sp.json"),
