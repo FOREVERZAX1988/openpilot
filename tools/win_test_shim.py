@@ -195,17 +195,66 @@ def _install_params_stub():
   sys.modules["msgq.visionipc"] = vi
 
 def _install_socket_stub():
-  """Windows has no AF_UNIX; swaglog and cereal IPC use it at import/call time."""
+  """Windows has no AF_UNIX; stub only those sockets, never real TCP sockets.
+
+  The old implementation monkeypatched bind/connect/setsockopt on *every*
+  socket, which broke asyncio/aiohttp (its self-pipe could not be listened on).
+  Use a distinct AF_UNIX sentinel and return a lightweight stub only for that
+  family; real AF_INET/AF_INET6 sockets keep the stdlib implementation.
+  """
   import socket
-  if not hasattr(socket, "AF_UNIX"):
-    socket.AF_UNIX = socket.AF_INET
+  if getattr(socket, "_af_unix_patched", False):
+    return
+  socket._af_unix_patched = True
+
+  # Distinct from AF_INET so a real socket is never mistaken for a Unix one.
+  socket.AF_UNIX = -1000
   if not hasattr(socket, "SOCK_SEQPACKET"):
     socket.SOCK_SEQPACKET = socket.SOCK_STREAM
-  if getattr(socket.socket, "_af_unix_patched", False):
-    return
-  socket.socket._af_unix_patched = True
-  for method in ("bind", "connect", "connect_ex", "setsockopt", "setblocking", "sendto"):
-    setattr(socket.socket, method, lambda self, *a, **k: None)
+
+  class _UnixSocketStub:
+    def __init__(self, *args, **kwargs):
+      self._closed = False
+
+    def __enter__(self):
+      return self
+
+    def __exit__(self, *args):
+      self.close()
+
+    def bind(self, *args, **kwargs): return None
+    def connect(self, *args, **kwargs): return None
+    def connect_ex(self, *args, **kwargs): return 0
+    def setsockopt(self, *args, **kwargs): return None
+    def setblocking(self, *args, **kwargs): return None
+    def sendto(self, *args, **kwargs): return 0
+    def send(self, *args, **kwargs): return 0
+    def recv(self, *args, **kwargs): return b""
+    def recvfrom(self, *args, **kwargs): return b"", None
+    def fileno(self): return -1
+    def close(self): self._closed = True
+
+  _real_socket, _real_socketpair = socket.socket, socket.socketpair
+
+  class _SocketFactory(_real_socket):
+    def __new__(cls, family=socket.AF_INET, type=socket.SOCK_STREAM, proto=0, *, fileno=None):
+      if family == socket.AF_UNIX:
+        return _UnixSocketStub()
+      if family == -1:
+        family = socket.AF_INET
+      if fileno is not None:
+        return _real_socket(family, type, proto, fileno=fileno)
+      return _real_socket(family, type, proto)
+
+  def _socketpair(family=socket.AF_INET, type=socket.SOCK_STREAM, proto=0):
+    if family == socket.AF_UNIX:
+      return _UnixSocketStub(), _UnixSocketStub()
+    if family == -1:
+      family = socket.AF_INET
+    return _real_socketpair(family, type, proto)
+
+  socket.socket = _SocketFactory
+  socket.socketpair = _socketpair
 
 
 _install_fcntl_stub()

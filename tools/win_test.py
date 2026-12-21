@@ -9,12 +9,18 @@ Usage:
     python tools/win_test.py openpilot/sunnypilot/selfdrive/controls/lib/tests/test_auto_lane_change.py
     python tools/win_test.py -q openpilot/selfdrive/controls/lib/tests/
 """
+import asyncio
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+# The shim replaces socket.socketpair() with a plain AF_INET pair, which the
+# Windows ProactorEventLoop cannot listen() on. aiohttp tests need a real loop.
+if sys.platform == "win32":
+  asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 import win_test_shim  # noqa: F401,E402  (installs the stubs on import)
 
