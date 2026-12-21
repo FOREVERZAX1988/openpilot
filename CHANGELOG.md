@@ -1,3 +1,12 @@
+zoompilot v2026.12.20
+=====================
+* Mazda angle mode (experimental): less drift in highway curves (refit steer ratio).
+* Slow for Curves no longer brakes for a turn you signal, or right after it.
+* Lane turn desire
+  * No longer plans a second turn mid-turn.
+  * Steer against a turn planned too early to stop it.
+* Cloud: drive reports include lane turns, to build a replacement for sunnypilot's lane turn desire.
+
 zoompilot v2026.12.19
 =====================
 * Mazda alpha longitudinal, Radar Active
@@ -6,6 +15,7 @@ zoompilot v2026.12.19
   * A stopped car stays stopped if openpilot disengages while the radar is still in ACC.
   * One bus error no longer pauses Radar Active.
   * Radar Active verified on PYKB PCMs.
+  * Radar Active calibrates fresh every drive on SHBT, SH07 and SH08 PCMs (2.2 diesel), since they move their timing each start.
 * Mazda alpha longitudinal: dash bars 2 and 3 are both standard personality now, 4 is relaxed.
 * Mazda angle steering EPS firmware (experimental)
   * Flashes angle EPS V5.2: holds lane center better at highway speeds.

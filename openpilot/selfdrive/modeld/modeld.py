@@ -567,6 +567,8 @@ def main(demo=False):
       # fork's big_model_ready_alert (selfdrived/events.py) reads the top-level field
       mdv2sp_send.modelDataV2SP.acceleratorState = _accel_state
       left_edge, right_edge = RELC.update_and_fill(modelv2_send.modelV2, mdv2sp_send.modelDataV2SP, v_ego)
+      DH.lane_turn_controller.update_plan(sm['carState'], sm['controlsState'].curvature, modelv2_send.modelV2, mdv2sp_send.modelDataV2SP)
+
       carrot_man = get_carrot_man(sm)
 
       # Navigation lane-change coordination (exit-convergence constraint).

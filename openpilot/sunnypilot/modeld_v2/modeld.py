@@ -665,6 +665,8 @@ def main(demo=False):
       right_lane_line_blocked = cs_sp.carrotLaneValid and cs_sp.carrotRightLineBlocked
 
       left_edge, right_edge = RELC.update_and_fill(modelv2_send.modelV2, mdv2sp_send.modelDataV2SP, v_ego)
+      DH.lane_turn_controller.update_plan(sm['carState'], sm['controlsState'].curvature, modelv2_send.modelV2, mdv2sp_send.modelDataV2SP)
+
       carrot_man = get_carrot_man(sm)
 
       # Navigation lane-change coordination (exit-convergence constraint).

@@ -342,11 +342,22 @@ class TestOneLanePerBlinker(OpenpilotTestCase):
 
   @parameterized.expand(AUTO_LANE_CHANGE_TIMER_COMBOS)
   def test_auto_mode_nudge_after_brake_still_works(self, timer_state, timer_delay):
+    # Fork semantics: braking does not veto an auto lane change. On ramp/gate
+    # exits the driver brakes for the lower speed and signals at the same time;
+    # the blinker still carries the intent. Upstream sp/zp keep a brake veto,
+    # but it latched for the whole blinker session and killed every interchange
+    # exit. Blind spot / road edge / carrot lane-line hard blocks remain in force.
     self.DH.alc.lane_change_set_timer = timer_state
     self._step(FakeCarState())
     cs = FakeCarState(left_blinker=True)
     cs.brakePressed = True
-    self._step(cs, n=int(5.0 / DT_MDL))
-    assert self.DH.lane_change_state == LaneChangeState.preLaneChange
-    self._step(FakeCarState(left_blinker=True, steering_torque=30.0), n=2)
-    assert self.DH.lane_change_state == LaneChangeState.laneChangeStarting
+    # A brake press must not veto the change. Watch the whole activation: at
+    # some point it must reach laneChangeStarting, regardless of how long the
+    # configured delay is (nudgeless vs 0.5/1/2/3 s).
+    saw_starting = False
+    for _ in range(int(5.0 / DT_MDL)):
+      self._step(cs)
+      if self.DH.lane_change_state == LaneChangeState.laneChangeStarting:
+        saw_starting = True
+        break
+    assert saw_starting
