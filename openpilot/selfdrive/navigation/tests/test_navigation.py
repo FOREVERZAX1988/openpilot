@@ -294,7 +294,7 @@ class TestRouteEngine(unittest.TestCase):
     self.sm.recv_time = dict.fromkeys(self.sm.valid, time.monotonic())
     self.sm.__getitem__.return_value = SimpleNamespace(
       hasFix=True, latitude=0, longitude=0, bearingDeg=90, speed=0,
-      gearShifter='drive', standstill=False, vEgo=5.0, activeCarrot=0,
+      gearShifter='drive', standstill=False, vEgo=5.0, activeCarrot=0, externalRouteActive=False,
       # carrotManSP position provenance (R2): absent fix provenance keeps the
       # engine on the plain device-GPS source, like the pre-R2 stubs
       positionSource='', positionHeadingValid=False, positionFixMonoTime=0,
@@ -363,6 +363,26 @@ class TestRouteEngine(unittest.TestCase):
     self.assertNotIn('NavDestination', self.values)
     self.assertIsNone(self.engine.route)
 
+  def test_external_route_owner_suppresses_stock_route(self):
+    """externalRouteActive alone suppresses navd; KISA-only feeds never set it."""
+    self.load_route()
+    cm = self.engine.sm.__getitem__.return_value
+    cm.externalRouteActive = True  # advisory count already decayed to zero
+    with patch('requests.get', return_value=self.response) as get:
+      self.engine.update()
+      get.assert_not_called()  # no HTTP route while the phone route owns the drive
+    self.assertFalse(self.last_message('navInstruction').valid)
+    self.assertTrue(self.engine.was_external)
+
+    # When the route owner drops, the hold clears and the engine resumes.
+    cm.externalRouteActive = False
+    with patch('requests.get', return_value=self.response):
+      self.engine.update()
+      if self.engine.pending is not None:
+        self.engine.pending.result()
+    self.assertFalse(self.engine.was_external)
+    self.assertIsNone(self.engine.route)
+
   def test_temporary_destination_precedes_persistent(self):
     self.engine.temporary_values['NavDestinationTemporary'] = {'latitude': 1, 'longitude': 1}
     destination, _ = self.engine.destination_from_params()
@@ -426,8 +446,8 @@ class TestRouteEngine(unittest.TestCase):
     fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180, speed=0),
              'gpsLocationExternal': SimpleNamespace(hasFix=True, latitude=2, longitude=2, bearingDeg=0, speed=0),
              'carState': SimpleNamespace(gearShifter='drive', standstill=False, vEgo=5.0),
-             'carrotManSP': SimpleNamespace(activeCarrot=0, positionSource='', positionHeadingValid=False,
-                                           positionFixMonoTime=0, positionMonoTime=0,
+             'carrotManSP': SimpleNamespace(activeCarrot=0, externalRouteActive=False, positionSource='',
+                                           positionHeadingValid=False, positionFixMonoTime=0, positionMonoTime=0,
                                            xPosLat=0.0, xPosLon=0.0, xPosAngle=0.0, xPosSpeed=0.0)}
     self.sm.__getitem__.side_effect = fixes.get
     self.sm.logMonoTime = {'gpsLocation': 2, 'gpsLocationExternal': 1}  # replayed logs are judged by receipt time

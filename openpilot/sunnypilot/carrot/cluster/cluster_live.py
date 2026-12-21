@@ -40,7 +40,11 @@ OPENPILOT_ROOT = find_openpilot_root(Path(__file__).resolve().parent)
 if OPENPILOT_ROOT is not None:
   sys.path.insert(0, str(OPENPILOT_ROOT))
 
-from openpilot.sunnypilot.carrot.deceleration_source import deceleration_source_presentation, external_navigation_connected
+from openpilot.sunnypilot.carrot.deceleration_source import (
+  deceleration_source_presentation,
+  external_navigation_connected,
+  maneuver_presentation,
+)
 
 LIVE_NAV_ROUTE_MAX_POINTS = 4096
 LIVE_NAVI_IMAGE_BASE64_MAX_CHARS = 2 * 1024 * 1024
@@ -453,7 +457,13 @@ class OpenpilotLiveSource:
         desired_speed = safe_optional_float(carrot_man, "desiredSpeed")
         if desired_speed is not None and 0.0 < desired_speed < 200.0 and desired_speed < state.cruise_kph:
           cruise_override_kph = desired_speed
-          cruise_override_label, cruise_override_color_mode = deceleration_source_presentation(desired_source)
+          # Refine the winning constraint with xTurnInfo / atcType so a turn,
+          # fork or uturn is shown instead of the coarse "turn" label, and the
+          # vehicle-CAN tint survives on hda_* sources (cp cluster_live.py:475).
+          # Fall back to the old presentation for sources with no maneuver.
+          maneuver = maneuver_presentation(
+            desired_source, safe_get(carrot_man, "xTurnInfo"), safe_get(carrot_man, "atcType", ""))
+          cruise_override_label, cruise_override_color_mode = maneuver or deceleration_source_presentation(desired_source)
 
     return replace(
       state,

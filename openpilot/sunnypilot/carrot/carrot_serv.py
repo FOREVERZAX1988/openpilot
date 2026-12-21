@@ -1810,6 +1810,22 @@ class CarrotServ:
     packet_fresh = self._last_packet_mono > 0.0 and (now - self._last_packet_mono) <= 3.0
     return bool(packet_fresh or self.active_kisa_count > 0 or self.active_carrot > 0)
 
+  def _external_route_connected(self) -> bool:
+    """True while an external app OWNS the route / turn-by-turn guidance.
+
+    Ported from cp carrot_serv.py:516-518 (``_external_route_connected``): a live
+    carrot TBT session or an active guidance count, but NOT the speed-only KISA
+    feed. KISA (Waze-style) supplies speed/hazard data without route geometry,
+    so it must not suppress navd's stock route. Deliberately separate from
+    _external_navigation_connected(), which includes active_kisa_count.
+
+    SP signals: a fresh 7706/7714 packet (the phone route stream) or carrot
+    reporting itself active. active_kisa_count is intentionally excluded.
+    """
+    now = time.monotonic()
+    packet_fresh = self._last_packet_mono > 0.0 and (now - self._last_packet_mono) <= 3.0
+    return bool(packet_fresh or self.active_carrot > 0)
+
   def update_navigation_source(self) -> None:
     """Refresh external_navigation_active; clear hold state on a transition.
 

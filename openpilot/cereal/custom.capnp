@@ -1070,6 +1070,15 @@ struct CarrotManSP @0xcd96dafb67a082d0 {
   positionMonoTime @80 :UInt64 = 0;
   positionSource @81 :Text = "";
   positionHeadingValid @82 :Bool = false;
+
+  # Route/TBT ownership: true while an external navigation app owns the route and
+  # is steering the drive (turn-by-turn guidance / route geometry), as opposed to
+  # merely feeding a speed-only source. KISA speed-only input must NOT set this,
+  # even though _external_navigation_connected() counts it as a live feed. Ported
+  # from cp custom.capnp CarrotMan.externalRouteActive @42, appended at our next
+  # free ordinal (@83; @75 is already curveDist). Consumers: navd.py route
+  # suppression and cruise.py's road-limit live gate.
+  externalRouteActive @83 :Bool = false;
 }
 
 struct ImuCalibrationSP @0xb057204d7deadf3f {

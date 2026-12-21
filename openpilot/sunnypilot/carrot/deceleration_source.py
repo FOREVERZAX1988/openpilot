@@ -24,7 +24,10 @@ EXTERNAL_NAVI_SOURCES = frozenset((
   "sdi",
 ))
 # Sources derived from the vehicle's own navigation CAN (Hyundai 0x4BE family).
-VEHICLE_NAVI_SOURCES = frozenset(("hda", "hda_section", "hda_bump", "school"))
+# hda_curve / hda_ramp / hda_atc are the curve, ramp and turn advisories carried
+# on that CAN; they keep the vehicle-navi colour (3) even though their driver
+# labels are curve / ramp / turn (cp deceleration_source.py parity).
+VEHICLE_NAVI_SOURCES = frozenset(("hda", "hda_section", "hda_bump", "hda_curve", "hda_ramp", "hda_atc", "school"))
 
 DECELERATION_SOURCE_LABELS = {
   "cam": "cam",
@@ -39,6 +42,12 @@ DECELERATION_SOURCE_LABELS = {
   "hda": "cam",
   "hda_section": "section",
   "hda_bump": "bump",
+  # cp's exact label set: maneuver_presentation() refines hda_atc into
+  # turn/fork/uturn from xTurnInfo; this table is the coarse fallback for the
+  # other consumers (capnp desiredSourceLabel, web bridge).
+  "hda_curve": "curve",
+  "hda_ramp": "ramp",
+  "hda_atc": "atc",
   "school": "school",
   "gas": "gas",
   "vturn": "vturn",
@@ -87,6 +96,43 @@ def deceleration_source_presentation(source: str | None) -> tuple[str, int]:
     base = normalized.removesuffix(":c")
     return DECELERATION_SOURCE_LABELS.get(base, base[:8]), COLOR_APPLY
   return DECELERATION_SOURCE_LABELS.get(normalized, normalized[:8]), COLOR_APPLY
+
+
+def maneuver_presentation(source: str, turn_info: int | None, atc_type: str = "") -> tuple[str, int] | None:
+  """Match the web HUD, using only the winning speed constraint for the reason.
+
+  Ported verbatim from cp selfdrive/carrot/deceleration_source.py:62-84. The
+  coarse ``deceleration_source_presentation`` mapping loses the maneuver kind
+  (turn / fork / uturn) and the vehicle-CAN vs external-navi tint for ATC; this
+  refines the winning source with xTurnInfo (or the atc_type words when the
+  sync message has not provided xTurnInfo yet). Returns None for sources with
+  no maneuver refinement so callers can fall back to the coarse presentation.
+
+  Colour modes: 3 = vehicle CAN navigation, 4 = external/phone navigation,
+  2 = normal deceleration (the module constants COLOR_VEHICLE_NAVI,
+  COLOR_EXTERNAL_NAVI, COLOR_APPLY).
+  """
+  source = str(source or "").strip().lower()
+  base = source[:-2] if source.endswith((":n", ":v", ":c")) else source
+  mode = COLOR_VEHICLE_NAVI if source.endswith(":v") else COLOR_EXTERNAL_NAVI if source.endswith(":n") else COLOR_APPLY
+  if base in ("atc", "hda_atc"):
+    label = {1: "turn", 2: "turn", 3: "fork", 4: "fork", 7: "uturn"}.get(turn_info, "atc")
+    if turn_info is None:
+      parts = str(atc_type or "").lower().split()
+      if parts[:1] == ["uturn"]:
+        label = "uturn"
+      elif len(parts) >= 2 and parts[1] in ("left", "right"):
+        label = {"turn": "turn", "atc": "turn", "fork": "fork"}.get(parts[0], "atc")
+    return label, COLOR_VEHICLE_NAVI if base == "hda_atc" else COLOR_EXTERNAL_NAVI if source == "atc" else mode
+  if base == "atc2":  # xTurnInfo describes only the current maneuver.
+    return "atc2", COLOR_EXTERNAL_NAVI
+  if base in ("stock_turn", "stock_ramp", "hda_curve", "hda_ramp"):
+    return base.split("_", 1)[1], COLOR_VEHICLE_NAVI
+  if base in ("vturn", "model"):
+    return base, COLOR_APPLY
+  if base in ("curve", "ramp", "turn", "route"):
+    return base, COLOR_EXTERNAL_NAVI if source == "route" else mode
+  return None
 
 
 def navigation_status_presentation(vehicle_available: bool, external_active: bool) -> tuple[str, int] | None:
