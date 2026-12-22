@@ -914,7 +914,7 @@ class TestAcceleratorProgressRenders(OpenpilotTestCase):
     # jetlink counts the drops; the card names the cable, and on iOS the phone app too
     ('connect', 0.0, 'reconnecting', 2, 'usb', ('reconnecting', 'check cable | 2 drops')),
     ('connect', 0.0, 'waiting for jetlink', 3, 'ios', ('reconnecting', 'check cable or app | 3 drops')),
-  ])
+  ], names=('stage', 'frac', 'msg', 'drops', 'mode', 'shown'))
   def test_the_card_names_the_step(self, params, stage, frac, msg, drops, mode, shown):
     task = self._task(stage, frac, msg, drops, mode)
     assert (task.title, task.detail) == shown

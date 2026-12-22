@@ -243,7 +243,7 @@ class TestRaceReadWording:
     car_events = _car_events()
     for _ in range(3):
       assert _update(car_events, "starting", standstill=True, race_read="waiting").zp.has(EventNameZP.stockEcuInitializing)
-    for race_read, expected in (("waiting", {"Calibrating Radar Race", "Stay stopped"}), ("none", {"Longitudinal Enabling", "Stay stopped"})):
+    for race_read, expected in (("waiting", {"Calibrating Radar Race", "Stay stopped"}), ("none", {"Longitudinal Control Initializing", "Please Remain Stopped"})):
       CS_SP = _car_state_sp("starting")
       CS_SP.zoompilot.raceRead = race_read
       alert = EVENTS_ZP[EventNameZP.stockEcuInitializing][ET.PERMANENT](structs.CarParams(), structs.CarState(), {'carStateSP': CS_SP}, False, 0, None)
