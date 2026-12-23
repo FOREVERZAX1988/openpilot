@@ -998,12 +998,21 @@ function ensure_params_registry {
   # Per-boot skip: the check spawns a python that imports capnp+params (~3-5s
   # on the C3) EVERY boot. The registry can only disagree with the checkout
   # when the checkout or libparams_c.so changed, so cache a pass keyed by the
-  # packaged source commit (git_src_commit is written by build_stripped.sh; dev
-  # checkouts without it always re-check, keeping dev behavior identical).
+  # packaged source commit AND the params_keys.h content hash (git_src_commit
+  # is written by build_stripped.sh; dev checkouts without it always re-check,
+  # keeping dev behavior identical). A header change alone (e.g. a BOOL<->INT
+  # fix) must invalidate the stamp even when git_src_commit is unchanged.
   local stamp="$DIR/.params_registry_ok"
   local src_commit=""
   [ -f "$DIR/git_src_commit" ] && src_commit="$(cat "$DIR/git_src_commit" 2>/dev/null)"
-  if [ -n "$src_commit" ] && [ -f "$stamp" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$src_commit" ]; then
+  local header_hash=""
+  if command -v sha256sum >/dev/null 2>&1; then
+    header_hash="$(sha256sum "$DIR/openpilot/common/params_keys.h" 2>/dev/null | awk '{print $1}')"
+  fi
+  # Without a hash we cannot detect header-only changes, so never skip.
+  [ -n "$header_hash" ] || src_commit=""
+  local stamp_value="$src_commit:$header_hash"
+  if [ -n "$src_commit" ] && [ -f "$stamp" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$stamp_value" ]; then
     return 0
   fi
   if ! PYTHONPATH="$PY_PATH" python3 "$DIR/openpilot/system/manager/params_check.py"; then
@@ -1016,7 +1025,8 @@ function ensure_params_registry {
       return 0
     fi
   fi
-  [ -n "$src_commit" ] && echo "$src_commit" > "$stamp"
+  [ -n "$src_commit" ] && echo "$stamp_value" > "$stamp"
+  return 0
 }
 
 # BlueZ is not shipped on C3, but the Carrot Bluetooth HID remote feature needs
