@@ -596,7 +596,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     {"ImuCalibrationEnabled", {PERSISTENT, BOOL}},
     {"ImuCalibrationMatrix", {PERSISTENT, BYTES}},
-    {"ImuCalibrationRequested", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"ImuCalibrationRequested", {PERSISTENT, BOOL}},
     {"ImuCalibrationStatus", {PERSISTENT, STRING}},
     {"HideFirehosePrompt", {PERSISTENT | BACKUP, BOOL, "0"}},
     // Longitudinal MPC tuning

@@ -139,6 +139,13 @@ class DeviceLayout(Widget):
       self._params.remove("LiveParametersV2")
       for key in LAG_CACHE_KEYS:
         self._params.remove(key)
+      if self._params.get_bool("ImuCalibrationEnabled"):
+        for key in ("ImuCalibrationMatrix", "ImuCalibrationStatus"):
+          try:
+            self._params.remove(key)
+          except Exception:
+            pass
+        self._params.put_bool("ImuCalibrationRequested", True, block=True)
       self._params.put_bool("OnroadCycleRequested", True, block=True)
       self._update_calib_description()
 

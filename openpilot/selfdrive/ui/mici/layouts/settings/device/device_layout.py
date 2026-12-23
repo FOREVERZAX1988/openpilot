@@ -201,6 +201,13 @@ class DeviceLayoutMici(NavScroller):
       params.remove("LiveParametersV2")
       for key in LAG_CACHE_KEYS:
         params.remove(key)
+      if params.get_bool("ImuCalibrationEnabled"):
+        for key in ("ImuCalibrationMatrix", "ImuCalibrationStatus"):
+          try:
+            params.remove(key)
+          except Exception:
+            pass
+        params.put_bool("ImuCalibrationRequested", True, block=True)
       params.put_bool("OnroadCycleRequested", True, block=True)
       self._update_calib_description()
 

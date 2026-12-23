@@ -829,6 +829,18 @@ async def _run_tool_job(job: dict[str, Any]) -> None:
           pass
         except Exception as e:
           jobs.append(job, f"error removing {f}: {e}")
+      if HAS_PARAMS and Params is not None:
+        try:
+          params = Params()
+          for key in ("ImuCalibrationMatrix", "ImuCalibrationStatus"):
+            try:
+              params.remove(key)
+            except Exception as e:
+              jobs.append(job, f"error removing {key}: {e}")
+          if params.get_bool("ImuCalibrationEnabled"):
+            params.put_bool("ImuCalibrationRequested", True, block=True)
+        except Exception as e:
+          jobs.append(job, f"error resetting IMU calibration params: {e}")
       jobs.finish(job, ok=True, result={"ok": True, "out": "calibration reset"})
       await asyncio.sleep(1)
       spawn_reboot()
@@ -1315,6 +1327,19 @@ async def _dispatch_sync(request: web.Request, body: dict[str, Any]) -> web.Resp
           pass
         except Exception as e:
           out_msg.append(f"error removing {f}: {e}")
+      if HAS_PARAMS and Params is not None:
+        try:
+          params = Params()
+          for key in ("ImuCalibrationMatrix", "ImuCalibrationStatus"):
+            try:
+              params.remove(key)
+              out_msg.append(f"removed {key}")
+            except Exception as e:
+              out_msg.append(f"error removing {key}: {e}")
+          if params.get_bool("ImuCalibrationEnabled"):
+            params.put_bool("ImuCalibrationRequested", True, block=True)
+        except Exception as e:
+          out_msg.append(f"error resetting IMU calibration params: {e}")
       spawn_reboot(delay=1.0)
       return web.json_response({"ok": True, "out": "\n".join(out_msg) or "calibration reset"})
 
