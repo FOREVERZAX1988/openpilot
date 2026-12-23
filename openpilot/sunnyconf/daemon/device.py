@@ -15,7 +15,7 @@ _DEVICE_NAMES = {"tici": "comma3", "tizi": "comma3x", "mici": "comma4"}
 
 def device_type() -> str:
   try:
-    from openpilot.system.hardware import HARDWARE
+    from openpilot.common.hardware import HARDWARE
     return (HARDWARE.get_device_type() or "").strip()
   except Exception:
     return ""

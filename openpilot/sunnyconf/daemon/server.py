@@ -47,7 +47,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
-from openpilot.system.hardware.hw import Paths
+from openpilot.common.hardware.hw import Paths
 from . import BLOCKED_PARAMS, DAEMON_VERSION, DEFAULT_PORT, SCHEMA_VERSION
 from . import auth
 from . import device
