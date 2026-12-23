@@ -292,6 +292,64 @@ def _stub_params():
   mod.UnknownKeyName = UnknownKeyName
 
 
+def _stub_jeepney():
+  """D-Bus is Linux-only, but the UI imports jeepney at module scope."""
+  try:
+    import jeepney  # noqa: F401
+    return
+  except ImportError:
+    pass
+
+  class DBusAddress:
+    def __init__(self, *a, **k):
+      pass
+
+  def new_method_call(*a, **k):
+    return None
+
+  class MatchRule:
+    def __init__(self, *a, **k):
+      pass
+
+  message_bus = None
+
+  class DBusConnection:
+    def __init__(self, *a, **k):
+      pass
+
+  def open_dbus_connection(*a, **k):
+    return DBusConnection()
+
+  class DBusRouter:
+    def __init__(self, *a, **k):
+      pass
+
+  class MessageType:
+    method_return = 1
+    method_call = 2
+    error = 3
+    signal = 4
+
+  class Properties:
+    def __init__(self, *a, **k):
+      pass
+
+  def _make_module(name: str, attrs: dict):
+    mod = types.ModuleType(name)
+    for attr, value in attrs.items():
+      setattr(mod, attr, value)
+    sys.modules[name] = mod
+    return mod
+
+  _make_module("jeepney", {"DBusAddress": DBusAddress, "new_method_call": new_method_call})
+  _make_module("jeepney.bus_messages", {"MatchRule": MatchRule, "message_bus": message_bus})
+  _make_module("jeepney.io", {})
+  _make_module("jeepney.io.blocking", {"DBusConnection": DBusConnection, "open_dbus_connection": open_dbus_connection})
+  _make_module("jeepney.io.threading", {"DBusRouter": DBusRouter, "open_dbus_connection": open_dbus_connection})
+  _make_module("jeepney.low_level", {"MessageType": MessageType})
+  _make_module("jeepney.wrappers", {"Properties": Properties})
+
+
 def _stub_tzdata():
   """Windows Python may have no tzdata; the UI uses ZoneInfo('UTC')."""
   try:
@@ -311,7 +369,26 @@ def _stub_tzdata():
     import zoneinfo
     zoneinfo.ZoneInfo = BZoneInfo
   except ImportError:
-    pass
+    # Some modules call ZoneInfo("UTC") at import time and annotate the result
+    # as ZoneInfo | None. The import probe only needs modules to load, so a
+    # real tz database is not required on Windows.
+    import datetime
+    import zoneinfo
+
+    class _FallbackZoneInfo(datetime.tzinfo):
+      def utcoffset(self, dt=None):
+        return datetime.timedelta(0)
+
+      def dst(self, dt=None):
+        return datetime.timedelta(0)
+
+      def tzname(self, dt=None):
+        return "UTC"
+
+      def __repr__(self):
+        return "zoneinfo.ZoneInfo(key='UTC')"
+
+    zoneinfo.ZoneInfo = _FallbackZoneInfo
 
 
 def _stub_linux_only():
@@ -353,6 +430,7 @@ def install():
   _stub_msgq()
   _stub_raylib_nb()
   _stub_tzdata()
+  _stub_jeepney()
   _stub_linux_only()
 
 
