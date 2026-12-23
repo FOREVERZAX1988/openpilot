@@ -8846,3 +8846,27 @@ msgstr "支援名稱"
 msgid "{} sending"
 msgstr "{} 傳送中"
 
+
+msgid "Sunnyconf Pairing Code"
+msgstr "Sunnyconf 配對碼"
+
+msgid "Code you type into the sunnyconf app to pair a device over Wi-Fi. Leave empty to disable pairing."
+msgstr "在 sunnyconf App 中輸入此配對碼以透過 Wi-Fi 配對裝置。留空則停用配對。"
+
+msgid "Enter this code in the sunnyconf app to pair a device"
+msgstr "在 sunnyconf App 中輸入此配對碼以配對裝置"
+
+msgid "SET"
+msgstr "設定"
+
+msgid "sunnyconf\npairing code"
+msgstr "sunnyconf\n配對碼"
+
+msgid "enter pairing code..."
+msgstr "輸入配對碼…"
+
+msgid "set"
+msgstr "已設定"
+
+msgid "not set"
+msgstr "未設定"

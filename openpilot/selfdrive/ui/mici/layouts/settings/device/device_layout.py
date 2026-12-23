@@ -14,7 +14,7 @@ from openpilot.system.ui.widgets.scroller import NavRawScrollPanel, NavScroller
 from openpilot.selfdrive.ui.mici.widgets.info import InfoLayoutMici
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton, BigCircleButton, BigToggle, BigParamControl, BigMultiParamToggle
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import BigParamOption
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationDialog, SettingDescriptionDialog
+from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationDialog, BigInputDialog, SettingDescriptionDialog
 from openpilot.selfdrive.ui.mici.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import TrainingGuide, TermsPage
 from openpilot.selfdrive.ui.layouts.settings.common import restart_needed_callback
@@ -237,6 +237,19 @@ class DeviceLayoutMici(NavScroller):
     language_btn = BigButton(tr("change\nlanguage"), tr("change"), gui_app.texture("icons_mici/settings/device/info.png", 64, 64))
     language_btn.set_click_callback(self._on_change_language)
 
+    # sunnyconf pairing code — secret typed into the sunnyconf app to pair a device over Wi-Fi
+    self._sunnyconf_pairing_btn = BigButton(tr("sunnyconf\npairing code"), "", gui_app.texture("icons_mici/settings/device/info.png", 64, 64),
+                                            description=tr("Code you type into the sunnyconf app to pair a device over Wi-Fi. Empty disables pairing."))
+
+    def _open_sunnyconf_pairing():
+      def _save(code):
+        ui_state.params.put("SunnyconfPairingCode", code or "")
+        self._sunnyconf_pairing_btn.set_value(tr("set") if code else tr("not set"))
+      cur = ui_state.params.get("SunnyconfPairingCode") or ""
+      gui_app.push_widget(BigInputDialog(tr("enter pairing code..."), cur, minimum_length=0, mask=True, confirm_callback=_save))
+    self._sunnyconf_pairing_btn.set_click_callback(_open_sunnyconf_pairing)
+    self._sunnyconf_pairing_btn.set_value(tr("set") if (ui_state.params.get("SunnyconfPairingCode") or "") else tr("not set"))
+
     self._wake_mode_toggle = BigMultiParamToggle(tr("wake up behavior"), "DeviceBootMode", [tr("default"), tr("offroad")],
                                                  description=tr("Controls the state of the device after boot or sleep.\n" +
                                                                 "Offroad keeps the device in always offroad mode after booting or waking up."))
@@ -302,6 +315,7 @@ class DeviceLayoutMici(NavScroller):
       self._pairing_button,
       self._metric_toggle,
       language_btn,
+      self._sunnyconf_pairing_btn,
       self._wake_mode_toggle,
       self._max_time_offroad,
       self._quiet_mode_toggle,

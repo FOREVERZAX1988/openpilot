@@ -1226,4 +1226,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // one-time markers
     {"ExperimentalAssistsDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Speed/Lead Follow Assist turned on once when they became default (params_migration_zp.py)
     {"LaneCenterAssistDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Lane Center Assist turned on once when it became default (params_migration_zp.py)
+
+    // sunnyconf (WiFi config daemon — vendored at sunnyconf/, pairs with the sunnyconf Android app)
+    {"SunnyconfPairingCode", {PERSISTENT | DONT_LOG, STRING}},
 };
