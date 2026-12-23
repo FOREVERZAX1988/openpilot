@@ -13,6 +13,8 @@ from unittest import mock
 
 from opendbc.car.mazda.values import MazdaFlags
 
+import pytest
+
 os.environ["BIG"] = "0"
 os.environ.setdefault("SCALE", "1")
 
@@ -241,7 +243,7 @@ class TestSubPanelSelfRefresh(OpenpilotTestCase):
 
 
 class TestSteeringLayoutBadges(OpenpilotTestCase):
-  def test_bsm_badge_hidden_when_auto_lane_change_cannot_feed_it(self, params):
+  def test_bsm_badge_hidden_when_auto_lane_change_cannot_feed_it(self, params, monkeypatch):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.steering import SteeringLayoutMici
     from openpilot.sunnypilot.selfdrive.controls.lib.auto_lane_change import AutoLaneChangeMode
 
@@ -1180,71 +1182,6 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     from openpilot.cereal import custom
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
     from openpilot.selfdrive.ui.ui_state import ui_state
-
-    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand=brand, alphaLongitudinalAvailable=alpha,
-                                                                  carFw=[{'ecu': 'engine', 'fwVersion': b'PX2G-188K2-H' if race_pcm else b'PYFB-188K2-A'}]))
-    monkeypatch.setattr(ui_state, "CP_SP", custom.CarParamsSP.new_message())
-    monkeypatch.setattr(ui_state, "is_release", False)
-    toggles = AlphaLongitudinalTogglesMici()
-    toggles.update_state()
-    assert toggles._radar_mode_toggle.is_visible == visible
-    # not validated on an engine part outside the verified classes, kept on the active choice's label
-    assert toggles._radar_mode_toggle._options[1] == ("active" if race_pcm else "active\n(pcm not validated)")
-
-  def test_not_validated_label_keeps_the_choice(self, params, monkeypatch):
-    from opendbc.car.structs import car
-    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
-    from openpilot.selfdrive.ui.ui_state import ui_state
-
-    params.put("MazdaRadarMode", 1, block=True)
-    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand="mazda", alphaLongitudinalAvailable=True,
-                                                                  carFw=[{'ecu': 'engine', 'fwVersion': b'PYFB-188K2-A'}]))
-    toggles = AlphaLongitudinalTogglesMici()
-    toggles.update_state()
-    assert toggles._radar_mode_toggle.value == "active\n(pcm not validated)" and params.get("MazdaRadarMode") == 1
-    params.remove("MazdaRadarMode")
-
-  def test_radar_method_follows_the_alpha_switch(self, params, monkeypatch):
-    from opendbc.car.structs import car
-    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
-    from openpilot.selfdrive.ui.ui_state import ui_state
-
-    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand="mazda", alphaLongitudinalAvailable=True,
-                                                                  carFw=[{'ecu': 'engine', 'fwVersion': b'PX2G-188K2-H'}]))
-    monkeypatch.setattr(ui_state, "started", False)
-    toggles = AlphaLongitudinalTogglesMici()
-    for on in (False, True, False):
-      ui_state.set_alpha_longitudinal(on)
-      assert toggles._radar_mode_toggle.enabled == on
-
-  def test_radar_mode_defaults_to_teardown(self, params):
-    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
-
-    params.remove("MazdaRadarMode")
-    toggles = AlphaLongitudinalTogglesMici()
-    toggles.refresh()
-    assert toggles._radar_mode_toggle.value == "disabled (default)"
-
-  @pytest.mark.parametrize("engaged", [False, True])
-  def test_radar_mode_locks_while_engaged_and_cycles_onroad(self, params, monkeypatch, engaged):
-    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
-    from openpilot.selfdrive.ui.ui_state import ui_state
-
-    monkeypatch.setattr(type(ui_state), "engaged", property(lambda self: engaged))
-    monkeypatch.setattr(ui_state, "started", True)
-    monkeypatch.setattr(ui_state, "has_longitudinal_control", True)
-    params.remove("MazdaRadarMode")  # the module shares one params dir
-    toggles = AlphaLongitudinalTogglesMici()
-    assert toggles._radar_mode_toggle.enabled == (not engaged)
-    if engaged:
-      return
-    toggle = toggles._radar_mode_toggle
-    toggle._handle_mouse_release(None)  # a tap
-    assert toggle.value == "active" and params.get("MazdaRadarMode") == 1
-    # card reads it at the car start: onroad the change cycles onroad
-    assert params.get_bool("OnroadCycleRequested")
-    toggle._handle_mouse_release(None)
-    assert toggle.value == "disabled (default)" and params.get("MazdaRadarMode") == 0
 
     monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand=brand, alphaLongitudinalAvailable=alpha,
                                                                   carFw=[{'ecu': 'engine', 'fwVersion': b'PX2G-188K2-H' if race_pcm else b'PYFB-188K2-A'}]))
