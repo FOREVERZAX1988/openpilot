@@ -18,6 +18,7 @@ def make_car_state(left_blinker=False):
     trailerConnected=False,
     steeringTorque=0.0,
     steeringPressed=False,
+    steeringAngleDeg=0.0,
   )
 
 

@@ -47,7 +47,7 @@ SHARED_WITH_CARROT = {
 # ended at @74 (a copy-pasted @95 actually broke the device build once — capnpc
 # aborts with "Skipped ordinal @75"). Lesson: cp's CarState ordinal space is
 # NOT ours; append from our own tail and never copy cp ordinals.
-CAR_STATE_LAST_ORDINAL = 91  # Wave 13: cp turn-signal fields @80-90 + DM2 steeringTouch @91
+CAR_STATE_LAST_ORDINAL = 113  # Wave 13 @80-91 + stock vNAVI curve/junction/route fields @92-113
 
 # The carrot-ported appends, pinned so a later edit cannot renumber them onto an
 # existing field (which would read as a wrong value rather than fail).
@@ -90,6 +90,9 @@ CARROT_MAN_ORDINAL_LOCK = {
   "xSectionActive": 76, "xSectionLimitKph": 77, "xSectionAllowanceKph": 78,
   "positionFixMonoTime": 79, "positionMonoTime": 80, "positionSource": 81,
   "positionHeadingValid": 82, "externalRouteActive": 83,
+  "vehicleNaviCurveCurrentSpeed": 84, "vehicleNaviCurveIsRamp": 85,
+  "vehicleNaviJunctionType": 86, "vehicleNaviJunctionSide": 87,
+  "vehicleNaviJunctionDistance": 88, "vehicleNaviAtcActive": 89,
 }
 
 

@@ -53,5 +53,5 @@ curl "http://<device>:7000/api/params_bulk?names=CarrotMapDecelEnabled,CarrotTur
 
 | 参数 | 默认 | 层级 | 读点 | 作用 |
 | --- | --- | --- | --- | --- |
-| `CarrotMapDecelEnabled` | `0` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/smart_cruise_control/map_controller.py` | 地图限速减速，SCC-M 的三个条件之一 |
+| `CarrotMapDecelEnabled` | `1` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/smart_cruise_control/map_controller.py` | 地图限速减速，SCC-M 的三个条件之一 |
 | `CarrotSourceTimeoutMs` | `2000` | 3 | `openpilot/sunnypilot/selfdrive/controls/lib/carrot_longitudinal_source.py` | carrot 包的新鲜度上界，超过就判该源失效 |

@@ -74,6 +74,7 @@ def _install_params_stub():
     "LaneTurnDesire": False,
     "LaneTurnValue": 20.0,
     "BlinkerLatchedTurn": 0.0,
+    "CarrotAtcBlinkerEnabled": True,
   }
 
   class _Store:

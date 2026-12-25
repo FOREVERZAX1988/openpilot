@@ -28,6 +28,14 @@ HD_LANE_MIN_CONF = 0.5
 # above keeps full HD blocking. Absent ratio (laneRatioValid False) is the
 # pre-P1 App behavior and skips this gate entirely.
 HD_LANE_MIN_RATIO = 0.5
+# tc-v61 t6-fusion closing check: the probe's HD matched position must agree
+# with the vehicle GPS fix, otherwise the probe matched the wrong road/lane
+# (tunnel detours, GPS drift). Above this distance the HD state is DROPPED for
+# the frame (advisory-only data must never outrun a position contradiction).
+HD_MATCH_MAX_DIST_M = 50.0
+# Both freshness windows share the lane heartbeat budget: the HD/matched-pos
+# and vehicle fixes are only trusted within this window of the publish tick.
+HD_MATCH_MAX_AGE_S = HD_LANE_MAX_AGE_S
 
 # Arrow codes used by the App's 7706 `navLaneGuide` array (App field list §2.2).
 # Only the left/right family matters for lane blocking: a guide that steers you
@@ -135,6 +143,63 @@ def _adjacent_lane_available(lane, offset: int) -> bool:
   return int(available[adjacent_index]) > 0
 
 
+def _fresh_ahead_lane(carrot_navi):
+  """First usable ``laneAhead`` entry (t6-fusion closing, 2a).
+
+  laneAhead was parsed into ``carrotNaviSP.laneAhead`` by carrot_navi_cereal
+  but never consumed. It is a lane-availability snapshot for a position AHEAD
+  of the car (the next lane group), so it stands in for laneCurrent whenever
+  the current-position item is absent or malformed. The gating matches the
+  lane_current path: item present, its receipt within ``HD_LANE_MAX_AGE_S`` of
+  the publish heartbeat, and the same count/currentLane sanity checks. The
+  ahead entries carry no HD/conf/ratio data, so the confidence gates do not
+  apply here; the freshness gate is what keeps a stalled stream from blocking.
+  """
+  if carrot_navi is None:
+    return None
+  publish_ns = int(getattr(carrot_navi, "publishMonoTimeNanos", 0) or 0)
+  if publish_ns <= 0:
+    return None
+  for lane in (getattr(carrot_navi, "laneAhead", None) or []):
+    if lane is None:
+      continue
+    meta = getattr(lane, "meta", None)
+    if meta is None or not bool(getattr(meta, "present", False)):
+      continue
+    received_ns = int(getattr(meta, "receivedMonoTimeNanos", 0) or 0)
+    if received_ns <= 0:
+      continue
+    age_s = (publish_ns - received_ns) / 1e9
+    if age_s < 0 or age_s > HD_LANE_MAX_AGE_S:
+      continue
+    if int(getattr(lane, "count", 0)) > 0 and int(getattr(lane, "currentLane", 0)) > 0:
+      return lane
+  return None
+
+
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+  """Great-circle distance in metres between two geodetic points."""
+  import math
+  r = 6371000.0
+  phi1, phi2 = math.radians(lat1), math.radians(lat2)
+  dphi = math.radians(lat2 - lat1)
+  dlambda = math.radians(lon2 - lon1)
+  a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+  return 2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+def _valid_fix(lat, lon) -> bool:
+  try:
+    lat = float(lat)
+    lon = float(lon)
+  except (TypeError, ValueError):
+    return False
+  import math
+  if not (math.isfinite(lat) and math.isfinite(lon)):
+    return False
+  return -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0 and (lat != 0.0 or lon != 0.0)
+
+
 def hd_lane_state(carrot_navi) -> dict:
   """Extract a validated HD lane-match state from ``carrotNaviSP``.
 
@@ -149,12 +214,19 @@ def hd_lane_state(carrot_navi) -> dict:
   keep feeding HD claims after its stream died mid-route. A present-but-low
   ``laneRatio`` (< HD_LANE_MIN_RATIO) additionally downgrades the state to the
   plain availability path; ``ratioGated`` reports that outcome.
+
+  Position cross-check (t6-fusion closing): when the probe reports a matched
+  position AND the 7714 vehicle fix is fresh, the two must agree within
+  ``HD_MATCH_MAX_DIST_M``. A larger gap means the probe matched the wrong
+  road/lane, and the HD state is dropped for the frame (``matchMismatch``).
+  An absent/unfresh vehicle fix or ``matchedPosValid=False`` skips the check.
   """
   out = {
     "usable": False, "hd": False, "laneCount": 0, "curLaneIdx0": -1,
     "curLaneNumConf": 0.0, "totalLaneCntConf": 0.0, "slope": 0.0,
     "leftBlocked": False, "rightBlocked": False,
     "laneRatio": 0.0, "laneRatioValid": False, "ratioGated": False,
+    "matchDistM": 0.0, "matchMismatch": False,
   }
   if carrot_navi is None:
     return out
@@ -192,6 +264,28 @@ def hd_lane_state(carrot_navi) -> dict:
   if ratio_valid and ratio < HD_LANE_MIN_RATIO:
     out["ratioGated"] = True
     return out
+
+  # t6-fusion closing: matched position vs vehicle GPS consistency. The check
+  # runs only when BOTH sides carry a fresh, plausible fix; otherwise it is
+  # skipped (absence of evidence never drops the HD state).
+  vehicle = getattr(carrot_navi, "vehicle", None)
+  vehicle_meta = getattr(vehicle, "meta", None) if vehicle is not None else None
+  matched_valid = bool(getattr(lane_hd, "matchedPosValid", False))
+  if matched_valid and vehicle is not None and vehicle_meta is not None and \
+      bool(getattr(vehicle_meta, "present", False)):
+    v_received_ns = int(getattr(vehicle_meta, "receivedMonoTimeNanos", 0) or 0)
+    v_age_s = (publish_ns - v_received_ns) / 1e9 if v_received_ns > 0 else -1.0
+    matched_lat = getattr(lane_hd, "matchedLatitude", 0.0)
+    matched_lon = getattr(lane_hd, "matchedLongitude", 0.0)
+    v_lat = getattr(vehicle, "latitude", 0.0)
+    v_lon = getattr(vehicle, "longitude", 0.0)
+    if 0.0 <= v_age_s <= HD_MATCH_MAX_AGE_S and _valid_fix(v_lat, v_lon) and \
+        _valid_fix(matched_lat, matched_lon):
+      dist_m = _haversine_m(float(v_lat), float(v_lon), float(matched_lat), float(matched_lon))
+      out["matchDistM"] = dist_m
+      if dist_m > HD_MATCH_MAX_DIST_M:
+        out["matchMismatch"] = True
+        return out
 
   out.update({
     "usable": True,
@@ -255,6 +349,15 @@ def merge_carrot_navi_lanes(CS_SP, carrot_navi, nav_lane_guide=None, nav_lane_gu
   current_lane = int(getattr(lane, "currentLane", 0)) if lane is not None else 0
 
   valid = present and count > 0 and current_lane > 0
+  # t6-fusion closing (2a): when the current-position lane item is absent or
+  # malformed, the laneAhead snapshot (next lane group, same freshness gate)
+  # stands in for the availability lookup. Purely additive: if laneCurrent is
+  # valid it stays authoritative and laneAhead is ignored.
+  if not valid:
+    ahead = _fresh_ahead_lane(carrot_navi)
+    if ahead is not None:
+      lane = ahead
+      valid = True
   # The guide path has no lane-count data, so it counts as valid on its own when
   # it produced a block; otherwise consumers would ignore the flags entirely.
   # The HD path has explicit blocking claims of its own and joins the same

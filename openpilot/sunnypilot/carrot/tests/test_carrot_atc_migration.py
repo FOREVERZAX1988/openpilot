@@ -56,6 +56,14 @@ def _fresh_unified_params() -> UnifiedParams:
   """
   if hasattr(Params, "_reset"):
     Params._reset()
+  else:
+    # PC shim Params has no bulk reset; clear every key the seeding/migration
+    # path touches so one test's CarrotAtcMigrated cannot mask the next test.
+    p = Params()
+    for key in ("CarrotEnabled", "CarrotNavFeaturesSeeded", "CarrotAtcMigrated",
+                "AutoTurnControl", "CarrotTrafficCongestionEnabled",
+                "CarrotMapDecelEnabled", "CarrotAtcBlinkerEnabled"):
+      p.remove(key)
   UnifiedParams._instance = None
   UnifiedParams._initialized = False
   return UnifiedParams(nav_json_file="/nonexistent/carrot_nav_params.json")

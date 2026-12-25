@@ -17,31 +17,44 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 # Minimal module mocks so CarrotPlanner can be imported on a dev host without
-# a compiled capnp runtime.
-_common_pkg = types.ModuleType("openpilot.common")
-_common_pkg.params = MagicMock()
-_common_pkg.realtime = MagicMock(DT_MDL=0.05)
-_common_pkg.swaglog = MagicMock(cloudlog=MagicMock())
-sys.modules["openpilot.common"] = _common_pkg
-sys.modules["openpilot.common.params"] = _common_pkg.params
-sys.modules["openpilot.common.realtime"] = _common_pkg.realtime
-sys.modules["openpilot.common.swaglog"] = _common_pkg.swaglog
+# a compiled capnp runtime. Saved and restored immediately after the import so
+# a non-package stub never poisons later test modules in the same process.
+_SAVED_MODULES = {name: sys.modules.get(name) for name in (
+  "openpilot.common", "openpilot.common.params", "openpilot.common.realtime", "openpilot.common.swaglog",
+  "opendbc", "opendbc.car", "opendbc.car.common", "opendbc.car.common.conversions",
+)}
+try:
+  _common_pkg = types.ModuleType("openpilot.common")
+  _common_pkg.params = MagicMock()
+  _common_pkg.realtime = MagicMock(DT_MDL=0.05)
+  _common_pkg.swaglog = MagicMock(cloudlog=MagicMock())
+  sys.modules["openpilot.common"] = _common_pkg
+  sys.modules["openpilot.common.params"] = _common_pkg.params
+  sys.modules["openpilot.common.realtime"] = _common_pkg.realtime
+  sys.modules["openpilot.common.swaglog"] = _common_pkg.swaglog
 
-_opendbc_pkg = types.ModuleType("opendbc")
-_opendbc_car_pkg = types.ModuleType("opendbc.car")
-_opendbc_car_common_pkg = types.ModuleType("opendbc.car.common")
-_opendbc_conversions_mod = types.ModuleType("opendbc.car.common.conversions")
-class _FakeConversions:
-  KPH_TO_MS = 1.0 / 3.6
-  MS_TO_KPH = 3.6
-_opendbc_conversions_mod.Conversions = _FakeConversions
-sys.modules["opendbc"] = _opendbc_pkg
-sys.modules["opendbc.car"] = _opendbc_car_pkg
-sys.modules["opendbc.car.common"] = _opendbc_car_common_pkg
-sys.modules["opendbc.car.common.conversions"] = _opendbc_conversions_mod
+  _opendbc_pkg = types.ModuleType("opendbc")
+  _opendbc_car_pkg = types.ModuleType("opendbc.car")
+  _opendbc_car_common_pkg = types.ModuleType("opendbc.car.common")
+  _opendbc_conversions_mod = types.ModuleType("opendbc.car.common.conversions")
+  class _FakeConversions:
+    KPH_TO_MS = 1.0 / 3.6
+    MS_TO_KPH = 3.6
+  _opendbc_conversions_mod.Conversions = _FakeConversions
+  sys.modules["opendbc"] = _opendbc_pkg
+  sys.modules["opendbc.car"] = _opendbc_car_pkg
+  sys.modules["opendbc.car.common"] = _opendbc_car_common_pkg
+  sys.modules["opendbc.car.common.conversions"] = _opendbc_conversions_mod
 
-from openpilot.sunnypilot.carrot.carrot_functions import XState
-from openpilot.sunnypilot.selfdrive.controls.lib.carrot_longitudinal_source import CarrotLongitudinalSource
+  from openpilot.sunnypilot.carrot.carrot_functions import XState
+  from openpilot.sunnypilot.selfdrive.controls.lib.carrot_longitudinal_source import CarrotLongitudinalSource
+finally:
+  for _name, _module in _SAVED_MODULES.items():
+    if _module is None:
+      sys.modules.pop(_name, None)
+    else:
+      sys.modules[_name] = _module
+  del _name, _module
 
 
 class FakeSM(dict):
