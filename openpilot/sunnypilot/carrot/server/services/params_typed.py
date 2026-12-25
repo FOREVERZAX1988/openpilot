@@ -30,6 +30,14 @@ class ParamWriteError(Exception):
   """A rejected write: unknown key, unsupported type, or an unparseable value."""
 
 
+class ParamForbiddenError(ParamWriteError):
+  """A write the API is not allowed to make at all.
+
+  Distinct from `ParamWriteError` so the handler can answer 403 (forbidden, by
+  design) instead of 400 (the caller mistyped something): internal session keys,
+  AGNOS-owned keys, and driving-critical keys while the car is moving."""
+
+
 def _unknown_key() -> tuple[type[BaseException], ...]:
   """The exception the store raises for a key it does not have, looked up when a
   write fails rather than captured at import.
@@ -194,12 +202,77 @@ def read_only_reason(name: str) -> str | None:
   return None
 
 
+def _is_onroad(params) -> bool:
+  """Whether the car is currently moving (defensive read; unknown key = not onroad)."""
+  try:
+    return bool(params.get_bool("IsOnroad"))
+  except Exception:
+    return False
+
+
+def _enforce_write_guards(name: str, params) -> None:
+  """Refuse writes the API must never make. Reads are untouched: this runs only
+  on the write path (`set_param_value`).
+
+  The key sets and the onroad blocklist live in `services.params` / the fork's
+  `safety_guards`; imported lazily so this module keeps its import graph flat
+  (and so tests can stand in for the native store without the guard module).
+  """
+  from .params import AGNOS_OWNED_PARAMS, INTERNAL_SESSION_PARAMS
+  from openpilot.sunnypilot.common.safety_guards import blocked_onroad_reason, is_param_action_safe_onroad
+
+  if name in INTERNAL_SESSION_PARAMS:
+    raise ParamForbiddenError(f"{name} is controlled internally")
+  if name in AGNOS_OWNED_PARAMS:
+    raise ParamForbiddenError(f"{name} is owned by the AGNOS layer (read-only here)")
+  # A parameter that changes how the car drives must not be changed while the
+  # car is moving: the control loop and the user would disagree about the
+  # car's configuration. Same blocklist the native settings path enforces.
+  if not is_param_action_safe_onroad(name, _is_onroad(params)):
+    raise ParamForbiddenError(blocked_onroad_reason(name, True))
+
+
+def _catalog_setting(name: str) -> dict | None:
+  """The setting's catalog entry (min/max/nonzero_min/default), or None."""
+  try:
+    from .settings import get_settings_cached
+
+    _data, _groups, by_name, _groups_list = get_settings_cached()
+    return by_name.get(name)
+  except Exception:
+    return None
+
+
+def _clamp_to_setting(value: Any, coerced: Any, setting: dict | None) -> Any:
+  """Clamp a numeric write to the catalog's declared range.
+
+  `Params.put` itself does no range checking, so an out-of-range value from a
+  client used to be stored verbatim - the driving code then read a setting the
+  UI never offered. Mirrors cp features/params.py: `nonzero_min` included, and
+  an integer write stays an integer after clamping."""
+  if setting is None:
+    return coerced
+  mn, mx = setting.get("min"), setting.get("max")
+  if not isinstance(mn, (int, float)) or not isinstance(mx, (int, float)):
+    return coerced
+  if not isinstance(coerced, (int, float)) or isinstance(coerced, bool):
+    return coerced
+  from .params import clamp_numeric
+
+  clamped = clamp_numeric(float(coerced), setting)
+  if isinstance(coerced, int):
+    return int(round(clamped))
+  return clamped
+
+
 def set_param_value(params, name: str, value: Any) -> Any:
   """Validate and write one parameter, returning the value that was stored.
 
   Raises `ParamWriteError` with a client-facing message for anything the caller got wrong
-  (unknown key, read-only key, unrepresentable value). Nothing else is allowed to escape:
-  a TypeError leaking out of `Params.put` would be reported as a 500 instead of a 400.
+  (unknown key, read-only key, unrepresentable value) and `ParamForbiddenError` for writes
+  the API refuses by design (internal keys, AGNOS-owned keys, driving-critical keys while
+  onroad). Nothing else is allowed to escape: a TypeError leaking out of `Params.put`
+  would be reported as a 500 instead of a 400.
   """
   if not isinstance(name, str) or not name.strip():
     raise ParamWriteError("missing name")
@@ -208,6 +281,8 @@ def set_param_value(params, name: str, value: Any) -> Any:
   reason = read_only_reason(name)
   if reason is not None:
     raise ParamWriteError(reason)
+
+  _enforce_write_guards(name, params)
 
   try:
     params.check_key(name)
@@ -221,6 +296,8 @@ def set_param_value(params, name: str, value: Any) -> Any:
     raise
   except Exception as exc:  # pragma: no cover - defensive, keeps this a 400
     raise ParamWriteError(f"cannot write {value!r} to {name}: {exc}") from exc
+
+  coerced = _clamp_to_setting(value, coerced, _catalog_setting(name))
 
   try:
     params.put(name, coerced)

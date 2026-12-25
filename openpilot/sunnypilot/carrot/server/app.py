@@ -29,10 +29,12 @@ from .features import carrot_navi as carrot_navi_feature
 from .features import cars as cars_feature
 from .features import dashcam as dashcam_feature
 from .features import egpu as egpu_feature
+from .features import egpu_model as egpu_model_feature
 from .features import intro as intro_feature
 from .features import lan_services as lan_services_feature
 from .features import mapbox_tokens as mapbox_tokens_feature
 from .features import navigation as navigation_feature
+from .features import obd_diag as obd_diag_feature
 from .features import params as params_feature
 from .features import params_extra as params_extra_feature
 from .features import screenrecord as screenrecord_feature
@@ -205,6 +207,8 @@ def create_app(params=None) -> web.Application:
   terminal_feature.register(app)
   dashcam_feature.register(app)
   egpu_feature.register(app)
+  egpu_model_feature.register(app)     # cp's /api/egpu/model/{library,diagnostics,retry-verification}
+  obd_diag_feature.register(app)       # cp's /api/obd/{live,request}
   screenrecord_feature.register(app)
   tools_feature.register(app)
   xiaoge_feature.register(app)

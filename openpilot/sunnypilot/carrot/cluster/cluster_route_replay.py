@@ -1640,7 +1640,7 @@ class RouteLogParser:
         self._update_model_v2(event.modelV2, event_t)
       elif event_type == "lateralPlanDEPRECATED":
         self._update_lateral_plan(event.lateralPlanDEPRECATED)
-      elif event_type in ("navInstructionCarrot", "navInstruction"):
+      elif event_type in ("navInstructionCarrotSP", "navInstructionCarrot", "navInstruction"):
         self._update_nav_instruction(getattr(event, event_type), event_t)
       elif event_type == "longitudinalPlan":
         self._update_longitudinal_plan(

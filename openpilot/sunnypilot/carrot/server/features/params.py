@@ -22,7 +22,8 @@ caller's mistake, and navipilot surfaces the `error` string to the driver.
 
 from aiohttp import web
 
-from ..services.params_typed import ParamWriteError, get_param_values, json_safe, set_param_value
+from ..services.params import INTERNAL_SESSION_PARAMS
+from ..services.params_typed import ParamForbiddenError, ParamWriteError, get_param_values, json_safe, set_param_value
 
 PARAMS_KEY = web.AppKey("carrot_server_params")
 
@@ -75,6 +76,13 @@ async def api_param_set(request: web.Request) -> web.Response:
   if "value" not in body:
     return web.json_response({"ok": False, "error": "missing value"}, status=400)
 
+  # Session-internal keys are produced by the device itself (driver monitoring
+  # is steered by the vehicle's CANCEL gesture); a web write would be a no-op
+  # at best and a spoofed telemetry value at worst. Forbidden, not a bad
+  # request: the caller asked for something it must never do (cp parity).
+  if name in INTERNAL_SESSION_PARAMS:
+    return web.json_response({"ok": False, "error": f"{name} is controlled internally"}, status=403)
+
   params = request.app[PARAMS_KEY]
 
   # The mode switch goes through the mode state machine, not the generic
@@ -93,6 +101,11 @@ async def api_param_set(request: web.Request) -> web.Response:
 
   try:
     stored = set_param_value(params, name, body.get("value"))
+  except ParamForbiddenError as exc:
+    # Internal session keys, AGNOS-owned keys, and driving-critical keys while
+    # the car is moving: refused by design, so 403 rather than a 400 that
+    # reads like a typo.
+    return web.json_response({"ok": False, "error": str(exc)}, status=403)
   except ParamWriteError as exc:
     return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
