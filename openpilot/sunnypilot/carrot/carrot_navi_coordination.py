@@ -147,18 +147,29 @@ class CarrotNaviLaneCoordinator:
 
     # C3 freshness gate: a stalled carrotNaviSP publisher must not keep
     # feeding lane-change constraints after its stream died mid-route.
+    # Stage 1 note: without any carrotNaviSP publisher (phone/navd-only
+    # navigation) there is no heartbeat to watch; the constraint then tracks
+    # the carrotManSP atcType, which modeld re-reads every frame, so a stale
+    # direction clears itself at the source.
     publish_ns = int(getattr(carrot_navi, "publishMonoTimeNanos", 0) or 0)
-    if publish_ns <= 0:
-      return False, False
-    now_mono = time.monotonic()
-    if publish_ns != self._last_publish_ns:
-      self._last_publish_ns = publish_ns
-      self._last_publish_mono = now_mono
-    elif now_mono - self._last_publish_mono > NAV_COORD_MAX_AGE_S:
-      return False, False
+    if publish_ns > 0:
+      now_mono = time.monotonic()
+      if publish_ns != self._last_publish_ns:
+        self._last_publish_ns = publish_ns
+        self._last_publish_mono = now_mono
+      elif now_mono - self._last_publish_mono > NAV_COORD_MAX_AGE_S:
+        return False, False
 
     distance_m = self._guidance_distance(carrot_navi)
-    if distance_m is None or distance_m > EXIT_CONSTRAINT_RANGE_M:
+    if distance_m is None:
+      # Stage 1 (phone/navd-only navigation) has no carrotNaviSP guidance
+      # blocks; the exit constraint then scopes itself by the ATC arming
+      # lifecycle instead: carrot_serv only keeps a fork/off-ramp atcType
+      # armed inside its start window (<= ~550 m, well under
+      # EXIT_CONSTRAINT_RANGE_M), and the constraint clears the moment the
+      # maneuver disappears, so the block cannot outlive the guidance.
+      distance_m = 0.0
+    if distance_m > EXIT_CONSTRAINT_RANGE_M:
       return False, False
 
     # Block the side away from the exit; the exit side stays open.

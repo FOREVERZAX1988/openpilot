@@ -103,11 +103,17 @@ class TestCoordinationUpdate(unittest.TestCase):
     navi = _FakeNavi({"next": (True, coord.EXIT_CONSTRAINT_RANGE_M + 1)})
     self.assertEqual(coordinator.update(navi, "fork right", self._DT), (False, False))
 
-  def test_no_guidance_distance_is_inert(self):
+  def test_no_guidance_distance_scopes_by_atc_lifecycle(self):
+    # Stage 1 (phone/navd-only navigation): no carrotNaviSP guidance blocks.
+    # The window is then scoped by the ATC arming lifecycle - carrot_serv only
+    # keeps a fork/off-ramp atcType armed inside its start window (<= ~550 m),
+    # and the constraint clears the moment the maneuver disappears.
     coordinator, _ = _make_coordinator(enabled=True)
     coordinator._enabled = True
-    self.assertEqual(coordinator.update(None, "fork right", self._DT), (False, False))
-    self.assertEqual(coordinator.update(_FakeNavi(), "fork right", self._DT), (False, False))
+    self.assertEqual(coordinator.update(None, "fork right", self._DT), (True, False))
+    self.assertEqual(coordinator.update(_FakeNavi(), "fork right", self._DT), (True, False))
+    # The moment the direction clears, the constraint clears too.
+    self.assertEqual(coordinator.update(None, "", self._DT), (False, False))
 
   def test_no_direction_is_inert(self):
     coordinator, _ = _make_coordinator(enabled=True)
@@ -175,12 +181,16 @@ class TestCoordinationFreshnessGate(unittest.TestCase):
     coordinator._last_publish_mono = primed_mono - (coord.NAV_COORD_MAX_AGE_S + 0.1)
     self.assertEqual(coordinator.update(navi, "fork right", self._DT), (False, False))
 
-  def test_missing_publish_timestamp_is_inert(self):
+  def test_missing_publish_timestamp_tracks_atc_source(self):
+    # Stage 1: without a carrotNaviSP publisher there is no heartbeat to
+    # watch; the constraint tracks the carrotManSP atcType, which modeld
+    # re-reads every frame, so a dead stream clears the direction at the
+    # source instead of being caught here.
     coordinator, _ = _make_coordinator(enabled=True)
     coordinator._enabled = True
     navi = _FakeNavi({"next": (True, 300)})
     navi.publishMonoTimeNanos = 0
-    self.assertEqual(coordinator.update(navi, "fork right", self._DT), (False, False))
+    self.assertEqual(coordinator.update(navi, "fork right", self._DT), (True, False))
 
   def test_stream_resumes_after_stall(self):
     coordinator, navi, primed_ns, primed_mono = self._primed_coordinator()

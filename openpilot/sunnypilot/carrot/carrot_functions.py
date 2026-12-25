@@ -581,6 +581,13 @@ class CarrotPlanner:
     self._atc_type = ""
     self._atc_active = False
 
+    # JunctionAssist (cp carrot_functions.py:192/238/253). Default OFF: the
+    # accel cap near a fork/merge only engages with the VehicleNaviJunctionAssist
+    # param on. The param key is carrot-only and resolves through UnifiedParams,
+    # so a device whose carrot_settings do not list it yet just stays disabled.
+    self.vehicle_navi_junction_assist = False
+    self.vehicle_navi_junction_accel_limited = False
+
     # Curve speed tuning (P0-2/P0-3). The highway/surface split is a pair of
     # factor knobs; see carrot_curve_speed_params() for why the aggressiveness
     # pair is not consumed on this path.
@@ -811,6 +818,12 @@ class CarrotPlanner:
       comfort_brake = p.get_float("LongitudinalMpcTuningComfortBrake")
       if comfort_brake > 0:
         self._comfort_brake_base = comfort_brake
+      try:
+        self.vehicle_navi_junction_assist = bool(p.get_bool("VehicleNaviJunctionAssist", False))
+      except (KeyError, AssertionError, TypeError, ValueError):
+        # Unregistered key (carrot_settings not yet updated on this device):
+        # cp semantics keep the feature off rather than crashing the planner.
+        self.vehicle_navi_junction_assist = False
     elif self._params_count == 40:
       # Traffic Mode curve endpoints (StarPilot TrafficFollow/RelaxedFollow
       # and the Traffic/Relaxed jerk percentages; see carrot/traffic_mode.py).
@@ -869,9 +882,39 @@ class CarrotPlanner:
     if self._traffic_mode_enabled:
       # StarPilot traffic acceleration profile replaces the envelope; the
       # consumer channel only ever tightens the positive-accel cap.
-      return self._traffic_profile.accel_cap(v_ego)
-    factor = self._my_high_mode_factor if self._my_driving_mode == DrivingMode.High else self._my_safe_factor
-    return float(np.interp(v_ego, _A_CRUISE_MAX_BP, self._cruise_max_vals) * factor)
+      accel = self._traffic_profile.accel_cap(v_ego)
+    else:
+      factor = self._my_high_mode_factor if self._my_driving_mode == DrivingMode.High else self._my_safe_factor
+      accel = float(np.interp(v_ego, _A_CRUISE_MAX_BP, self._cruise_max_vals) * factor)
+    if self.vehicle_navi_junction_accel_limited:
+      # JunctionAssist (cp carrot_functions.py:249): near a fork/merge, cap the
+      # cruise acceleration so the car does not accelerate into the split while
+      # the navigation guidance is still deciding the lane.
+      accel = min(accel, 0.8)
+    return accel
+
+  def _update_vehicle_navi_junction_assist(self, sm, carstate) -> None:
+    """cp carrot_functions.py:253-262. CarrotServ owns external-navigation
+    priority; raw guidance fields keep their own observations here. With no
+    vehicle CAN junction signal (stage 2a), the fork/merge state falls back to
+    the phone TBT maneuver: an armed fork/off-ramp (xTurnInfo 3/4) behaves as a
+    fork junction with the maneuver distance, so stage 1 works on the phone
+    navigation source alone."""
+    junction = get_carrot_man(sm)
+    if junction is None:
+      self.vehicle_navi_junction_accel_limited = False
+      return
+    jtype = int(getattr(junction, "vehicleNaviJunctionType", 0) or 0)
+    jdist_raw = getattr(junction, "vehicleNaviJunctionDistance", None)
+    if jtype not in (1, 2):
+      info = int(getattr(junction, "xTurnInfo", 0) or 0)
+      jtype = 1 if info in (3, 4) else 0
+      jdist_raw = getattr(junction, "xDistToTurn", None)
+    jdist = float(jdist_raw) if jdist_raw is not None else -1.0
+    self.vehicle_navi_junction_accel_limited = bool(
+      self.vehicle_navi_junction_assist and jtype in (1, 2) and 0.0 <= jdist <= 300.0 and
+      carstate.vEgo > 10.0 and not carstate.gasPressed
+    )
 
   def _get_base_t_follow(self, personality: int, v_ego: float,
                          use_speed_tf: bool = True) -> float:
@@ -1420,6 +1463,7 @@ class CarrotPlanner:
     v_cruise_kph = self._eco_cruise_control(v_ego_cluster_kph, v_cruise_kph)
     v_cruise_kph, atc_active = self._update_carrot_man(sm, v_ego_kph, v_cruise_kph)
     self._atc_active = atc_active
+    self._update_vehicle_navi_junction_assist(sm, cs)
 
     # Cluster-to-body speed ratio. carState now carries it (derived centrally in
     # opendbc's CarInterface, not per brand), so this reads the field directly

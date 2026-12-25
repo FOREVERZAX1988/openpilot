@@ -68,29 +68,36 @@ COLOR_EXTERNAL_NAVI = 4  # phone / external navigation (distinct tint)
 
 
 def is_vehicle_navigation_source(source: str | None) -> bool:
+  # cp parity (deceleration_source.py:32): the ":v" suffixed curve / ramp
+  # tokens describe vehicle-navigation curve data applied as a speed source.
   normalized = str(source or "").strip().lower()
-  return normalized in VEHICLE_NAVI_SOURCES or normalized in ("cam:v", "bump:v", "school:v")
+  return normalized in VEHICLE_NAVI_SOURCES or normalized in ("cam:v", "bump:v", "curve:v", "ramp:v", "school:v")
 
 
-def deceleration_source_presentation(source: str | None) -> tuple[str, int]:
+def deceleration_source_presentation(source: str | None, *, vehicle_navi_active: bool = False) -> tuple[str, int]:
   """Return the actual deceleration reason and its source colour mode.
 
-  Suffix convention used by the caller's labels:
-    ``:n`` external navigation, ``:v`` vehicle CAN navigation, ``:c`` camera.
-  An unknown token is passed through trimmed rather than dropped, so a new source
-  still shows something instead of silently rendering empty.
+  cp parity (deceleration_source.py:35). ``vehicle_navi_active`` upgrades a
+  ``gas`` release to the vehicle-navigation colour: the throttle pass-through
+  belongs to the car's own navigation deceleration profile when that is the
+  active constraint chain.
   """
   normalized = str(source or "").strip().lower()
   if not normalized:
     return "apply", COLOR_APPLY
+  if normalized == "gas" and vehicle_navi_active:
+    return "gas", COLOR_VEHICLE_NAVI
   if is_vehicle_navigation_source(normalized):
-    return DECELERATION_SOURCE_LABELS.get(normalized, normalized[:8]), COLOR_VEHICLE_NAVI
+    base = normalized.removesuffix(":v")
+    return DECELERATION_SOURCE_LABELS.get(base, base[:8]), COLOR_VEHICLE_NAVI
   if normalized in EXTERNAL_NAVI_SOURCES or normalized.endswith(":n"):
     base = normalized.removesuffix(":n")
     return DECELERATION_SOURCE_LABELS.get(base, base[:8]), COLOR_EXTERNAL_NAVI
   if normalized.endswith(":v"):
     base = normalized.removesuffix(":v")
-    mode = COLOR_VEHICLE_NAVI if base in ("cam", "section", "bump", "school") else COLOR_APPLY
+    # cp parity (deceleration_source.py:54): curve/ramp ":v" sources are the
+    # vehicle-navigation curve family and keep the lavender tint.
+    mode = COLOR_VEHICLE_NAVI if base in ("cam", "section", "bump", "curve", "ramp", "school") else COLOR_APPLY
     return DECELERATION_SOURCE_LABELS.get(base, base[:8]), mode
   if normalized.endswith(":c"):
     base = normalized.removesuffix(":c")

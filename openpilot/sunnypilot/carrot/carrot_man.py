@@ -573,6 +573,29 @@ def calculate_curvature(p1: tuple[float, float], p2: tuple[float, float], p3: tu
   return cross_product / (len_v1 * len_v2 * len_v1)
 
 
+def _atc_speed_ms(value_kph: float) -> float:
+  """km/h -> m/s for the CarrotManSP.atcSpeed schema field.
+
+  The field is m/s with 0 meaning "no value". carrot_serv computes the ATC
+  target in km/h, so publishing it verbatim made SmartCruiseControlMap read
+  e.g. 80 km/h as 80 m/s - above every sane target, silently disabling the
+  ATC deceleration. Values <= 0 keep the "no value" sentinel.
+  """
+  v = float(value_kph)
+  return v / 3.6 if v > 0 else 0.0
+
+
+def _route_speed_ms(value_kph: float) -> float:
+  """km/h -> m/s for the CarrotManSP.routeSpeed schema field.
+
+  300.0 km/h is carrot_navi_route's "no route" sentinel and maps to 0; any
+  other positive value converts, keeping the cp routeSpeed/routeDist pairing
+  (routeDist stays metres).
+  """
+  v = float(value_kph)
+  return v / 3.6 if 0.0 < v < 300.0 else 0.0
+
+
 def _interp_table(x: float, bp: tuple[float, ...], vals: tuple[float, ...]) -> float:
   """Plain 1-D table lookup. ``bp`` must be sorted ascending."""
   if not bp or not vals:
@@ -857,11 +880,18 @@ class CarrotManager:
   def carrot_navi_route(self) -> tuple[list[tuple[float, float]], list[float], float]:
     """Calculate navigation route with curvature-aware speed limits.
 
+    Stage 1 of the ramp/exit port: the primary path is the CarrotPilot
+    distance-domain geometry (route_speed.RouteGeometry + route_turn_speed_preview),
+    which handles sparse vertices, S bends and ramp tapers far better than the
+    old fixed-interval three-point Shapely curvature. The legacy Shapely path
+    is kept as a fallback for environments where route_speed's numpy geometry
+    fails (e.g. a degenerate route) so the HUD route never regresses.
+
     Returns:
-      (resampled_points, resampled_distances, out_speed)
+      (relative_points, distances, out_speed_kph)
     """
     # Check if navi is active
-    if not self._navi_points_active or not SHAPELY_AVAILABLE:
+    if not self._navi_points_active:
       if self._navi_points_active:
         self._navi_points = []
         self._navi_points_active = False
@@ -878,6 +908,39 @@ class CarrotManager:
     current_position = (self._carrot_serv.vp_pos_point_lon, self._carrot_serv.vp_pos_point_lat)
     heading_deg = self._carrot_serv.bearing
 
+    # ---- primary: cp distance-domain geometry ---------------------------- #
+    try:
+      from openpilot.sunnypilot.carrot.route_speed import RouteGeometry, route_horizon, route_turn_speed_preview
+      import numpy as np
+
+      _, self._navi_points_start_index, start_point = get_path_after_distance(
+        self._navi_points_start_index, self._navi_points, current_position, 0.0
+      )
+      if start_point is not None:
+        geometry = getattr(self, "_route_geometry", None)
+        if geometry is None or geometry.coordinates is not self._navi_points:
+          geometry = self._route_geometry = RouteGeometry(self._navi_points)
+        at = geometry.position(self._navi_points_start_index, start_point)
+        v_ego = self.sm['carState'].vEgo if self.sm.valid.get('carState', False) else 0.0
+        deceleration = self._carrot_serv.auto_navi_speed_decel_rate
+        points, distances, speeds = geometry.speeds(
+          at, route_horizon(v_ego, deceleration), self._carrot_serv.n_road_limit_speed)
+        # Plan against the same physical targets that update_navi will select.
+        # Apply the user's factor/floor before braking, not to the braking slope.
+        factor = max(0.01, self._carrot_serv.map_turn_speed_factor)
+        targets = np.maximum(speeds * factor, self._carrot_serv.auto_curve_speed_lower_limit)
+        out_speed = route_turn_speed_preview(targets, 10.0, v_ego, deceleration) / factor
+
+        # Keep the existing display coordinate convention and 300 m display horizon.
+        heading = math.radians(heading_deg)
+        rotation = np.array([[math.sin(heading), math.cos(heading)], [math.cos(heading), -math.sin(heading)]])
+        visible = distances <= 300.0
+        return (points[visible] @ rotation.T).tolist(), distances[visible].tolist(), float(out_speed)
+    except Exception as e:
+      # Degenerate route / missing dependency: fall through to the legacy path
+      # rather than dropping the HUD route display for this frame.
+      cloudlog.debug(f"carrot_man: route_speed geometry failed, using legacy path: {e}")
+
     distance_interval = 10.0
     out_speed = 300.0
 
@@ -886,7 +949,7 @@ class CarrotManager:
     )
     relative_coords: list[tuple[float, float]] = []
 
-    if path:
+    if path and SHAPELY_AVAILABLE:
       relative_coords = gps_to_relative_xy(path, start_point, heading_deg)
 
       # Resample relative_coords at 10m intervals using LineString
@@ -1080,7 +1143,12 @@ class CarrotManager:
     # ATC's speed target (m/s) and its distance (m). carrot computes these for the turn
     # ahead; they used to be locals and were thrown away, so the resolver never saw
     # them and the car never slowed for a turn on carrot's advice.
-    cm.atcSpeed = float(self._carrot_serv.atc_desired_speed)
+    # carrot_serv works in km/h throughout; the schema field is m/s (consumers
+    # treat 0 as "no value"), so convert here. Publishing kph here made
+    # SmartCruiseControlMap read e.g. 80 (km/h) as 80 m/s - above every sane
+    # target, silently disabling the ATC deceleration it was added for.
+    atc_speed_kph = float(self._carrot_serv.atc_desired_speed)
+    cm.atcSpeed = _atc_speed_ms(atc_speed_kph)
     cm.atcDist = float(self._carrot_serv.atc_desired_dist)
     # Section (point-to-point average) cap for SLA. cap 0 = no section active.
     # See section_average.py: the cap is max(limit * safety factor, bank
@@ -1097,7 +1165,12 @@ class CarrotManager:
     # distance, so pairing the curve speed with the maneuver distance silently
     # dropped visual curve decel on any stretch with no turn queued.
     cm.curveDist = float(self._carrot_serv.v_turn_speed_dist)
-    cm.routeSpeed = float(self._carrot_serv.route_speed)
+    # route_speed is computed in km/h (carrot_navi_route -> update_navi); the
+    # schema field is m/s with 0 meaning "no value". Same km/h-into-m/s-field
+    # bug atcSpeed had: 300.0 (the "no route" sentinel in km/h) was published
+    # verbatim and SmartCruiseControlMap accepted it as a 300 m/s ceiling.
+    route_speed_kph = float(self._carrot_serv.route_speed)
+    cm.routeSpeed = _route_speed_ms(route_speed_kph)
     cm.routeDist = float(self._carrot_serv.route_speed_dist)
     cm.vTurnSpeed = v_turn_speed
     cm.szPosRoadName = _safe_str(raw.get("szPosRoadName"), "")
@@ -1106,7 +1179,10 @@ class CarrotManager:
     cm.desiredSource = desired_source
     # Resolve the internal token to a driver-facing reason here, once, so every
     # consumer shows the same thing. The webui used to print the raw token.
-    source_label, source_color = deceleration_source_presentation(desired_source)
+    # vehicle_navi_active promotes a "gas" release to the vehicle-navi tint
+    # (cp deceleration_source_presentation signature).
+    source_label, source_color = deceleration_source_presentation(
+      desired_source, vehicle_navi_active=vehicle_navi_active)
     cm.desiredSourceLabel = source_label
     cm.desiredSourceColor = int(source_color)
     # Route/TBT ownership, not merely "a navigation feed is alive": KISA's
@@ -1160,6 +1236,23 @@ class CarrotManager:
     cm.vehicleNaviSpeed = vehicle_navi_speed
     cm.vehicleNaviSectionActive = vehicle_navi_section_active
     cm.vehicleNaviAvailable = vehicle_navi_available
+
+    # Vehicle-navigation fork/merge guidance display state (cp carrot_serv.py:
+    # 2224-2226 publish semantics). The capnp fields are being added by the
+    # cereal-schema stage; guard with hasattr so this build stays binary
+    # compatible (and the publisher never aborts) until they land. When they
+    # exist, junction info also feeds JunctionAssist + the exit-side lane
+    # block in carrot_functions / carrot_navi_coordination.
+    if hasattr(cm, "vehicleNaviJunctionType"):
+      cm.vehicleNaviJunctionType = int(self._carrot_serv.vehicle_navi_junction_type)
+    if hasattr(cm, "vehicleNaviJunctionSide"):
+      cm.vehicleNaviJunctionSide = int(self._carrot_serv.vehicle_navi_junction_side)
+    if hasattr(cm, "vehicleNaviJunctionDistance"):
+      cm.vehicleNaviJunctionDistance = int(self._carrot_serv.vehicle_navi_junction_distance)
+    if hasattr(cm, "vehicleNaviCurveCurrentSpeed"):
+      cm.vehicleNaviCurveCurrentSpeed = int(round(self._carrot_serv.vehicle_navi_curve_display_speed))
+    if hasattr(cm, "vehicleNaviCurveIsRamp"):
+      cm.vehicleNaviCurveIsRamp = bool(self._carrot_serv.vehicle_navi_curve_is_ramp)
 
     # Service area / toll gate hints (App §2.3 SAPA_* group).
     cm.sapaName = _safe_str(raw.get("sapaName"), "")
