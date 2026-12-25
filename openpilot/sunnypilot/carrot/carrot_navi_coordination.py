@@ -102,7 +102,9 @@ class CarrotNaviLaneCoordinator:
       except Exception:
         return False
     try:
-      return bool(self._params.get_bool("CarrotNavLaneCoordination"))
+      # Registered default (params_keys.h) wins when the key was never stored,
+      # so lateral guidance is on out of the box; an explicit stored "0" wins.
+      return bool(self._params.get("CarrotNavLaneCoordination", return_default=True))
     except Exception:
       return False
 

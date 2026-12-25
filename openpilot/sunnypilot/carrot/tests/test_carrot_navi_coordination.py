@@ -52,6 +52,13 @@ class _FakeParams:
     assert key == "CarrotNavLaneCoordination"
     return self.enabled
 
+  def get(self, key: str, return_default: bool = False) -> bool:
+    # Mirrors the real Params.get(return_default=True) path the coordinator uses
+    # so the registered default (params_keys.h) applies to unstored keys.
+    self.get_bool_calls += 1
+    assert key == "CarrotNavLaneCoordination"
+    return self.enabled
+
 
 def _make_coordinator(enabled: bool) -> tuple[coord.CarrotNaviLaneCoordinator, _FakeParams]:
   params = _FakeParams(enabled)

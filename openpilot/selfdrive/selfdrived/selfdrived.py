@@ -1156,7 +1156,9 @@ class SelfdriveD:
       # Safety review C2: the navExitAhead advisory is gated by the same param
       # as the coordination constraint, so an off param means zero behavior
       # change — no alert, no constraint.
-      self.nav_lane_coordination_enabled = read_bool(self.params, "CarrotNavLaneCoordination")
+      # Registered default ON (params_keys.h); read_bool's fallback keeps the
+      # param contract for stores where the key is unregistered.
+      self.nav_lane_coordination_enabled = read_bool(self.params, "CarrotNavLaneCoordination", default=True)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality

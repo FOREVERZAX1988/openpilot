@@ -258,7 +258,7 @@ class Car:
     self.initial_cruise_speed = self.params.get("InitialCruiseSpeedKph", return_default=True)
     self.carrot_enabled = self.params.get_bool("CarrotEnabled")
     self.carrot_navi_v2_enabled = self.params.get_bool("CarrotNaviV2Enabled")
-    self.carrot_nav_lane_guide_block = self.params.get_bool("CarrotNavLaneGuideBlockEnabled")
+    self.carrot_nav_lane_guide_block = bool(self.params.get("CarrotNavLaneGuideBlockEnabled", return_default=True))
     self._carrot_navi_cache = None
     self._carrot_navi_cache_mono = 0.0
 
@@ -537,7 +537,7 @@ class Car:
       # __init__ only, so a runtime change silently did nothing until the next
       # reboot - which read as "the toggle is broken".
       self.carrot_navi_v2_enabled = self.params.get_bool("CarrotNaviV2Enabled")
-      self.carrot_nav_lane_guide_block = self.params.get_bool("CarrotNavLaneGuideBlockEnabled")
+      self.carrot_nav_lane_guide_block = bool(self.params.get("CarrotNavLaneGuideBlockEnabled", return_default=True))
 
       # sunnypilot
       self.v_cruise_helper.read_custom_set_speed_params()
