@@ -608,9 +608,11 @@ def main(demo=False):
       pm.send('cameraOdometry', posenet_send)
       pm.send('modelDataV2SP', mdv2sp_send)
       # Re-publish the actual load identity every 5s (owner self-throttles) so
-      # routes started after warm-up retain it; without the cereal
-      # modelIdentity service this reports publication-failed and no-ops.
-      model_receipt.publish(pm, time.monotonic_ns())
+      # routes started after warm-up retain it. The optional modelIdentity
+      # endpoint is not in cereal SERVICE_LIST on this fork, so skip the call
+      # instead of emitting "publication-failed" on every inference frame.
+      if "modelIdentity" in pm.sock:
+        model_receipt.publish(pm, time.monotonic_ns())
     last_vipc_frame_id = meta_main.frame_id
 
 if __name__ == "__main__":
