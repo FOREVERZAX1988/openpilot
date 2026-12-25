@@ -123,3 +123,27 @@ class TestDesireHelperDriverIntent(unittest.TestCase):
     self.update()
     self.update()
     assert self.helper.lane_change_state != log.LaneChangeState.laneChangeStarting
+
+
+class TestDesireHelperTurnFramesContract(unittest.TestCase):
+  """modeld_v2's clear_turn_desire hook reads DH.turn_frames."""
+
+  def test_turn_frames_tracks_active_turn_desire(self):
+    dh = DesireHelper()
+    dh._update_params_periodic = lambda: None
+    dh._process_sides = lambda car, model, radar: None
+    dh._check_desire_state = lambda model, car, maneuver: None
+    self.assertEqual(dh.turn_frames, 0)
+    cs = make_car_state(left_blinker=False)
+    dh.update(cs, True, 0.0)
+    self.assertEqual(dh.turn_frames, 0)
+    # Turn desire via the real lane-turn controller (blinker + low speed).
+    dh.lane_turn_controller.enabled = True
+    dh.lane_turn_controller.lane_turn_value = 30.0
+    turn_cs = make_car_state(left_blinker=True)
+    dh.update(turn_cs, True, 0.0)
+    self.assertEqual(dh.turn_frames, 1)
+    dh.update(turn_cs, True, 0.0)
+    self.assertEqual(dh.turn_frames, 2)
+    dh.update(cs, True, 0.0)
+    self.assertEqual(dh.turn_frames, 0)
