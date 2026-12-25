@@ -481,6 +481,139 @@ def test_a_trim_that_never_learned_has_no_convergence():
   assert a.summary()["trim_converge_s"] == 0.
 
 
+def test_angle_measurement_statistics():
+  """Item M (V5.3 with EN_M): per-drive statistics over the carStateSP samples that had a measurement page."""
+  from openpilot.sunnypilot.zoomlink.angle_report import Angle
+  from openpilot.sunnypilot.zoomlink.feature import Drive
+  a = Angle(Drive())
+  assert a.summary()["meas"] is None
+  # (offset, conf, lag, abs_ok_b, fine_bad)
+  for sample in ((-400, 900, 3, 1, 0), (-400, 900, 3, 1, 0), (-384, 700, -128, 0, 0), (-416, 800, -5, 1, 2), (-400, 800, 8, 1, 0)):
+    a._meas(*sample)
+  m = a.summary()["meas"]
+  assert m == {"coarse_fine_deg": [-0.5, 0.3125, -0.5], "coarse_offset_deg": [-26.0, -24.0, -25.0], "conf_min": 700,
+               "abs_ok_share": 0.8, "fine_bad_share": 0.2, "lag16": [-5, 3, 8], "sas_invalid_share": 0.2,
+               "pass_timer_max_us": None, "pass_timer_p99_us": None}
+  # only invalid lag samples: no lag statistics, the rest as before
+  a = Angle(Drive())
+  a._meas(0, 0, -128, 0, 0)
+  m = a.summary()["meas"]
+  assert m["lag16"] is None and m["coarse_fine_deg"] is None and m["sas_invalid_share"] == 1.0 and m["conf_min"] == 0
+
+
+def test_angle_pass_timer_statistics():
+  """rc4's pass timer: max and 99th percentile (nearest rank) over the samples with one, in us; passTimer 0 is none."""
+  from openpilot.sunnypilot.zoomlink.angle_report import Angle
+  from openpilot.sunnypilot.zoomlink.feature import Drive
+  a = Angle(Drive())
+  for i in range(200):
+    a._meas(0, 0, 0, 0, 0, 0 if i < 10 else 1500 + (i % 3) if i < 199 else 5200 + i)   # 190 samples, one 5399
+  m = a.summary()["meas"]
+  assert (m["pass_timer_max_us"], m["pass_timer_p99_us"]) == (round(5399 * 0.8, 1), 1201.6)
+  a._meas(0, 0, 0, 0, 0, 0)
+  assert a.pass_timer_us() == (round(5399 * 0.8, 1), 1201.6)
+  b = Angle(Drive())
+  b._meas(0, 0, 0, 0, 0)
+  assert b.pass_timer_us() == (None, None) and b.summary()["meas"]["pass_timer_max_us"] is None
+
+
+def test_an_angle_drive_reports_its_measurements(roots):
+  """A V5.3 drive whose EPS sends item M's pages from 1 s in: the report carries meas; samples before the first page
+  (hasMeasurement false) count for nothing."""
+  from opendbc.car.mazda.values import MazdaFlags
+  from openpilot.cereal import messaging
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  from openpilot.sunnypilot.zoomlink.angle_report import Angle
+  assert Angle.VERSION == 4
+  route = "00000037--abcdef0123"
+  segment(roots, route, 0)
+  t0 = 10**12
+  m = messaging.new_message("carParams")
+  m.carParams.brand = "mazda"
+  m.carParams.flags = int(MazdaFlags.ANGLE_EPS)
+  msgs = [(t0, m)]
+  for i in range(50):
+    t = t0 + i * 100_000_000
+    cs = messaging.new_message("carState")
+    cs.carState.vEgo = 20.
+    sp = messaging.new_message("carStateSP")
+    eps = sp.carStateSP.zoompilot.angleEps
+    eps.firmwareBuild, eps.firmwareCalId = 0x15, 0xDEAD
+    if i >= 10:
+      eps.hasMeasurement = True
+      eps.coarseOffset, eps.coarseConf, eps.lagSample = -400 + (i >= 30) * 16, 500 + i, (i % 5) - 2
+      eps.absOkB, eps.fineBad = 1, int(i >= 40)
+      eps.passTimer = 0 if i < 12 else 6000 if i == 45 else 2000   # rc4: none before the first PASS page; one 4.8 ms pass
+    msgs += [(t, cs), (t, sp)]
+  write_qlog(roots / f"{route}--0", msgs)
+  assert drive_summary.step(10)
+  s = drive_summary.load(route)
+  want = {"coarse_fine_deg": [-0.125, 0.125, -0.125], "coarse_offset_deg": [-25.0, -24.0, -24.0], "conf_min": 510,
+          "abs_ok_share": 1.0, "fine_bad_share": 0.25, "lag16": [-2, 0, 2], "sas_invalid_share": 0.0,
+          "pass_timer_max_us": 4800.0, "pass_timer_p99_us": 4800.0}   # 38 samples: the 99th is the largest
+  assert s["meas"] == want
+  [rep] = reports("angle")
+  assert rep["body"]["meas"] == want
+
+
+def test_an_angle_drive_without_v6_fields():
+  """A drive before V6 (or before the EPS sent any of it): the four V6 keys are None."""
+  from openpilot.sunnypilot.zoomlink.angle_report import Angle
+  from openpilot.sunnypilot.zoomlink.feature import Drive
+  s = Angle(Drive()).summary()
+  assert (s["pass_timer_peak_us"], s["eps_limit"], s["speed_check"], s["wheel_rate"]) == (None, None, None, None)
+
+
+def test_an_angle_drive_reports_v6_limits(roots):
+  """A V6 drive (build 0x16): LIMIT pages from 1 s in (RAISED from 2 s, a ZONE burst, set 5 then 8), the EPS speed check
+  on every sample from 0.5 s, two wheel-rate excursions, a pass-timer peak only the ignition max carries. The report has
+  the carstate's counts (the largest), the shares over the samples with a page, and the ranges."""
+  from opendbc.car.mazda.values import MazdaFlags
+  from openpilot.cereal import messaging
+  from openpilot.sunnypilot.zoomlink import drive_summary
+  route = "00000038--abcdef0123"
+  segment(roots, route, 0)
+  t0 = 10**12
+  m = messaging.new_message("carParams")
+  m.carParams.brand = "mazda"
+  m.carParams.flags = int(MazdaFlags.ANGLE_EPS)
+  msgs = [(t0, m)]
+  for i in range(50):
+    t = t0 + i * 100_000_000
+    cs = messaging.new_message("carState")
+    cs.carState.vEgo = 20.
+    sp = messaging.new_message("carStateSP")
+    eps = sp.carStateSP.zoompilot.angleEps
+    eps.firmwareBuild, eps.firmwareCalId = 0x16, 0x6222
+    eps.passTimerMax = 0 if i < 5 else 3000 if i < 20 else 5100
+    if i >= 10:
+      eps.hasLimit = True
+      eps.limitSetId = 5 if i < 40 else 8
+      eps.limitEnvK = 512 if i < 30 else 128
+      eps.limitFlags = (0x01 if i >= 20 else 0) | 0x02 | (0x04 | 0x20 if 30 <= i < 33 else 0)
+      eps.limitPages, eps.zonePages, eps.flagPagesHandsOff = 2 * (i - 9), min(max(i - 29, 0), 3), min(max(i - 29, 0), 1)
+      eps.appliedLimit, eps.appliedSlew = (1951, 1414) if i >= 20 else (1250, 909)
+    if i >= 5:
+      eps.hasSpeedCheck = True
+      eps.epsSpeedDiff, eps.epsSpeedDiffMax = (0.5 if i % 2 else -1.0), 1.5
+    eps.wheelRateExcursions, eps.wheelRateExcursionsHandsOff = (0 if i < 25 else 1 if i < 35 else 2), 0
+    eps.wheelRateRatioMax = 0. if i < 3 else 0.8 if i < 25 else 1.42
+    eps.wheelRateStopExcursionsHandsOff = 0 if i < 30 else 1
+    eps.ceilingOverFrames, eps.ceilingOverMax = (0, 0) if i < 40 else (i - 39, 2)
+    msgs += [(t, cs), (t, sp)]
+  write_qlog(roots / f"{route}--0", msgs)
+  assert drive_summary.step(10)
+  s = drive_summary.load(route)
+  want_limit = {"pages": 80, "zone_pages": 3, "twin_pages": 0, "rate_pages": 0, "flag_pages_hands_off": 1, "set_ids": [5, 8],
+                "env_k": [128, 512], "rel_x_max": 2, "raised_share": 0.75, "c6_ok_share": 1.0,
+                "applied_limit_u": [1250, 1951], "applied_slew": [909, 1414], "ceiling_over": {"frames": 10, "max_steps": 2}}
+  want = {"pass_timer_peak_us": 4080.0, "eps_limit": want_limit, "speed_check": {"diff_kph": [-1.0, 0.5, 0.5], "abs_max_kph": 1.5},
+          "wheel_rate": {"excursions": 2, "hands_off": 0, "ratio_max": 1.42, "stop_hands_off": 1}}
+  assert {k: s[k] for k in want} == want
+  [rep] = reports("angle")
+  assert {k: rep["body"][k] for k in want} == want
+
+
 def test_a_feature_version_rise_rereads_only_the_drives_it_claims(roots, mazda_features):
   """Summaries from before versions: angle and lateral are new, so each drive's first qlog is read up to carParams.
   A Toyota is claimed by neither and keeps its counts; the Mazda is reread for lateral and, since race 2 counts the

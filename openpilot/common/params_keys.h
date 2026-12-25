@@ -1195,7 +1195,12 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LeadForecastRadar", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"LiveTorqueCarParams", {PERSISTENT, BYTES}},  // the CarParams LiveTorqueParameters was written under (torqued keys its restore on it)
     {"MazdaEpsAngleMode", {PERSISTENT | BACKUP, BOOL, "1"}},  // angle EPS: steer by angle (1) or by torque as on stock (0), read at car start
-    {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1), read at car start
+    // How longitudinal takes a Mazda, read at car start (opendbc sunnypilot/car/mazda/long_mode.py)
+    {"MazdaAlphaLong", {PERSISTENT | BACKUP, INT}},  // a radar race platform held on the alpha long interface: 1 set up so before, 2 the race failed here; unset until params_migration has looked
+    {"MazdaRaceTrial", {PERSISTENT, JSON}},  // the car's first drives under the radar race: distance and races lost (race_trial.py)
+    {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1)
+    {"MazdaAngleEpsOff", {CLEAR_ON_IGNITION_ON, BOOL}},  // the angle EPS V6 is done steering until the car is switched off (angle_eps_off.py)
+    {"MazdaStockCruise", {PERSISTENT | BACKUP, BOOL, "0"}},  // a radar race platform: the car's own MRCC instead of openpilot longitudinal
     // Mazda's parked radar race test from the developer page (sunnypilot/system/race_probe): the page's command and
     // heartbeat, raceprobed's status, a run in progress (pandad: Mazda's probe mode offroad; hardwared: no onroad),
     // and the last result
@@ -1209,7 +1214,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"TorqueControlTuneBig", {PERSISTENT | BACKUP, FLOAT, "1.0"}},  // big-model tune
 
     // Accelerators: what runs the large model. See sunnypilot/jetlink_adapter/.
-    // a comma that has seen a chestnut downloads its big model through the model manager (models/manager.py)
+    // Fork keeps ChestnutSeen: hardwared_ext latches it and models/manager.py reads it when a chestnut is fitted.
     {"ChestnutSeen", {PERSISTENT, BOOL}},
     {"Offroad_ChestnutModelDownloading", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_ChestnutModelMissing", {CLEAR_ON_MANAGER_START, JSON}},

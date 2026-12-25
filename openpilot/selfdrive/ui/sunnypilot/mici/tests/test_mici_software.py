@@ -16,6 +16,7 @@ os.environ.setdefault("SCALE", "1")
 
 from openpilot.selfdrive.ui.sunnypilot.tests import helpers
 SHARED_FIXTURE_MODULES = ('openpilot.selfdrive.ui.sunnypilot.tests.helpers',)
+from openpilot.common.parameterized import parameterized
 from openpilot.common.test import OpenpilotTestCase
 
 
@@ -34,6 +35,7 @@ def render(widget):
 
 
 class TestMiciSoftwareTests(OpenpilotTestCase):
+  SHARED_FIXTURE_MODULES = ('openpilot.selfdrive.ui.sunnypilot.tests.helpers',)
 
   def test_the_panel_swaps_in_the_button_and_the_branch_button_follows(self, gui, updater_params):
     from openpilot.selfdrive.ui.mici.layouts.settings.software import CheckUpdateButton, TargetBranchButton
@@ -62,3 +64,19 @@ class TestMiciSoftwareTests(OpenpilotTestCase):
     with mock.patch("openpilot.selfdrive.ui.mici.layouts.settings.software.system_time_valid", return_value=True):
       btn._handle_mouse_release(None)
     assert signalled == [CheckUpdateButtonSP.DOWNLOAD_UPDATE]
+
+  @parameterized.expand([False, True], names=('needed',))
+  def test_an_uninstall_says_first_that_it_deletes_the_eps_backup(self, gui, monkeypatch, needed):
+    from openpilot.selfdrive.ui.mici.layouts.settings.device.device_layout import EngagedConfirmationButton
+    from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+    from openpilot.selfdrive.ui.sunnypilot.mici.layouts import software
+    monkeypatch.setattr(software, "needs_its_backup", lambda: needed)
+    pushed = []
+    monkeypatch.setattr(gui, "push_widget", pushed.append)
+    button = next(i for i in software.SoftwareLayoutSP()._scroller.items if isinstance(i, EngagedConfirmationButton))
+    button._click_callback()
+    assert [type(w) for w in pushed] == [BigConfirmationDialog] + ([BigDialog] if needed else []), "the slider is under the warning"
+    if needed:
+      drawn = helpers.Drawn(monkeypatch)
+      render(pushed[1])
+      assert drawn.wrong(lambda: render(pushed[1]), ["restore stock first", "uninstalling deletes\nyour EPS backup"], (0, 0, 536, 240)) == []

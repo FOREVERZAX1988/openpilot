@@ -140,18 +140,19 @@ def _install_params_stub():
   import re
   src = (REPO_ROOT / "openpilot/common/params.py").read_text(encoding="utf-8")
   if "class ParamKeyFlag" not in params_mod.__dict__:
+    # Keep in sync with openpilot/common/params.py (native libparams is unavailable on Windows).
     class ParamKeyFlag(enum.IntFlag):
-      PERSISTENT = 1
-      BACKUP = 2
-      CLEAR_ON_MANAGER_START = 4
-      CLEAR_ON_PANDA_DISCONNECT = 8
-      CLEAR_ON_IGNITION_ON = 16
-      CLEAR_ON_IGNITION_OFF = 32
-      DONT_LOG = 64
-      HIDDEN = 128
+      PERSISTENT = 0x02
+      CLEAR_ON_MANAGER_START = 0x04
+      CLEAR_ON_ONROAD_TRANSITION = 0x08
+      CLEAR_ON_OFFROAD_TRANSITION = 0x10
+      DEVELOPMENT_ONLY = 0x40
+      CLEAR_ON_IGNITION_ON = 0x80
+      BACKUP = 0x100
+      ALL = 0xFFFFFFFF
     params_mod.ParamKeyFlag = ParamKeyFlag
   if "class ParamKeyType" not in params_mod.__dict__:
-    params_mod.ParamKeyType = enum.IntEnum("ParamKeyType", "PERSISTENT BACKUP CLEAR_ON_MANAGER_START")
+    params_mod.ParamKeyType = enum.IntEnum("ParamKeyType", "STRING BOOL INT FLOAT TIME JSON BYTES")
   if "class UnknownKeyName" not in params_mod.__dict__:
     params_mod.UnknownKeyName = type("UnknownKeyName", (Exception,), {})
   if not hasattr(params_mod, "ensure_bytes"):

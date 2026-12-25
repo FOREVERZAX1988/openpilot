@@ -9,6 +9,18 @@ sections:
   title: Alpha 纵向控制
   description: ''
   items:
+  - key: MazdaStockCruise
+    widget: toggle
+    needs_onroad_cycle: true
+    title: 使用原厂巡航 (MRCC)
+    description: '关闭：由 zoompilot 控制油门和刹车，雷达与车辆自动紧急制动保持开启。
+      开启：由原厂雷达巡航控制油门和刹车，zoompilot 仍负责转向。仅在未接管时生效。'
+    visibility:
+    - type: capability
+      field: mazda_stock_cruise_offered
+      equals: true
+    enablement:
+    - $ref: '#/macros/not_engaged'
   - key: AlphaLongitudinalEnabled
     widget: toggle
     needs_onroad_cycle: true
@@ -24,13 +36,12 @@ sections:
   - key: MazdaRadarMode
     widget: multiple_button
     title: Radar Method
-    description: 'Radar Disabled: the default, tested method. Vision only. Radar Active: keeps the radar on for leads. Beta, less
-      tested. Changes only while the car is off.'
+    description: '雷达关闭：默认且已验证的方式，仅使用视觉。雷达开启：保留雷达用于前车跟车，尚未在所有车型上验证。仅在车辆熄火时生效。'
     options:
     - value: 0
       label: Radar Disabled (default)
     - value: 1
-      label: Radar Active (BETA)
+      label: Radar Active
     visibility:
     - type: capability
       field: mazda_race_offered

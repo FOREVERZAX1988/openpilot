@@ -43,6 +43,7 @@ from openpilot.sunnypilot.selfdrive.car.intelligent_cruise_button_management.con
 from openpilot.sunnypilot.selfdrive.selfdrived.button_state_tracker import ButtonStateTracker
 from openpilot.sunnypilot.selfdrive.selfdrived.blindspot_alert import blindspot_alert
 from openpilot.sunnypilot.selfdrive.selfdrived.events import EventsSP
+from openpilot.sunnypilot.selfdrive.selfdrived.events_zp import EngagementEvents
 from openpilot.sunnypilot.selfdrive.selfdrived.model_events import ModelEventsSP
 from openpilot.sunnypilot.selfdrive.controls.lib.radar_only_warning import RadarOnlyWarning
 from openpilot.sunnypilot.carrot.radar_motion.cutin_alert import (
@@ -338,6 +339,7 @@ class SelfdriveD:
     self._nav_hd_prev = False           # last seen probe workMode (HD flag)
     self._nav_downgrade_alerted = False # navLaneDowngrade fired for the current HD spell
     self.nav_lane_coordination_enabled = False
+    self.engagement_events = EngagementEvents(self.events, self.events_sp)
     self.events_sp_prev = []
 
     self.mads = ModularAssistiveDrivingSystem(self)
@@ -1036,7 +1038,7 @@ class SelfdriveD:
     ss.enabled = self.enabled
     ss.active = self.active
     ss.state = self.state_machine.state
-    ss.engageable = not self.events.contains(ET.NO_ENTRY)
+    ss.engageable = not self.engagement_events.contains(ET.NO_ENTRY)
     ss.personality = self.personality
 
     ss.alertText1 = self.AM.current_alert.alert_text_1
@@ -1122,7 +1124,7 @@ class SelfdriveD:
     if self.impact_dashcam.committed:
       self.events.add(EventName.impactDashcamReboot)
     if not self.CP.passive and self.initialized:
-      self.enabled, self.active = self.state_machine.update(self.events)
+      self.enabled, self.active = self.state_machine.update(self.engagement_events)
     if not self.CP.notCar:
       self.mads.update(CS)
     self.update_alerts(CS)
