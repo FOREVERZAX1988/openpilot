@@ -800,7 +800,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // Carrot navigation deceleration for a point ahead: ATC turn speed, the curve
     // speed table, and the route-curvature speed. Folds into SmartCruiseControlMap
     // (which must ALSO be on for it to actuate, same as the congestion cap).
-    {"CarrotMapDecelEnabled", {PERSISTENT | BACKUP, BOOL, "0", std::nullopt, 2, SETTINGS_ADVANCED}},
+    {"CarrotMapDecelEnabled", {PERSISTENT | BACKUP, BOOL, "1", std::nullopt, 2, SETTINGS_ADVANCED}},  // default ON: carrot navigation deceleration out-of-the-box (user request)
     // One-shot: the first time Carrot navigation is enabled, its map-deceleration
     // sub-features (congestion / map-decel / Amap curve) are seeded ON so the user
     // does not have to find three more switches. Each stays independently offable
@@ -913,6 +913,64 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AutoTurnControlSpeedTurn", {PERSISTENT | BACKUP, INT, "20"}},
     {"AutoTurnControlTurnEnd", {PERSISTENT | BACKUP, INT, "6"}},
     {"AutoTurnMapChange", {PERSISTENT | BACKUP, BOOL, "0"}},
+    // stage 3: cp-only carrot navi/tuning params (ATC_VNAVI / VNAVI groups and
+    // carrot cruise/vehicle knobs). Type/flags/defaults copied verbatim from cp;
+    // consumers land in stages 1-2.
+    {"VehicleNaviCurveControl", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviCurveMppControl", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviRampCurveControl", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviCurveSpeedFactor", {PERSISTENT, INT, "100"}},
+    {"VehicleNaviCurveCtrlEnd", {PERSISTENT, INT, "3"}},
+    {"VehicleNaviJunctionAssist", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviRouteDrive", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcSeparateSettings", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcMode", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviAtcTurnSpeed", {PERSISTENT, INT, "20"}},
+    {"VehicleNaviAtcHighwaySpeed", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviAtcTurnEnd", {PERSISTENT, INT, "6"}},
+    {"VehicleNaviAtcMapChange", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcRightLaneChange", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviDecelCancel", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviDecelCancelBox", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelMobileZone", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelBump", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelUnknown", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviDecelCancelEarlyWarning", {PERSISTENT, BOOL, "0"}},
+    {"CarrotCruiseMode", {PERSISTENT, INT, "0"}},
+    {"ParallaxLaneAssist", {PERSISTENT, BOOL, "1"}},
+    {"UseHiPass", {PERSISTENT, BOOL, "0"}},
+    {"CcncClusterDisplay", {PERSISTENT, INT, "0"}},
+    {"CcncTrafficBackground", {PERSISTENT, INT, "0"}},
+    {"CommaPedalEnabled", {PERSISTENT, INT, "0"}},
+    {"ModelVSignalDecel", {PERSISTENT, BOOL, "0"}},
+    {"NNFF", {PERSISTENT, INT, "0"}},
+    {"CanfdBlinkerKick", {PERSISTENT, BOOL, "0"}},
+    {"CanfdBlinkerKickMode", {PERSISTENT, INT, "1"}},
+    {"TeslaAutoSpeedLimit", {PERSISTENT, BOOL, "0"}},
+    {"TeslaCanTrafficStop", {PERSISTENT, BOOL, "0"}},
+    // cp carrot tuning keys still referenced by carrot_settings.json's menu/params
+    // (dropped_undeclared must stay 0); defaults copied from cp.
+    {"CruiseButtonTest1", {PERSISTENT, INT, "8"}},
+    {"CruiseButtonTest2", {PERSISTENT, INT, "30"}},
+    {"CruiseButtonTest3", {PERSISTENT, INT, "1"}},
+    {"CruiseCoastingPercent", {PERSISTENT, INT, "0"}},
+    {"CarrotCruiseDecel", {PERSISTENT, INT, "-1"}},
+    {"CarrotCruiseAtcDecel", {PERSISTENT, INT, "-1"}},
+    {"AChangeCostStarting", {PERSISTENT, INT, "10"}},
+    {"SpeedTFFactor", {PERSISTENT, INT, "10"}},
+    {"CustomSteerMax", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaUp", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaDown", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaUpLC", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaDownLC", {PERSISTENT, INT, "0"}},
+    {"DisableMinSteerSpeed", {PERSISTENT, INT, "0"}},
+    {"MaxAngleFrames", {PERSISTENT, INT, "89"}},
+    {"MaxTimeOffroadMin", {PERSISTENT, INT, "60"}},
+    {"HDPuse", {PERSISTENT, INT, "0"}},
+    {"CanfdDebug", {PERSISTENT, INT, "0"}},
+    {"HyundaiCanfdClusterDirectTx", {PERSISTENT, BOOL, "0"}},
+    {"IsLdwsCar", {PERSISTENT, INT, "0"}},
+    {"HardwareC3xLite", {PERSISTENT, INT, "0"}},
     {"AutoNaviSpeedCtrlEnd", {PERSISTENT | BACKUP, INT, "6"}},
     {"VehicleNaviCanControl", {PERSISTENT | BACKUP, INT, "0"}},
     {"VehicleNaviSchoolZoneControl", {PERSISTENT | BACKUP, BOOL, "0"}},
