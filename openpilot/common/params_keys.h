@@ -609,7 +609,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
 
     {"ImuCalibrationEnabled", {PERSISTENT, BOOL}},
     {"ImuCalibrationMatrix", {PERSISTENT, BYTES}},
-    {"ImuCalibrationRequested", {CLEAR_ON_MANAGER_START, BOOL}},
+    {"ImuCalibrationRequested", {PERSISTENT, BOOL}},
     {"ImuCalibrationStatus", {PERSISTENT, STRING}},
     {"HideFirehosePrompt", {PERSISTENT | BACKUP, BOOL, "0"}},
     // Longitudinal MPC tuning
@@ -959,7 +959,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ClusterNaviMapTheme", {PERSISTENT | BACKUP, INT, "1"}},
     {"ClusterNaviMapType", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterNaviMapFps", {PERSISTENT | BACKUP, INT, "1"}},
-    {"CarrotNaviHudMapProfile", {PERSISTENT | BACKUP, INT, "0"}},
+    {"CarrotNaviHudMapProfile", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"AutoNaviCountDownMode", {PERSISTENT | BACKUP, INT, "2"}},
     {"TurnSpeedControlMode", {PERSISTENT | BACKUP, INT, "1"}},
     {"MapTurnSpeedFactor", {PERSISTENT | BACKUP, INT, "100"}},
@@ -975,9 +975,9 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AutoDoForkDecalDist", {PERSISTENT | BACKUP, INT, "20"}},
     {"AutoDoForkBlinkerDistH", {PERSISTENT | BACKUP, INT, "30"}},
     {"AutoDoForkNavDistH", {PERSISTENT | BACKUP, INT, "50"}},
-    {"AutoUpRoadLimit", {PERSISTENT | BACKUP, INT, "0"}},
+    {"AutoUpRoadLimit", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"AutoUpRoadLimit40KMH", {PERSISTENT | BACKUP, INT, "15"}},
-    {"AutoUpHighwayRoadLimit", {PERSISTENT | BACKUP, INT, "0"}},
+    {"AutoUpHighwayRoadLimit", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"AutoUpHighwayRoadLimit40KMH", {PERSISTENT | BACKUP, INT, "15"}},
     {"RoadType", {PERSISTENT | BACKUP, INT, "-1"}},
     {"AutoForkDecalRateH", {PERSISTENT | BACKUP, INT, "80"}},
@@ -990,7 +990,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AutoCurveSpeedFactorH", {PERSISTENT | BACKUP, INT, "100"}},
     {"AutoCurveSpeedAggressivenessH", {PERSISTENT | BACKUP, INT, "100"}},
     {"SameSpiCamFilter", {PERSISTENT | BACKUP, BOOL, "1"}},
-    {"StockBlinkerCtrl", {PERSISTENT | BACKUP, INT, "0"}},
+    {"StockBlinkerCtrl", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"DynamicBlindRange", {PERSISTENT | BACKUP, INT, "0"}},
     {"DynamicBlindDistance", {PERSISTENT | BACKUP, INT, "0"}},
     {"DisableBlindSpot", {PERSISTENT | BACKUP, BOOL, "0"}},
@@ -1084,7 +1084,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LaneChangeSmoothing", {PERSISTENT | BACKUP, INT, "0"}},
 
     {"LaneLineCheck", {PERSISTENT | BACKUP, INT, "0"}},
-    {"OnnxBsdEnabled", {PERSISTENT | BACKUP, INT, "0"}},
+    {"OnnxBsdEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"OnnxBsdIntervalMs", {PERSISTENT | BACKUP, INT, "250"}},
     {"OnnxBsdSmoothingMs", {PERSISTENT | BACKUP, INT, "200"}},
     {"OnnxBsdThreshold", {PERSISTENT | BACKUP, INT, "94"}},
@@ -1124,8 +1124,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // followed. Default off: the veto list is the safety boundary.
     {"SlcLeadDropRelaxationEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     // Carrot vehicle / CAN / buttons tuning surface.
-    {"AutoGasSyncSpeed", {PERSISTENT | BACKUP, BOOL, "0"}},
-    {"CancelButtonMode", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"AutoGasSyncSpeed", {PERSISTENT | BACKUP, INT, "0"}},
+    {"CancelButtonMode", {PERSISTENT | BACKUP, INT, "0"}},
     {"LfaButtonMode", {PERSISTENT | BACKUP, INT, "0"}},
     // Carrot misc driving tuning surface.
     {"ApplyModelSpeed", {PERSISTENT | BACKUP, INT, "0"}},
@@ -1141,19 +1141,19 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"CarrotVisionActive", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},  // a viewer session is open
     {"ClusterHud", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"ClusterHudBrightness", {PERSISTENT | BACKUP, INT, "0"}},
-    {"ClusterHudCameraViewMode", {PERSISTENT | BACKUP, BOOL, "0"}},
-    {"ClusterHudCoreMode", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"ClusterHudCameraViewMode", {PERSISTENT | BACKUP, INT, "0"}},
+    {"ClusterHudCoreMode", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudDebug", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"ClusterHudEncoder", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudLiveFps", {PERSISTENT | BACKUP, INT, "1"}},
     {"ClusterHudMirror", {PERSISTENT | BACKUP, BOOL, "0"}},
-    {"ClusterHudOrientation", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"ClusterHudOrientation", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudPanelLayout", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudPriority", {PERSISTENT | BACKUP, INT, "10"}},
     {"ClusterHudRadarDisplay", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"ClusterHudRadarInfo", {PERSISTENT | BACKUP, INT, "4"}},
-    {"ClusterHudRadarSourceColor", {PERSISTENT | BACKUP, INT, "0"}},
-    {"ClusterHudScreenMode", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"ClusterHudRadarSourceColor", {PERSISTENT | BACKUP, BOOL, "0"}},
+    {"ClusterHudScreenMode", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudTheme", {PERSISTENT | BACKUP, INT, "0"}},
     {"ClusterHudConnected", {CLEAR_ON_MANAGER_START, BOOL}},  // a USB cluster display is attached (carrot cluster autorun)
     {"UsbGpuPresent", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL}},
@@ -1198,7 +1198,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ShowPathEnd", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"ShowPathMode", {PERSISTENT | BACKUP, INT, "9"}},
     {"ShowPathModeLane", {PERSISTENT | BACKUP, INT, "11"}},
-    {"ShowPlotMode", {PERSISTENT | BACKUP, INT, "0"}},
+    {"ShowPlotMode", {PERSISTENT | BACKUP, BOOL, "0"}},
     // A 0-3 level, not a switch: 0 = off, 1 = speed only, 2 = speed + distance, 3 = every
     // measured point. Declared BOOL until now, which made the level >1 writes in ui_state
     // and the settings page fail the store's type check; every reader already used get_int.
@@ -1324,4 +1324,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NNFFModelName", {PERSISTENT | BACKUP, STRING}},  // StarPilot NNFF model name shown in the UI border; was read by carrot_param_cache without being registered, which raises UnknownKeyName on device
     {"WebPushVapid", {PERSISTENT | BACKUP, JSON}},
     {"LaneCenterAssistDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Lane Center Assist turned on once when it became default (params_migration_zp.py)
+
+    // sunnyconf (WiFi config daemon — vendored at sunnyconf/, pairs with the sunnyconf Android app)
+    {"SunnyconfPairingCode", {PERSISTENT | DONT_LOG, STRING}},
 };

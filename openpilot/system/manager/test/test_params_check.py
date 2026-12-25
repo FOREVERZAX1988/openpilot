@@ -49,7 +49,12 @@ class TestParamsCheckTests(OpenpilotTestCase):
     header.write_text(SOURCE, encoding='utf-8')
     monkeypatch.setattr(params_check, 'PARAMS_HEADER', header)
     keys = [b'Existing']
-    native = SimpleNamespace(Params=lambda: SimpleNamespace(all_keys=lambda: keys))
+    types = {
+      b'Existing': SimpleNamespace(name='BOOL'),
+      b'AutoNaviSpeedBumpEndDistance': SimpleNamespace(name='INT'),
+    }
+    native = SimpleNamespace(Params=lambda: SimpleNamespace(
+      all_keys=lambda: keys, get_type=lambda key: types[key]))
     monkeypatch.setitem(sys.modules, 'openpilot.common.params', native)
     assert params_check.main() == 1
     keys.append(b'AutoNaviSpeedBumpEndDistance')

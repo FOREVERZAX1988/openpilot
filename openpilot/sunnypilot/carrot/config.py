@@ -189,6 +189,10 @@ _DEFAULT_NAV_PARAMS: dict[str, Any] = {
   "MuteSeatbelt": 0,
   "MyDrivingMode": 3,
   "MyDrivingModeAuto": 0,
+  # CP-only master switch for the ONNX blind-spot model, already registered in
+  # params_keys.h and exposed on every UI; mirrored here so the settings catalog
+  # carries it alongside the other OnnxBsd* tuning knobs.
+  "OnnxBsdEnabled": 0,
   "OnnxBsdIntervalMs": 250,
   "OnnxBsdSmoothingMs": 200,
   "OnnxBsdThreshold": 94,

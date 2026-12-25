@@ -1137,6 +1137,10 @@ class CarrotManager:
     source_label, source_color = deceleration_source_presentation(desired_source)
     cm.desiredSourceLabel = source_label
     cm.desiredSourceColor = int(source_color)
+    # Route/TBT ownership, not merely "a navigation feed is alive": KISA's
+    # speed-only stream counts for external_navigation_active but must not set
+    # this. Mirrors cp carrot_serv.py:2198. navd and cruise.py consume it.
+    cm.externalRouteActive = bool(self._carrot_serv._external_route_connected())
     cm.carrotCmdIndex = _safe_int(raw.get("carrotCmdIndex"), 0)
     cm.carrotCmd = _safe_str(raw.get("carrotCmd"), "")
     cm.carrotArg = _safe_str(raw.get("carrotArg"), "")

@@ -67,6 +67,36 @@ CAR_STATE_CARROT_FIELDS = {
 }
 
 
+# CarrotManSP's ordinal space is append-only. A prior audit suggested @75 for
+# externalRouteActive, but @75 is already curveDist, so the field had to be
+# appended at @83. Pin the whole map: renumbering any earlier field silently
+# changes the meaning of logged values rather than failing to load.
+CARROT_MAN_ORDINAL_LOCK = {
+  "activeCarrot": 0, "nRoadLimitSpeed": 1, "remote": 2, "xSpdType": 3,
+  "xSpdLimit": 4, "xSpdDist": 5, "xSpdCountDown": 6, "xTurnInfo": 7,
+  "xDistToTurn": 8, "xTurnCountDown": 9, "atcType": 10, "vTurnSpeed": 11,
+  "szPosRoadName": 12, "szTBTMainText": 13, "desiredSpeed": 14, "desiredSource": 15,
+  "carrotCmdIndex": 16, "carrotCmd": 17, "carrotArg": 18, "xPosLat": 19,
+  "xPosLon": 20, "xPosAngle": 21, "xPosSpeed": 22, "trafficState": 23,
+  "nGoPosDist": 24, "nGoPosTime": 25, "szSdiDescr": 26, "naviPaths": 27,
+  "leftSec": 28, "xDistToTurnNav": 29, "xDistToTurnNavLast": 30, "xDistToTurnMax": 31,
+  "xDistToTurnMaxCnt": 32, "xLeftTurnSec": 33, "roadCate": 34, "extBlinker": 35,
+  "extState": 36, "leftBlind": 37, "rightBlind": 38, "trafficCountdown": 39,
+  "szGoalName": 40, "szTBTMainTextNext": 41, "szNearDirName": 42, "nSdiSection": 43,
+  "gpsSpeed": 44, "epochTime": 45, "timezone": 46, "nTBTNextRoadWidth": 47,
+  "goalPosX": 48, "goalPosY": 49, "vehicleNaviActive": 50, "vehicleNaviSpeed": 51,
+  "vehicleNaviSectionActive": 52, "vehicleNaviAvailable": 53, "sapaName": 54, "sapaDist": 55,
+  "sapaType": 56, "sapaCnt": 57, "tmcTotalDistance": 58, "tmcResidualDistance": 59,
+  "tmcSegmentCount": 60, "tmcOverallStatus": 61, "navLaneGuide": 62, "tmcSegmentStatuses": 63,
+  "tmcSegmentDistances": 64, "navLaneGuideCnt": 65, "amapLeftBlind": 66, "amapRightBlind": 67,
+  "atcSpeed": 68, "atcDist": 69, "vTurnSpeedMs": 70, "routeSpeed": 71, "routeDist": 72,
+  "desiredSourceLabel": 73, "desiredSourceColor": 74, "curveDist": 75,
+  "xSectionActive": 76, "xSectionLimitKph": 77, "xSectionAllowanceKph": 78,
+  "positionFixMonoTime": 79, "positionMonoTime": 80, "positionSource": 81,
+  "positionHeadingValid": 82, "externalRouteActive": 83,
+}
+
+
 def _struct_ids(path: str) -> dict[str, str]:
   """Map struct name -> declared capnp ID for every struct in the schema."""
   with open(path, encoding="utf-8") as f:
@@ -128,6 +158,26 @@ class TestCapnpStructIdsAreUnique(unittest.TestCase):
     carrot_names = {"CarrotMan", "CarrotNaviState", "CarrotNaviMedia"}
     present = carrot_names & set(_struct_ids(CUSTOM_CAPNP))
     self.assertFalse(present, f"carrot struct(s) copied with their original ID: {sorted(present)}")
+
+
+class TestCarrotManOrdinalAppends(unittest.TestCase):
+  def test_external_route_active_is_appended_at_83(self):
+    ordinals = _struct_field_ordinals(CUSTOM_CAPNP, "CarrotManSP")
+    self.assertEqual(ordinals.get("externalRouteActive"), 83,
+                     "externalRouteActive must append at @83; @75 is curveDist")
+
+  def test_no_earlier_carrot_man_ordinal_changed(self):
+    ordinals = _struct_field_ordinals(CUSTOM_CAPNP, "CarrotManSP")
+    self.assertEqual(ordinals, CARROT_MAN_ORDINAL_LOCK,
+                     "CarrotManSP ordinals changed; append only, never renumber or reuse")
+
+  def test_no_duplicate_carrot_man_ordinals(self):
+    ordinals = _struct_field_ordinals(CUSTOM_CAPNP, "CarrotManSP")
+    seen: dict[int, str] = {}
+    for name, ordinal in ordinals.items():
+      if ordinal in seen:
+        self.fail(f"CarrotManSP fields {name} and {seen[ordinal]} share ordinal @{ordinal}")
+      seen[ordinal] = name
 
 
 class TestCarStateOrdinalAppends(unittest.TestCase):

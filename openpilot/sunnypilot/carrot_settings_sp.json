@@ -723,6 +723,7 @@
         "LoudBlindspotAlertMuteAtStandstill",
         "LoudBlindspotAlertWhenDisengaged",
         "NewLaneWidthDiff",
+        "OnnxBsdEnabled",
         "RelaxedFollow",
         "RelaxedJerkAcceleration",
         "SameSpiCamFilter",
@@ -1162,6 +1163,7 @@
         "DongleId",
         "HardwareSerial",
         "UseKonikServer",
+        "SunnyconfPairingCode",
         "DoReboot"
        ]
       },
@@ -1231,6 +1233,7 @@
         "CarrotNaviV2Enabled",
         "CarrotAtcBlinkerEnabled",
         "CarrotNavCruiseSpeedEnabled",
+        "NavLaneGuideEnabled",
         "HapticFeedbackWhenSpeedCamera",
         "CarrotNaviDebug"
        ]
@@ -1349,9 +1352,9 @@
         "ToyotaEnforceStockLongitudinal",
         "ToyotaStopAndGoHack",
         "ToyotaAutoHold",
-        "ToyotaEnhancedBsm",
         "ToyotaTSS2Long",
         "ToyotaDriveMode",
+        "ToyotaEnhancedBsm",
         "ToyotaTSS2Smooth",
         "AlphaLongitudinalEnabled",
         "OnroadCycleRequested",
@@ -5191,7 +5194,7 @@
    "ctitle": "高速公路限速自动提升",
    "cdescr": "高速上低于 60 km/h 的限速自动上调（0 = 关）。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -5222,7 +5225,7 @@
    "ctitle": "自动提升道路限速",
    "cdescr": "普通道路低于 60 km/h 的限速自动上调（0 = 关）。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -5437,7 +5440,7 @@
    "ctitle": "仪表地图配置",
    "cdescr": "启用外接仪表地图 HUD 的 profile 叠加。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -5577,7 +5580,7 @@
    "ctitle": "仪表 HUD 核心模式",
    "cdescr": "仪表 HUD 渲染的 CPU 核心绑定模式。",
    "default": 0,
-   "type": "bool",
+   "type": "int",
    "min": 0,
    "max": 10
   },
@@ -5749,6 +5752,20 @@
   },
   {
    "group": "sunnypilot",
+   "name": "OnnxBsdEnabled",
+   "title": "ONNX Blind Spot Detection",
+   "descr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
+   "egroup": "MISC",
+   "etitle": "ONNX Blind Spot Detection",
+   "edescr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
+   "cgroup": "sunnypilot",
+   "ctitle": "ONNX 盲区检测",
+   "cdescr": "在摄像头画面上运行 ONNX 盲区模型，并在 UI 中报告侧方障碍物。关闭时卸载模型并释放内存；下方门限设置将不起作用。",
+   "default": 0,
+   "type": "bool"
+  },
+  {
+   "group": "sunnypilot",
    "name": "RelaxedFollow",
    "title": "Relaxed Follow",
    "descr": "sunnypilot",
@@ -5893,7 +5910,7 @@
    "ctitle": "原厂转向灯控制",
    "cdescr": "转向灯交由原厂车身控制器管理。",
    "default": 0,
-   "type": "int"
+   "type": "bool"
   },
   {
    "group": "sunnypilot",
@@ -6337,20 +6354,6 @@
    "cdescr": "允许手机 App 的车道引导箭头封锁向非引导车道的变道，只会增加封锁。",
    "default": false,
    "type": "bool"
-  },
-  {
-   "group": "carrot_tuning",
-   "name": "OnnxBsdEnabled",
-   "title": "ONNX Blind Spot Detection",
-   "descr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
-   "egroup": "CARROT_TUNING",
-   "etitle": "ONNX Blind Spot Detection",
-   "edescr": "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect.",
-   "cgroup": "Carrot 调校",
-   "ctitle": "ONNX 盲区检测",
-   "cdescr": "在摄像头画面上运行 ONNX 盲区模型，并在 UI 中报告侧方障碍物。关闭时卸载模型并释放内存；下方门限设置将不起作用。",
-   "default": 0,
-   "type": "int"
   },
   {
    "group": "cruise",
@@ -7029,6 +7032,20 @@
   },
   {
    "group": "device",
+   "name": "SunnyconfPairingCode",
+   "title": "Sunnyconf Pairing Code",
+   "descr": "sunnypilot",
+   "egroup": "DEVICE",
+   "etitle": "Sunnyconf Pairing Code",
+   "edescr": "sunnypilot",
+   "cgroup": "设备",
+   "ctitle": "Sunnyconf Pairing Code",
+   "cdescr": "sunnypilot",
+   "default": "",
+   "type": "str"
+  },
+  {
+   "group": "device",
    "name": "DoReboot",
    "title": "Do Reboot",
    "descr": "Reboot the comma device (action).",
@@ -7308,7 +7325,7 @@
    "edescr": "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads.",
    "cgroup": "模型选择",
    "ctitle": "大模型转向平滑",
-   "cdescr": "Gives big models the small models' steering smoothing. Can calm small side-to-side wiggles on straight roads.",
+   "cdescr": "为大模型提供小模型的转向平滑，可缓解直路上小幅的左右摆动。",
    "default": true,
    "type": "bool",
    "options": {
@@ -7481,6 +7498,20 @@
    "cgroup": "导航",
    "ctitle": "导航巡航速度",
    "cdescr": "使用导航建议速度限制巡航速度。",
+   "default": false,
+   "type": "bool"
+  },
+  {
+   "group": "navigation",
+   "name": "NavLaneGuideEnabled",
+   "title": "Show Lane Guidance",
+   "descr": "Display the per-lane turn arrow band below the navigation card while navigation is active.",
+   "egroup": "NAVIGATION",
+   "etitle": "Show Lane Guidance",
+   "edescr": "Display the per-lane turn arrow band below the navigation card while navigation is active.",
+   "cgroup": "导航",
+   "ctitle": "显示车道引导",
+   "cdescr": "导航激活时，在导航卡片下方显示分车道转向箭头带。",
    "default": false,
    "type": "bool"
   },
@@ -8305,20 +8336,6 @@
   },
   {
    "group": "vehicle",
-   "name": "ToyotaEnhancedBsm",
-   "title": "Toyota: Prius TSS2 BSM and some tssp",
-   "descr": "Enable enhanced blind-spot monitoring behavior for certain Prius TSS2 and TSS-P Toyotas.",
-   "egroup": "VEHICLE",
-   "etitle": "Toyota: Prius TSS2 BSM and some tssp",
-   "edescr": "Enable enhanced blind-spot monitoring behavior for certain Prius TSS2 and TSS-P Toyotas.",
-   "cgroup": "车辆",
-   "ctitle": "Toyota：Prius TSS2 BSM 及部分 TSS-P",
-   "cdescr": "为部分 Prius TSS2 和 TSS-P Toyota 车型启用增强盲区监测功能。",
-   "default": false,
-   "type": "bool"
-  },
-  {
-   "group": "vehicle",
    "name": "ToyotaTSS2Long",
    "title": "Toyota: custom longitudinal for TSS2",
    "descr": "Use a custom longitudinal tuning profile for TSS2 Toyota vehicles.",
@@ -8342,6 +8359,20 @@
    "cgroup": "车辆",
    "ctitle": "启用驾驶模式按钮联动",
    "cdescr": "将丰田驾驶模式按钮（ECO/NORMAL/SPORT）接入 sunnypilot 逻辑。",
+   "default": false,
+   "type": "bool"
+  },
+  {
+   "group": "vehicle",
+   "name": "ToyotaEnhancedBsm",
+   "title": "Enhanced Blind Spot Monitoring (Alpha)",
+   "descr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
+   "egroup": "VEHICLE",
+   "etitle": "Enhanced Blind Spot Monitoring (Alpha)",
+   "edescr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
+   "cgroup": "车辆",
+   "ctitle": "增强型盲区监测（Alpha）",
+   "cdescr": "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk.",
    "default": false,
    "type": "bool"
   },
@@ -8911,6 +8942,7 @@
    "LoudBlindspotAlertMuteAtStandstill",
    "LoudBlindspotAlertWhenDisengaged",
    "NewLaneWidthDiff",
+   "OnnxBsdEnabled",
    "RelaxedFollow",
    "RelaxedJerkAcceleration",
    "RoadType",
@@ -9059,12 +9091,11 @@
    "ModelManager_DownloadRef",
    "ModelManager_Favs",
    "NNFFMode",
+   "NavLaneGuideEnabled",
    "NeuralNetworkLateralControl",
    "OSMDownloadBounds",
    "OSMDownloadLocations",
    "OSMDownloadProgress",
-   "OnnxBsdEnabled",
-   "OnnxBsdEnabled",
    "OnroadCycleRequested",
    "OnroadScreenOffBrightness",
    "OnroadScreenOffTimer",
@@ -9104,6 +9135,7 @@
    "StandstillTimer",
    "SubaruStopAndGo",
    "SubaruStopAndGoManualParkingBrake",
+   "SunnyconfPairingCode",
    "SunnylinkDongleId",
    "SunnylinkEnabled",
    "TeslaCoopSteering",
@@ -9172,7 +9204,7 @@
    "visuals",
    "visuals_zp"
   ],
-  "labelled_by_sp_param_labels": 291,
-  "labelled_from_on_device_pages": 261
+  "labelled_by_sp_param_labels": 292,
+  "labelled_from_on_device_pages": 262
  }
 }

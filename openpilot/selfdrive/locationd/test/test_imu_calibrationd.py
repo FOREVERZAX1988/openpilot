@@ -1,5 +1,8 @@
 import math
+import re
 import time
+import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -721,3 +724,44 @@ class TestImuCalibrationd(OpenpilotTestCase):
 
     assert cal.state == CalibrationState.DYNAMIC_COLLECTING
     assert cal.status.yaw_std > MAX_YAW_STD
+
+
+class _FakeParams:
+  """Minimal Params stand-in mirroring real Params method signatures."""
+
+  def __init__(self, d=""):
+    self.values: dict[str, bytes] = {}
+
+  def get_bool(self, key, block=False):
+    return self.values.get(key, b"0") == b"1"
+
+  def put_bool(self, key, val, block=False):
+    self.values[key] = b"1" if val else b"0"
+
+  def remove(self, key):
+    self.values.pop(key, None)
+
+
+class TestImuCalibrationResetRequest(unittest.TestCase):
+  """A reset-calibration request must survive manager restart and trigger IMU calibration."""
+
+  def test_imu_calibration_requested_is_persistent(self):
+    header = (Path(__file__).resolve().parents[4] / "openpilot" / "common" / "params_keys.h").read_text(encoding="utf-8")
+    match = re.search(r'^\s*\{[ ]*"ImuCalibrationRequested"[ ]*,[ ]*\{[ ]*([A-Z_ |]+),[ ]*(BOOL)', header, re.M)
+    assert match is not None, "ImuCalibrationRequested missing from params_keys.h"
+    assert match.group(1).strip() == "PERSISTENT", f"expected PERSISTENT, got {match.group(1).strip()}"
+    assert match.group(2) == "BOOL"
+
+  def test_check_request_drives_calibration_action(self):
+    params = _FakeParams()
+    cal = ImuCalibrator(params=params)
+    assert cal.check_request() is False
+    assert calibration_action(cal.state, cal.check_request()) is None
+
+    params.put_bool("ImuCalibrationRequested", True, block=True)
+    assert cal.check_request() is True
+    assert calibration_action(CalibrationState.IDLE, cal.check_request()) == "start"
+    assert calibration_action(CalibrationState.COMPLETED, cal.check_request()) == "start"
+
+    params.put_bool("ImuCalibrationRequested", False, block=True)
+    assert calibration_action(CalibrationState.STATIC_COLLECTING, cal.check_request()) == "cancel"

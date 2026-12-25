@@ -64,7 +64,7 @@ class CarrotNaviWebBridge:
       self._params = None
     try:
       if self._params is not None:
-        self._params.put_int_nonblocking("CarrotNaviHudMapProfile", 0)
+        self._params.put_bool_nonblocking("CarrotNaviHudMapProfile", False)
     except Exception:
       pass
 
@@ -131,9 +131,9 @@ class CarrotNaviWebBridge:
       self._hud_map_profile_clients = max(0, self._hud_map_profile_clients - 1)
     try:
       if self._params is not None:
-        self._params.put_int_nonblocking(
+        self._params.put_bool_nonblocking(
           "CarrotNaviHudMapProfile",
-          1 if self._hud_map_profile_clients > 0 else 0,
+          self._hud_map_profile_clients > 0,
         )
     except Exception:
       pass
@@ -189,7 +189,7 @@ class CarrotNaviWebBridge:
     self._hud_map_profile_clients = 0
     try:
       if self._params is not None:
-        self._params.put_int_nonblocking("CarrotNaviHudMapProfile", 0)
+        self._params.put_bool_nonblocking("CarrotNaviHudMapProfile", False)
     except Exception:
       pass
     self._clear_runtime_cache()

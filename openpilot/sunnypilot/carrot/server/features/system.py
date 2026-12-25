@@ -30,7 +30,10 @@ logger = logging.getLogger("openpilot.carrot.server.system")
 
 RUNTIME_KEY = web.AppKey("carrot_server_live_runtime")
 
-_CALIBRATION_KEYS = ("CalibrationParams", "LiveTorqueParameters", "LiveParameters", "LiveParametersV2", "LiveDelay")
+_CALIBRATION_KEYS = (
+  "CalibrationParams", "LiveTorqueParameters", "LiveParameters", "LiveParametersV2", "LiveDelay",
+  "ImuCalibrationMatrix", "ImuCalibrationStatus",
+)
 
 
 def _params():
@@ -145,6 +148,8 @@ async def api_recalibrate(request: web.Request) -> web.Response:
         removed.append(key)
       except Exception:
         pass
+    if params.get_bool("ImuCalibrationEnabled"):
+      params.put_bool("ImuCalibrationRequested", True, block=True)
     params.put_bool("OnroadCycleRequested", True)
     params.put_bool("DoReboot", True)
   except Exception as exc:

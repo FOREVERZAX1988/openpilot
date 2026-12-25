@@ -117,12 +117,26 @@ class SteeringLayoutMici(NavScroller):
     self._angle_mode.set_enabled(lambda: not ui_state.engaged)
     ui_state.add_engaged_transition_callback(self._angle_mode.refresh)
 
+    # Steer-ratio resolution knobs consumed by controlsd via
+    # steer_ratio.resolve_vehicle_model_steer_ratio: a custom ratio (0.1 units,
+    # used only when it resolves above 1.0) overrides, otherwise the live ratio
+    # is scaled by SteerRatioRate (percent).
+    self._steer_ratio_rate = BigParamOption(tr("steer ratio rate"), "SteerRatioRate",
+                                            min_value=30, max_value=200, value_change_step=5,
+                                            label_callback=lambda v: f"{v}%",
+                                            description=tr("Scales the live steering ratio, in percent. 100 keeps the vehicle's ratio."))
+    self._custom_steer_ratio = BigParamOption(tr("custom steer ratio"), "CustomSR",
+                                              min_value=0, max_value=300, value_change_step=5,
+                                              label_callback=lambda v: tr("Stock") if v == 0 else f"{v / 10.0:.1f}",
+                                              description=tr("Fixed steering ratio in 0.1 units (e.g. 130 = 13.0). Overrides the live " +
+                                                             "ratio when above 10. 0 uses the vehicle's ratio."))
+
     self._scroller.add_widgets([
       self._mads_settings_btn, self._lane_change_btn,
       self._blinker_settings_btn,
       self._torque_settings_btn, self._nnlc_toggle,
       self._steer_ratio_rate, self._custom_steer_ratio,
-      self._torque_settings_btn, self._nnlc_toggle, self._angle_mode,
+      self._angle_mode,
     ])
 
     self._mads_toggle = BigParamControlSP(tr("steer without cruise"), "Mads",

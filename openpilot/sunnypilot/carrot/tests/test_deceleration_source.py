@@ -24,6 +24,7 @@ from openpilot.sunnypilot.carrot.deceleration_source import (
   deceleration_source_presentation,
   external_navigation_connected,
   is_vehicle_navigation_source,
+  maneuver_presentation,
   navigation_status_presentation,
 )
 
@@ -33,7 +34,7 @@ from openpilot.sunnypilot.carrot.deceleration_source import (
 # check at the bottom reads the real list out of carrot_serv.
 PUBLISHED_SOURCES = {
   "atc", "atc2", "sdi", "hda", "hda_bump", "school", "hda_section", "road",
-  "route", "vturn", "turn", "limit",
+  "route", "vturn", "turn", "limit", "hda_curve", "hda_ramp", "hda_atc",
 }
 
 
@@ -92,7 +93,7 @@ class TestPresentation(unittest.TestCase):
 
 class TestVehicleNaviDetection(unittest.TestCase):
   def test_plain_names(self):
-    for src in ("hda", "hda_section", "hda_bump", "school"):
+    for src in ("hda", "hda_section", "hda_bump", "hda_curve", "hda_ramp", "hda_atc", "school"):
       self.assertTrue(is_vehicle_navigation_source(src), src)
 
   def test_v_suffixed_names(self):
@@ -102,6 +103,47 @@ class TestVehicleNaviDetection(unittest.TestCase):
   def test_phone_sources_are_not_vehicle(self):
     for src in ("cam", "atc", "route", "road", "sdi", ""):
       self.assertFalse(is_vehicle_navigation_source(src), src)
+
+
+class TestManeuverPresentation(unittest.TestCase):
+  """Ported from cp test_cluster_live.py:84-89: the winning source decides the
+  label, xTurnInfo decides turn/fork/uturn, and the source decides the tint."""
+
+  def test_turn_fork_uturn_and_navi_modes(self):
+    cases = (
+      ("atc", 1, "turn", COLOR_EXTERNAL_NAVI),
+      ("atc", 2, "turn", COLOR_EXTERNAL_NAVI),
+      ("atc", 3, "fork", COLOR_EXTERNAL_NAVI),
+      ("hda_atc", 4, "fork", COLOR_VEHICLE_NAVI),
+      ("hda_atc", 7, "uturn", COLOR_VEHICLE_NAVI),
+      ("atc", 8, "atc", COLOR_EXTERNAL_NAVI),
+      ("atc2", 7, "atc2", COLOR_EXTERNAL_NAVI),
+      ("vturn", 1, "vturn", COLOR_APPLY),
+      ("model", 3, "model", COLOR_APPLY),
+      ("route", 4, "route", COLOR_EXTERNAL_NAVI),
+      ("hda_curve", 7, "curve", COLOR_VEHICLE_NAVI),
+      ("hda_ramp", 1, "ramp", COLOR_VEHICLE_NAVI),
+      ("turn:v", 3, "turn", COLOR_VEHICLE_NAVI),
+    )
+    for source, turn, label, mode in cases:
+      with self.subTest(source=source, turn=turn):
+        self.assertEqual(maneuver_presentation(source, turn, "none"), (label, mode))
+
+  def test_atc_type_is_the_fallback_when_turn_info_is_absent(self):
+    cases = (
+      ("atc", "uturn left", "uturn", COLOR_EXTERNAL_NAVI),
+      ("atc", "turn left", "turn", COLOR_EXTERNAL_NAVI),
+      ("hda_atc", "fork right", "fork", COLOR_VEHICLE_NAVI),
+      ("atc", "unknown thing", "atc", COLOR_EXTERNAL_NAVI),
+    )
+    for source, atc_type, label, mode in cases:
+      with self.subTest(source=source, atc_type=atc_type):
+        self.assertEqual(maneuver_presentation(source, None, atc_type), (label, mode))
+
+  def test_sources_without_a_maneuver_return_none(self):
+    for source in ("cam", "hda", "section", "school", "", "brandnewthing"):
+      with self.subTest(source=source):
+        self.assertIsNone(maneuver_presentation(source, 3, "turn left"))
 
 
 class TestBadges(unittest.TestCase):

@@ -1,5 +1,4 @@
 import asyncio
-import mimetypes
 import os
 import threading
 import time
@@ -10,7 +9,7 @@ from aiohttp import web
 from openpilot.sunnypilot.carrot.web_upload import check_web_upload_health, create_web_upload_session
 
 from ...config import DASHCAM_ROOT
-from . import upload, upload_jobs
+from . import downloads, upload, upload_jobs
 from .catalog import (
   build_routes,
   compute_segment_times,
@@ -445,27 +444,16 @@ async def api_dashcam_replay_source_file(request: web.Request) -> web.StreamResp
   })
 
 
+async def api_dashcam_download_preview(request: web.Request) -> web.Response:
+  return await downloads.preview_range(request, cached_dashcam_routes)
+
+
+async def api_dashcam_download_range(request: web.Request) -> web.StreamResponse:
+  return await downloads.download_range(request, cached_dashcam_routes)
+
+
 async def api_dashcam_download(request: web.Request) -> web.StreamResponse:
-  segment = request.match_info.get("segment", "")
-  kind = (request.match_info.get("kind", "") or "").strip()
-  segment_path = segment_dir(segment)
-  allowed = {
-    "qcamera": ("qcamera.ts", "qcamera.mp4"),
-    "rlog": ("rlog.zst", "rlog.bz2", "rlog"),
-    "qlog": ("qlog.zst", "qlog.bz2", "qlog"),
-  }
-  for name in allowed.get(kind, ()):
-    path = os.path.join(segment_path, name)
-    if os.path.isfile(path):
-      mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-      return web.FileResponse(
-        path,
-        headers={
-          "Content-Type": mime,
-          "Content-Disposition": f'attachment; filename="{segment}--{name}"',
-        },
-      )
-  raise web.HTTPNotFound(text="artifact not found")
+  return await downloads.download_artifact(request)
 
 
 async def api_dashcam_upload_summary(request: web.Request) -> web.Response:
@@ -591,7 +579,9 @@ def register(app: web.Application) -> None:
   app.router.add_get("/api/dashcam/video/{segment}", api_dashcam_video)
   app.router.add_get("/api/dashcam/replay-source/{segment}", api_dashcam_replay_source)
   app.router.add_get("/api/dashcam/replay-source/{segment}/{kind}", api_dashcam_replay_source_file)
-  app.router.add_get("/api/dashcam/download/{segment}/{kind}", api_dashcam_download)
+  app.router.add_get("/api/dashcam/download/{segment}/{kind}", downloads.download_artifact)
+  app.router.add_get("/api/dashcam/download-preview", api_dashcam_download_preview, allow_head=False)
+  app.router.add_get("/api/dashcam/download-range", api_dashcam_download_range, allow_head=False)
   app.router.add_post("/api/dashcam/upload/summary", api_dashcam_upload_summary)
   app.router.add_post("/api/dashcam/upload/test", api_dashcam_upload_test)
   app.router.add_post("/api/dashcam/upload/start", api_dashcam_upload_start)

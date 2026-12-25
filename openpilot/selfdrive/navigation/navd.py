@@ -154,12 +154,18 @@ class RouteEngine:
       self.send_route()
       self.resend_at = time.monotonic() + 5.
     self.poll_route()
-    # While the phone (carrot) navigation is active it owns navRoute; suspend
-    # this engine so the two writers never fight over the service.
-    if self.sm.valid['carrotManSP'] and self.sm.alive['carrotManSP'] and self.sm['carrotManSP'].activeCarrot > 0:
-      self.was_external = True
-      self.pm.send('navInstruction', messaging.new_message('navInstruction', valid=False))
-      return
+    # While the phone (carrot) navigation owns the route it also owns navRoute;
+    # suspend this engine so the two writers never fight over the service.
+    # activeCarrot is the advisory/engagement count; externalRouteActive is the
+    # explicit route/TBT ownership bit (cp navd.py:111). The OR keeps the stock
+    # route suppressed while a TBT session is live but the advisory count has
+    # decayed, and a KISA speed-only feed alone never suppresses it.
+    if self.sm.valid['carrotManSP'] and self.sm.alive['carrotManSP']:
+      cm = self.sm['carrotManSP']
+      if cm.activeCarrot > 0 or bool(cm.externalRouteActive):
+        self.was_external = True
+        self.pm.send('navInstruction', messaging.new_message('navInstruction', valid=False))
+        return
     if getattr(self, 'was_external', False):
       self.was_external = False
       self.clear_route()

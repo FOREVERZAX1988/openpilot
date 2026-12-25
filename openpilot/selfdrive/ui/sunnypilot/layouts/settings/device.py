@@ -19,6 +19,7 @@ from openpilot.system.ui.widgets.confirm_dialog import alert_dialog, ConfirmDial
 from openpilot.system.ui.widgets.list_view import text_item
 from openpilot.system.ui.widgets.scroller_tici import LineSeparator
 from openpilot.common.api.comma_connect import get_api_host
+from openpilot.system.ui.sunnypilot.widgets.input_dialog import InputDialogSP
 
 offroad_time_options = {
   0: 0,
@@ -156,6 +157,14 @@ class DeviceLayoutSP(DeviceLayout):
       LineSeparator(),
       button_item_sp(lambda: tr("Change Language"), lambda: tr("CHANGE"), callback=self._show_language_dialog),
       LineSeparator(),
+      # sunnyconf pairing code — the secret you type into the sunnyconf app to pair a phone/head unit over Wi-Fi
+      button_item_sp(
+        lambda: tr("Sunnyconf Pairing Code"),
+        lambda: tr("CHANGE") if (self._params.get("SunnyconfPairingCode") or "") else tr("SET"),
+        description=lambda: tr("Code you type into the sunnyconf app to pair a device over Wi-Fi. Leave empty to disable pairing."),
+        callback=self._set_pairing_code,
+      ),
+      LineSeparator(),
       self._device_wake_mode,
       LineSeparator(),
       self._max_time_offroad,
@@ -282,6 +291,9 @@ class DeviceLayoutSP(DeviceLayout):
   def _update_state(self):
     super()._update_state()
 
+  def _update_state(self):
+    super()._update_state()
+
     # Handle Always Offroad button
     always_offroad = ui_state.always_offroad
 
@@ -325,3 +337,14 @@ class DeviceLayoutSP(DeviceLayout):
     self._reg_and_training.action_item.left_button.set_enabled(ui_state.is_offroad())
     self._reg_and_training.action_item.right_button.set_enabled(ui_state.is_offroad())
     self._onroad_uploads_and_reset_settings.action_item.right_button.set_enabled(ui_state.is_offroad())
+
+  def _set_pairing_code(self):
+    # Keyboard writes SunnyconfPairingCode on CONFIRM (InputDialogSP handles the put via param=). The daemon
+    # reads it as the pairing secret; password_mode hides it as you type since it grants config access.
+    InputDialogSP(
+      title=tr("Sunnyconf Pairing Code"),
+      sub_title=tr("Enter this code in the sunnyconf app to pair a device"),
+      current_text=self._params.get("SunnyconfPairingCode") or "",
+      param="SunnyconfPairingCode",
+      password_mode=True,
+    ).show()
