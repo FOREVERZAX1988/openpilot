@@ -790,6 +790,40 @@ struct CarStateSP @0xb86e6369214c01c8 {
   yoloVruBlockLeft @14 :Bool;
   yoloVruBlockRight @15 :Bool;
   yoloVruMonoTimeNanos @16 :Int64;
+
+  # Stock vNAVI curve/junction/turn CAN horizon (cp CarState @120-@141 names,
+  # appended here at this struct's own next free ordinals). Mirrors the
+  # opendbc CarState additions so main-repo consumers (carrot decel chain,
+  # navd route geometry) read one schema; card.py copies them across.
+  vehicleNaviCurveDistance @17 :Float32 = 0.0; # distance to controlling stock-navi curvature spot, m
+  vehicleNaviCurveSpeed @18 :Float32 = 0.0; # 100% reference speed from radius-decoded curvature, kph
+  vehicleNaviCurveCurvature @19 :Float32 = 0.0; # decoded signed curvature (+left / -right), 1/m
+  vehicleNaviCurveRouteActive @20 :Bool = false; # 0x099/0x4B9/0x4B5 CalculatedRoute == 1
+  vehicleNaviCurveRouteState @21 :UInt8 = 3; # 0 MPP, 1 calculated route, 2 recalculating, 3 invalid
+  vehicleNaviCurveTargetSpeed @22 :Float32 = 0.0; # factor-adjusted apex target speed, kph
+  vehicleNaviCurveIsRamp @23 :Bool = false; # true when controlling spot comes from a branch ramp profile
+  vehicleNaviCurveRoadAllowed @24 :Bool = false; # fresh 0x364/0x4A3 LinkClass is freeway/IC/JC
+  vehicleNaviJunctionType @25 :UInt8 = 0; # 0 none, 1 diverge/exit fork, 2 merge/on-ramp
+  vehicleNaviJunctionSide @26 :UInt8 = 0; # 0 unknown, 1 left, 2 right
+  vehicleNaviJunctionDistance @27 :Float32 = 0.0; # meters to upcoming junction/taper
+  vehicleNaviJunctionLane @28 :UInt8 = 0; # 1-indexed lane number (0 unknown)
+  vehicleNaviFrwInfo @29 :UInt8 = 0; # fresh 0x364/0x4A3 Frwinfo (0 none, 1..4 fork within ~500 m)
+  vehicleNaviTurnInfo @30 :Int8 = -1; # -1 inactive, 1..8 Carrot xTurnInfo, 9 straight, 10 roundabout
+  vehicleNaviTurnDistance @31 :Float32 = 0.0; # dead-reckoned stock turn distance, m
+  vehicleNaviTurnNextDistance @32 :Float32 = 0.0; # distance to 2nd upcoming turn point, m
+  vehicleNaviTurnDisplayType @33 :UInt8 = 0; # raw 0x2A3 TBT_DISPLAY_TYPE byte 8 (0 when inactive)
+  vehicleNaviControlledAccessRoad @34 :Bool = false;
+  vehicleNaviCurrentLane @35 :UInt8 = 0; # camera lane estimate from left; 0 unknown
+  vehicleNaviLaneCount @36 :UInt8 = 0; # estimated lane count; 0 unknown
+  vehicleNaviExitPoints @37 :List(VehicleNaviExitPointSP); # raw exit stubs and exit tapers ahead
+  vehicleNaviTurnSource @38 :UInt8 = 0; # 0 unavailable, 1 explicit TBT, 2 ADASIS receiver
+}
+
+struct VehicleNaviExitPointSP @0x8f2c4a5b6d7e8f90 {
+  source @0 :UInt8; # 1 stub (branch point), 2 taper (lane zone start)
+  side @1 :UInt8; # stubs: 0 unknown, 1 left, 2 right; tapers: 0
+  distance @2 :Float32; # meters from the car (negative once passed)
+  length @3 :Float32; # taper length, m (0 for stubs)
 }
 
 # CarStateZP (the fork's CarState nest, including the Mazda stock-ECU fields) is
@@ -1079,6 +1113,17 @@ struct CarrotManSP @0xcd96dafb67a082d0 {
   # free ordinal (@83; @75 is already curveDist). Consumers: navd.py route
   # suppression and cruise.py's road-limit live gate.
   externalRouteActive @83 :Bool = false;
+
+  # Stock vNAVI curve/junction CAN source outputs (cp CarrotMan @37-@43; this
+  # branch appends at its own next free ordinals, matching the opendbc CarState
+  # additions). Filled by the carrot side from carState.vehicleNaviCurve* so the
+  # decel chain can consume them from the CarrotManSP subscription.
+  vehicleNaviCurveCurrentSpeed @84 :Float32 = 0.0; # distance-adjusted 0x094/0x4BA/0x4B0 curve candidate at current position, kph; 0 when unavailable
+  vehicleNaviCurveIsRamp @85 :Bool = false; # true when the active curve candidate comes from a 0x4B0 branch ramp
+  vehicleNaviJunctionType @86 :UInt8 = 0; # 0 none, 1 diverge/fork, 2 merge
+  vehicleNaviJunctionSide @87 :UInt8 = 0; # 0 unknown, 1 left, 2 right
+  vehicleNaviJunctionDistance @88 :Int32 = 0; # meters to junction (0 while inside taper zone)
+  vehicleNaviAtcActive @89 :Bool = false; # current ATC guidance comes from stock navigation
 }
 
 struct ImuCalibrationSP @0xb057204d7deadf3f {
