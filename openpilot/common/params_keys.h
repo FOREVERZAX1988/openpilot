@@ -88,6 +88,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/default_bootstrap.py)
     {"OffroadModeRequested", {CLEAR_ON_MANAGER_START, BOOL}},
     {"Offroad_IsTakingSnapshot", {CLEAR_ON_MANAGER_START, JSON}},
+    // EPS flash offroad alerts (alerts_offroad.json / epsflashd.py): the UI reads
+    // every OFFROAD_ALERTS key on the first frame, so a missing registration here
+    // raises UnknownKeyName and crashes the UI in a boot-logo loop.
+    {"Offroad_EpsUnfinished", {CLEAR_ON_MANAGER_START, JSON}},
+    {"Offroad_EpsUpdate", {CLEAR_ON_MANAGER_START, JSON}},
     // Jetlink (accelerator link): what runs the large model off the device.
     // JetlinkSpec carries whether the engine is built, which must survive a reboot
     // or every ignition cycle would rebuild a multi-minute engine.
