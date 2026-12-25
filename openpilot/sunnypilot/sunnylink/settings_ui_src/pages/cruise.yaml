@@ -446,7 +446,7 @@ sections:
   - key: CarrotMapDecelEnabled
     widget: toggle
     title: Carrot 导航减速
-    description: 用手机导航的 ATC 转弯速度、弯道速度表与路线曲率对前方点减速。需同时开启智能巡航控制-地图才会生效。
+    description: 用手机导航或原车 vNAVI 的 ATC 转弯速度、匝道/弯道速度与路线曲率对前方点减速；开启 Carrot 导航时本开关独立生效，无需再开智能巡航控制-地图。
     visibility:
     - type: param
       key: CarrotEnabled
