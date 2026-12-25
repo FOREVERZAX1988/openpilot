@@ -107,7 +107,12 @@ def _parse_segment(route: str, seg: int, seg_dir: Path) -> dict | None:
     qlog = seg_dir / "qlog.bz2"
     if not qlog.exists():
       return None
-  from tools.lib.logreader import LogReader   # heavy import, only inside the indexer
+  try:
+    from tools.lib.logreader import LogReader   # heavy import, only inside the indexer
+  except ImportError:
+    # Stripped device checkouts omit tools/lib; the route indexer degrades to
+    # "unreadable segment" instead of spamming the watcher loop with a traceback.
+    return None
 
   # NOTE on time: logMonoTime is monotonic across the whole ROUTE, and loggerd replays the route-start
   # initData at the head of EVERY segment qlog — so "first message time" is the ROUTE start, not the
