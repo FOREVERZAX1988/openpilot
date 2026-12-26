@@ -21,6 +21,8 @@ from openpilot.common.swaglog import cloudlog
 import openpilot.cereal.messaging as messaging
 
 from openpilot.sunnypilot.carrot.amap_navi import AmapNaviServ, parse_packet
+from openpilot.sunnypilot.carrot.carrot_navi_control import cross_image_control_from_fusion
+from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_navi_fusion
 from openpilot.sunnypilot.carrot.carrot_serv import CarrotServ
 from openpilot.sunnypilot.carrot.carrot_serv import NAV_TYPE_MAPPING as TURN_TYPE_MAPPING
 from openpilot.sunnypilot.carrot.config import UnifiedParams
@@ -654,7 +656,8 @@ class CarrotManager:
     # False for an unsubscribed service, so the app's ADAS indicator was permanently 0.
     self.sm = messaging.SubMaster(['deviceState', 'carState', 'controlsState', 'modelV2', 'carParams',
                                    'radarState', 'radarTracks', 'navInstruction', 'carrotNaviSP',
-                                   'selfdriveState', 'longitudinalPlan', 'liveLocationKalman'])
+                                   'carrotNaviFusionSP', 'selfdriveState', 'longitudinalPlan',
+                                   'liveLocationKalman'])
     self.pm = messaging.PubMaster(['carrotManSP', 'navInstructionCarrotSP', 'navRoute'])
     self._car_name_synced = None
 
@@ -929,7 +932,10 @@ class CarrotManager:
         # Apply the user's factor/floor before braking, not to the braking slope.
         factor = max(0.01, self._carrot_serv.map_turn_speed_factor)
         targets = np.maximum(speeds * factor, self._carrot_serv.auto_curve_speed_lower_limit)
-        out_speed = route_turn_speed_preview(targets, 10.0, v_ego, deceleration) / factor
+        fusion_msg = get_carrot_navi_fusion(self.sm)
+        exit_sign_on = bool(self._unified.get_bool("CarrotNavExitSignPreDecelEnabled"))
+        out_speed = route_turn_speed_preview(targets, 10.0, v_ego, deceleration,
+                                             fusion=fusion_msg, exit_sign_enabled=exit_sign_on) / factor
 
         # Keep the existing display coordinate convention and 300 m display horizon.
         heading = math.radians(heading_deg)
@@ -2442,6 +2448,30 @@ class CarrotManager:
           self.params.put("CarrotNaviCrossroad", payload)
         except Exception as e:
           cloudlog.error(f"carrot_man: failed to write CarrotNaviCrossroad param: {e}")
+
+    # P3: crossroad image / toll fee from the dual-source fusion state
+    # (gated by CarrotNavCrossImageEnabled; default off -> extra is None).
+    try:
+      fusion_msg = get_carrot_navi_fusion(self.sm)
+      if fusion_msg is not None:
+        ctrl = cross_image_control_from_fusion(fusion_msg, self.params)
+        extra = ctrl.as_crossroad_payload()
+        if extra:
+          existing: dict[str, Any] = {}
+          raw = self.params.get("CarrotNaviCrossroad")
+          if raw:
+            try:
+              parsed = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+              if isinstance(parsed, dict):
+                existing = parsed
+            except (TypeError, ValueError):
+              existing = {}
+          merged = dict(existing)
+          merged.update(extra)
+          if merged != existing:
+            self.params.put("CarrotNaviCrossroad", merged)
+    except Exception as e:
+      cloudlog.error(f"carrot_man: failed to merge fusion crossroad payload: {e}")
 
     # App/camera/composition status: compact text for webui / OP assistant.
     self._apply_carrot_navi_status(

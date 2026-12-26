@@ -1258,6 +1258,11 @@ struct CarrotNaviStateSP @0xbd443b539493bc68 {
     secondarySdiBlockType @27 :Int32;
     secondarySdiBlockSpeedKph @28 :Int16;
     secondarySdiBlockDistanceM @29 :Int32;
+    # Optional green-wave band from the nav bridge (`speed.green_wave` JSON);
+    # absent/False means the app does not publish it yet.
+    greenWaveValid @30 :Bool;
+    greenWaveTargetKph @31 :Float32;
+    greenWaveRemainM @32 :Float32;
   }
 
   struct TrafficSignal {
@@ -1918,4 +1923,50 @@ struct LongitudinalPlanZP @0xc3b0556e1118c2db {
       lowSpeed @17;     # retired 2026-10, older logs only
     }
   }
+}
+
+# Single-publisher output of the dual-source navigation fusion arbiter (P0-P4).
+# Consumed by controls/lateral/longitudinal/UI/soundd; never raises the speed
+# target and never initiates a lane change. Every speed field is a *lower* cap
+# (0 = absent), and every lane field is additive blocking only.
+struct CarrotNaviFusionStateSP @0xd4e51a7b9c0f3e21 {
+  publishMonoTimeNanos @0 :UInt64;
+  arbiterMode @1 :UInt8;              # 0=single, 1=dual-source TBT vote, 2=dual-source conservative
+  activeSources @2 :UInt8;            # bitmask: 1=tencent, 2=amap
+  chosenSource @3 :Text;              # "tencent" / "amap" / "none"
+  consensus @4 :Bool;                 # TBT vote agreement across sources
+  conflict @5 :Bool;
+  conflictReason @6 :Text;
+  effectiveRoadLimitKph @7 :Int16;    # conservative min(road_limit) across active sources, 0=absent
+  effectiveTurnDistanceM @8 :Int32;   # chosen TBT distance
+  effectiveTurnType @9 :Int32;
+  # P1 HD lane confidence merge + ETC lane guidance (blocking only)
+  hdMergeConfidence @10 :Float32;
+  hdMerged @11 :Bool;
+  etcLaneGuideSide @12 :UInt8;        # 0 none, 1 left blocked, 2 right blocked (constraint only)
+  etcLaneTypes @13 :List(Int16);
+  # P2 longitudinal scenario family (speed caps only, plus guarded start trigger)
+  greenWaveTargetKph @14 :Float32;    # 0=absent; used only to lower target speed
+  greenWaveActive @15 :Bool;
+  greenStartTrigger @16 :Bool;        # one-shot green-light start trigger candidate
+  exitSignPreDecelKph @17 :Float32;   # 0=absent; 200 m exit-sign advisory cap
+  exitSignDistanceM @18 :Int32;
+  # P3 information layer
+  voiceText @19 :Text;
+  voiceSeq @20 :UInt32;
+  crossImageCode @21 :Int32;
+  crossImageUrl @22 :Text;
+  tollFeeText @23 :Text;
+  # P4 curve learning feed
+  curveFeedSamples @24 :UInt32;
+  curveFeedDistM @25 :Float32;
+  curveFeedCurvature @26 :Float32;
+  # P1 cross-source merged HD lane state (computed by the arbiter from all
+  # negotiated sources; additive blocking only). Usable only when hdMerged is
+  # true; consumers may feed it as an extra hd_states entry.
+  hdUsable @27 :Bool;
+  hdLeftBlocked @28 :Bool;
+  hdRightBlocked @29 :Bool;
+  hdLaneCount @30 :Int16;
+  hdCurLaneIdx0 @31 :Int16;
 }

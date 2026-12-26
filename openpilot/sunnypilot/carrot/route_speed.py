@@ -168,8 +168,44 @@ class RouteGeometry:
     return points - points[0], offsets, speeds
 
 
+# ---- P2: 200 m exit-sign advisory pre-deceleration ------------------------- #
+# A soft, lower-only target cap sourced from the navigation fusion publisher
+# (carrotNaviFusionSP.exitSignPreDecelKph / exitSignDistanceM). It is an
+# advisory ceiling on the *target speed*, never a brake request: the caller
+# keeps feeding it through its own min() against curve / ramp / ATC targets,
+# so a more urgent deceleration always wins. Absent data returns the input
+# unchanged, bit-for-bit.
+EXIT_SIGN_PRE_DECEL_RANGE_M = 200
+
+
+def apply_exit_sign_pre_decel(speed_ms: float, fusion, enabled: bool = False) -> float:
+  """Lower-only exit-sign advisory cap (m/s). Never raises ``speed_ms``.
+
+  ``enabled`` carries the CarrotNavExitSignPreDecelEnabled param state from the
+  caller; it defaults to False so a caller that forgets the gate keeps the
+  pre-P2 behaviour. The cap applies only when the fusion publisher reports a
+  positive advisory speed AND the exit sign sits inside 0 < d <= 200 m. Every
+  other input (feature off, no fusion, distance outside the window, zero /
+  absent / non-finite advisory) returns ``speed_ms`` unchanged.
+  """
+  if not enabled or fusion is None:
+    return speed_ms
+  try:
+    distance_m = int(getattr(fusion, 'exitSignDistanceM', 0) or 0)
+    pre_decel_kph = float(getattr(fusion, 'exitSignPreDecelKph', 0.0) or 0.0)
+  except (TypeError, ValueError):
+    return speed_ms
+  if not 0 < distance_m <= EXIT_SIGN_PRE_DECEL_RANGE_M:
+    return speed_ms
+  if not math.isfinite(pre_decel_kph) or pre_decel_kph <= 0.0:
+    return speed_ms
+  cap_ms = pre_decel_kph / 3.6
+  return float(cap_ms) if cap_ms < speed_ms else speed_ms
+
+
 def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: float,
-                             deceleration: float = 1.5) -> float:
+                             deceleration: float = 1.5, *, fusion=None,
+                             exit_sign_enabled: bool = False) -> float:
   """Current ceiling from spatial curve targets and speed-dependent response.
 
   Use RAW targets, not an already braked profile. For each constraint, reserve
@@ -181,6 +217,12 @@ def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: floa
   a low-speed plateau upstream by a fixed ego_speed*5 s. The target itself
   is a lower bound: a response reserve must never demand a slower curve speed.
   All intervening constraints participate, including the current curve.
+
+  P2: with ``exit_sign_enabled`` on and a fresh fusion ``fusion`` object, the
+  200 m exit-sign advisory is applied here as a lower-only cap on the returned
+  target (see ``apply_exit_sign_pre_decel``). Both options default off, so the
+  legacy call site and its return float are untouched. The degenerate early
+  returns above stay advisory-free on purpose: there is no route to cap.
   """
   if not len(speeds):
     return 300.0
@@ -199,4 +241,10 @@ def route_turn_speed_preview(speeds: Sequence[float], step_m: float, v_ego: floa
   remaining = distance - .5 * np.maximum(distance - targets * base, 0.)
   near = np.sqrt(targets ** 2 + (a * base) ** 2 + 2 * a * remaining) - a * base
   ceilings = np.maximum(targets, np.maximum(ceilings, near))
-  return float(np.min(ceilings) * 3.6)
+  out_kph = float(np.min(ceilings) * 3.6)
+  # P2: the 200 m exit-sign advisory may only LOWER the route target. Compare in
+  # m/s on the very value the caller consumes and keep the original float
+  # untouched when the cap does not bind, so a disabled install is byte-identical.
+  out_ms = out_kph / 3.6
+  capped_ms = apply_exit_sign_pre_decel(out_ms, fusion, enabled=exit_sign_enabled)
+  return float(capped_ms * 3.6) if capped_ms < out_ms else out_kph

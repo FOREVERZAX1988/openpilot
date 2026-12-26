@@ -889,6 +889,19 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SpeedCorrect90", {PERSISTENT, INT, "0"}},
     {"CarrotNavLaneGuideBlockEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},   // let 7706 navLaneGuide block non-guided adjacent lanes (default ON per user: lateral guidance out of the box)
     {"CarrotNavLaneCoordination", {PERSISTENT | BACKUP, BOOL, "1"}},        // block lane changes away from the guided exit within the convergence window (constraint-only; default ON per user)
+    // Dual-source navigation fusion P0-P4 (all new features default OFF).
+    // Safety invariant: fusion may only lower the speed target or add lane-change
+    // blocking; it never raises speed or initiates a lane change.
+    {"NaviArbiterMode", {PERSISTENT | BACKUP, INT, "0"}},                       // 0=single source, 1=dual-source TBT vote, 2=dual-source conservative
+    {"CarrotNavDualSourceEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},           // allow >1 CNV2 control session (tencent + amap) with separate source tags
+    {"CarrotNavHdConfidenceMergeEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},    // P1: merge HD lane confidence across both sources
+    {"CarrotNavEtcLaneGuideEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},         // P1: block non-ETC adjacent lane (constraint only)
+    {"CarrotNavGreenWaveEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},            // P2: green-wave speed band (lower-bound cap only)
+    {"CarrotNavGreenStartTriggerEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},    // P2: map green countdown as traffic-light start trigger source
+    {"CarrotNavExitSignPreDecelEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},     // P2: 200 m exit-sign advisory pre-deceleration
+    {"CarrotNavVoicePassthroughEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},     // P3: forward nav TTS text to soundd
+    {"CarrotNavCrossImageEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},           // P3: expose large crossroad image / toll fee to HUD
+    {"CarrotNavCurveLearnFeedEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},       // P4: feed nav route curvature into curve_speed_learning
     // Carrot speed/turn/navi tuning surface. Defaults mirror cp/fp behavior where applicable;
     // keys are registered so UnifiedParams writes land in the cross-process Params store.
     {"AutoCurveSpeedLowerLimit", {PERSISTENT | BACKUP, INT, "30"}},

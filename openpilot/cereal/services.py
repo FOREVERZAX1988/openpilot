@@ -107,6 +107,7 @@ _services: dict[str, tuple] = {
   "carrotManSP": (True, 10., 1),
   "navInstructionCarrotSP": (True, 1., 10),
   "carrotNaviSP": (True, 2.),
+  "carrotNaviFusionSP": (True, 10., 1),  # dual-source nav fusion arbiter (single publisher) + P1-P4 fields
   "carrotNaviMediaSP": (False, 20., None, QueueSize.BIG),
 
   # stock navigation (navd) - consumed by carrot_man as fallback for navInstructionCarrotSP.

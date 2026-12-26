@@ -33,6 +33,53 @@ def observation_color(observation, now, *, enabled, valid, drive):
     return 0
 
 
+# ---- P2: navigation-fusion green-start trigger gate ----------------------- #
+# The navigation fusion publisher may offer a map-side green countdown as an
+# ADDITIONAL source for the existing red->green departure chain. It is never
+# allowed to start the car on its own: the rest boundary, a vision-confirmed
+# green, a lead that is really pulling away and the absence of driver input
+# must all hold before the flag may vote. Every unknown/malformed input blocks.
+GREEN_START_MAX_VEGO = .3        # m/s; same rest boundary these guards use
+GREEN_START_MIN_LEAD_SPEED = .3  # m/s; a standing lead is not evidence of green
+
+
+def _finite(value):
+  """float(value) when finite, else None (fail-closed input check)."""
+  try:
+    out = float(value)
+  except (TypeError, ValueError):
+    return None
+  return out if math.isfinite(out) else None
+
+
+def green_start_trigger_allowed(fusion, *, v_ego, enabled, green_confirmed, lead_present,
+                                lead_speed, brake=False, gas=False, steering=False) -> bool:
+  """True only when every P2 gate for a fusion-sourced start trigger holds.
+
+  ``enabled`` carries the CarrotNavGreenStartTriggerEnabled param (the caller
+  defaults it off). ``green_confirmed`` is the caller's own confirmed green
+  evidence: the map flag alone can never confirm a light. ``brake`` / ``gas`` /
+  ``steering`` are driver inputs and any of them blocks. A lead must be present
+  AND moving. Non-finite speed inputs and a missing fusion object return False.
+  """
+  if not (bool(enabled) and bool(green_confirmed) and bool(lead_present)):
+    return False
+  if brake or gas or steering:
+    return False
+  speed = _finite(v_ego)
+  if speed is None or not abs(speed) < GREEN_START_MAX_VEGO:
+    return False
+  lead_v = _finite(lead_speed)
+  if lead_v is None or not lead_v > GREEN_START_MIN_LEAD_SPEED:
+    return False
+  if fusion is None:
+    return False
+  try:
+    return bool(getattr(fusion, 'greenStartTrigger', False))
+  except Exception:
+    return False
+
+
 def publish_start_observation(record, directory=ENABLE_PATH.parent, path=OBSERVATION_PATH):
   from openpilot.sunnypilot.carrot.signal_mode import signal_mode
   if signal_mode() <= 0:

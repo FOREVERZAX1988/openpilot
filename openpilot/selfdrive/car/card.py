@@ -115,7 +115,7 @@ class Car:
     self.can_sock = messaging.sub_sock('can', timeout=20)
     self.sm = messaging.SubMaster(
       ['pandaStates', 'carControl', 'onroadEvents', 'longitudinalPlan', 'radarState', 'drivingModelData']
-      + ['carControlSP', 'longitudinalPlanSP', 'carrotManSP', 'carrotNaviSP']
+      + ['carControlSP', 'longitudinalPlanSP', 'carrotManSP', 'carrotNaviSP', 'carrotNaviFusionSP']
       # cp card parity surfaces: modelV2 (Tesla lane-signal predictions + turn
       # desire), selfdriveState (this fork's autoTurnSignal observability, see
       # _TeslaTurnMeta), and the lateral-readiness gate inputs.
@@ -261,6 +261,8 @@ class Car:
     self.carrot_nav_lane_guide_block = bool(self.params.get("CarrotNavLaneGuideBlockEnabled", return_default=True))
     self._carrot_navi_cache = None
     self._carrot_navi_cache_mono = 0.0
+    self._navi_fusion_cache = None
+    self._navi_fusion_cache_mono = 0.0
 
     # Xiaoge vision: parsed customReservedRawData0 payload and last error log time.
     self._xiaoge_vision_result = None
@@ -318,6 +320,29 @@ class Car:
       self._carrot_navi_cache_mono = time.monotonic()
     carrot_navi = self._carrot_navi_cache
     navi_fresh = carrot_navi is not None and time.monotonic() - self._carrot_navi_cache_mono <= 0.5
+    if self.sm.updated['carrotNaviFusionSP'] and self.sm.valid['carrotNaviFusionSP']:
+      self._navi_fusion_cache = self.sm['carrotNaviFusionSP']
+      self._navi_fusion_cache_mono = time.monotonic()
+    fusion_state = self._navi_fusion_cache
+    fusion_fresh = fusion_state is not None and time.monotonic() - self._navi_fusion_cache_mono <= 0.5
+    # Cross-source merged HD lane state (arbiter output) enters as one extra HD
+    # source; additive-only blocking, gate read inside merge_carrot_navi_lanes.
+    hd_states = None
+    if fusion_state is not None and fusion_fresh and bool(getattr(fusion_state, 'hdMerged', False)) \
+        and bool(getattr(fusion_state, 'hdUsable', False)):
+      hd_states = [{
+        'usable': True,
+        'leftBlocked': bool(getattr(fusion_state, 'hdLeftBlocked', False)),
+        'rightBlocked': bool(getattr(fusion_state, 'hdRightBlocked', False)),
+        'laneCount': int(getattr(fusion_state, 'hdLaneCount', 0)),
+        'curLaneIdx0': int(getattr(fusion_state, 'hdCurLaneIdx0', -1)),
+        'curLaneNumConf': 1.0,
+        'totalLaneCntConf': 1.0,
+        'laneRatio': 1.0,
+        'laneRatioValid': False,
+        'matchMismatch': False,
+        'ratioGated': False,
+      }]
     # Freshness gate (cp carrot_man_input): a stalled carrot_man must not keep
     # feeding lane-blocking hints after its publisher died mid-route.
     carrot_man = get_carrot_man(self.sm)
@@ -330,6 +355,8 @@ class Car:
         nav_guide,
         nav_guide_cnt,
         self.carrot_nav_lane_guide_block,
+        fusion_state=fusion_state if fusion_fresh else None,
+        hd_states=hd_states,
       )
 
       # Amap direct LiDAR/camera blind-spot hint. carrot_man publishes it on

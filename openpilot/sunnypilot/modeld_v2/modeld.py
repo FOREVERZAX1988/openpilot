@@ -14,7 +14,7 @@ os.environ.setdefault('AM_POWER_LIMIT', '100')
 os.environ.setdefault('AM_PERF_LEVEL', 'high')
 from openpilot.common.hardware import COMMA_HARDWARE
 from openpilot.selfdrive.modeld.helpers import chestnut_present
-from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man
+from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man, get_carrot_navi_fusion
 from openpilot.sunnypilot.carrot.carrot_navi_coordination import CarrotNaviLaneCoordinator
 from openpilot.selfdrive.modeld.lane_width import LaneWidthEstimator
 CHESTNUT_PRESENT = chestnut_present()
@@ -445,7 +445,7 @@ def main(demo=False):
   pm = PubMaster(pub_socks)
   sm = SubMaster(["deviceState", "carState", "narrowRoadCameraState", "extrinsicsCalibration",
                   "driverMonitoringState", "carControl", "carControlSP", "controlsState",
-                  "lateralDelay", "carStateSP", "carrotManSP", "carrotNaviSP", "radarState",
+                  "lateralDelay", "carStateSP", "carrotManSP", "carrotNaviSP", "carrotNaviFusionSP", "radarState",
                   "navInstructionCarrotSP", "navRoute"])
 
   publish_state = PublishState()
@@ -694,8 +694,10 @@ def main(demo=False):
       # Additive-only: these flags may block, never unblock; DH treats them
       # together with the BSM hard blocks (nudges cannot override).
       carrot_navi_msg = sm['carrotNaviSP'] if sm.valid.get('carrotNaviSP', False) else None
+      fusion_msg = get_carrot_navi_fusion(sm)
+      etc_block_side = int(getattr(fusion_msg, 'etcLaneGuideSide', 0) or 0) if fusion_msg is not None else 0
       coord_block_left, coord_block_right = carrot_lane_coord.update(
-        carrot_navi_msg, str(getattr(carrot_man, 'atcType', "") or ""), DT_MDL)
+        carrot_navi_msg, str(getattr(carrot_man, 'atcType', "") or ""), DT_MDL, etc_block_side=etc_block_side)
       left_lane_line_blocked = left_lane_line_blocked or coord_block_left
       right_lane_line_blocked = right_lane_line_blocked or coord_block_right
 

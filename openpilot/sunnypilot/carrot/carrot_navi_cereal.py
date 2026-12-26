@@ -222,6 +222,30 @@ def _signal_light(value: Any) -> tuple[bool, bool, int]:
   return True, bool(light.get("on", False)), _integer(light.get("remain_sec"), minimum=0, maximum=999)
 
 
+# P2 green-wave band (optional ``speed.green_wave`` object):
+#   {"valid": true, "target_kph": 55.0, "remain_m": 800.0}
+# It is only a *cap* candidate: the fusion arbiter maps it to
+# greenWaveActive / greenWaveTargetKph behind CarrotNavGreenWaveEnabled and
+# consumers may only lower the speed target with it. An absent or malformed
+# object stays invalid, so an App that does not publish the field keeps the
+# registered default-off behaviour instead of feeding a fabricated band.
+GREEN_WAVE_MAX_TARGET_KPH = 300.0
+
+
+def _green_wave(value: Any) -> tuple[bool, float, float]:
+  band = _dict(value)
+  if not band or band.get("valid") is not True:
+    return False, 0.0, 0.0
+  raw_target = band.get("target_kph")
+  if isinstance(raw_target, bool) or not isinstance(raw_target, (int, float)):
+    return False, 0.0, 0.0
+  target = _finite(raw_target, default=0.0, minimum=0.0, maximum=GREEN_WAVE_MAX_TARGET_KPH)
+  if target <= 0.0:
+    return False, 0.0, 0.0
+  remain = _finite(band.get("remain_m"), default=0.0, minimum=0.0, maximum=2_000_000.0)
+  return True, target, remain
+
+
 def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | None = None) -> dict[str, Any]:
   vehicle_record = _record(snapshot, "vehicle")
   vehicle = _dict(vehicle_record.get("value")) if vehicle_record.get("present") else {}
@@ -238,6 +262,7 @@ def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | N
   section = _dict(speed.get("section"))
   road_limit_kph = _valid_road_limit_kph(speed.get("road_limit_kph"))
   road_limit_valid = road_limit_kph is not None
+  green_wave_valid, green_wave_target_kph, green_wave_remain_m = _green_wave(speed.get("green_wave"))
 
   traffic_record = _record(snapshot, "traffic_signal")
   traffic = _dict(traffic_record.get("value")) if traffic_record.get("present") else {}
@@ -321,6 +346,10 @@ def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | N
       "sectionProgress": _finite(section.get("progress"), minimum=0.0, maximum=1.0),
       "sectionSuspended": bool(section.get("suspended", False)),
       "sectionOffRoute": bool(section.get("off_route", False)),
+      # P2 optional green-wave band (valid=False while the App omits it).
+      "greenWaveValid": green_wave_valid,
+      "greenWaveTargetKph": green_wave_target_kph,
+      "greenWaveRemainM": green_wave_remain_m,
     },
     "trafficSignal": {
       "meta": _meta(traffic_record),

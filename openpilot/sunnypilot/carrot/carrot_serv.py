@@ -806,6 +806,53 @@ class CarrotServ:
     self._n_road_limit_speed_last = raw_limit
     return raw_limit
 
+  # ---- P0 dual-source fusion cap ---------------------------------------- #
+
+  FUSION_ROAD_LIMIT_MAX_KPH = 200.0
+
+  def _fusion_road_limit_cap_kph(self, sm) -> float:
+    """carrotNaviFusionSP.effectiveRoadLimitKph as a LOWER-ONLY road cap.
+
+    Returns 0.0 ("no cap") unless ALL of the following hold:
+
+      * ``CarrotMapDecelEnabled`` is true (the map-deceleration gate; any
+        param read error fails closed),
+      * the fusion publisher really delivered a fresh frame: the read goes
+        through ``carrot_functions.get_carrot_navi_fusion``, which requires
+        the SubMaster seen/alive/valid/recv_time gate (a missing service, an
+        unsubscribed stand-in or a stale frame returns None),
+      * ``effectiveRoadLimitKph`` is finite and > 0, clamped to 200 kph.
+
+    Callers use the result with ``min()`` against the existing road channel,
+    so this can only slow down, never raise, and never overrides the existing
+    7714 > 7706 > stock source priority already baked into
+    ``n_road_limit_speed``. Never raises.
+    """
+    if sm is None:
+      return 0.0
+    try:
+      if not bool(self._params.get_bool("CarrotMapDecelEnabled", False)):
+        return 0.0
+    except Exception:
+      return 0.0
+    try:
+      from openpilot.sunnypilot.carrot.carrot_functions import get_carrot_navi_fusion
+    except Exception:
+      return 0.0
+    try:
+      fusion = get_carrot_navi_fusion(sm)
+    except Exception:
+      return 0.0
+    if fusion is None:
+      return 0.0
+    try:
+      value = float(getattr(fusion, "effectiveRoadLimitKph", 0.0) or 0.0)
+    except Exception:
+      return 0.0
+    if not math.isfinite(value) or value <= 0.0:
+      return 0.0
+    return float(min(value, self.FUSION_ROAD_LIMIT_MAX_KPH))
+
   def _update_phone_gps_from_packet(self, msg: dict) -> None:
     """Cache standalone phone GPS fields for the multi-source GPS fusion."""
     if "latitude" in msg:
@@ -2563,6 +2610,13 @@ class CarrotServ:
         limit_speed = self.n_road_limit_speed + self.auto_road_speed_limit_offset
       elif self.n_road_limit_speed > 0:
         limit_speed = 30.0
+      # P0 dual-source arbitration cap: effectiveRoadLimitKph can only LOWER the
+      # road channel (min, never raise). Gated on CarrotMapDecelEnabled inside
+      # the helper; the existing 7714 > 7706 > stock source priority already
+      # shaped n_road_limit_speed above and is left untouched.
+      fusion_road_limit_kph = self._fusion_road_limit_cap_kph(sm)
+      if fusion_road_limit_kph > 0.0:
+        limit_speed = min(limit_speed, fusion_road_limit_kph)
 
     # Vehicle CAN speed sources (speed camera / school zone / speed bump / section speed).
     vehicle_camera_speed = 250.0

@@ -69,6 +69,37 @@ def normalize_atc_direction(atc_type: str) -> str:
 import time
 
 
+# P1 ETC lane-guidance overlay. The side constants mirror the fusion-state
+# ``etcLaneGuideSide`` encoding (0 none / 1 left blocked / 2 right blocked). The
+# caller owns the ``CarrotNavEtcLaneGuideEnabled`` gate and passes 0 while the
+# gate is off, so this module never reads a second param (the 1 Hz throttled
+# param surface stays exactly ``CarrotNavLaneCoordination``).
+ETC_BLOCK_SIDE_NONE = 0
+ETC_BLOCK_SIDE_LEFT = 1
+ETC_BLOCK_SIDE_RIGHT = 2
+
+
+def apply_etc_block(block_left: bool, block_right: bool,
+                    etc_block_side: int = ETC_BLOCK_SIDE_NONE) -> tuple[bool, bool]:
+  """OR an ETC-guided non-ETC-side block onto an existing lane constraint.
+
+  Additive only: it can set a side that was open, never clear one that was
+  already blocked. Side 0 / an unknown value returns the input unchanged.
+  """
+  block_left, block_right = bool(block_left), bool(block_right)
+  if isinstance(etc_block_side, bool):
+    return block_left, block_right
+  try:
+    side = int(etc_block_side or ETC_BLOCK_SIDE_NONE)
+  except (TypeError, ValueError):
+    return block_left, block_right
+  if side == ETC_BLOCK_SIDE_LEFT:
+    block_left = True
+  elif side == ETC_BLOCK_SIDE_RIGHT:
+    block_right = True
+  return block_left, block_right
+
+
 class CarrotNaviLaneCoordinator:
   """Pure function object: navigation guidance -> (block_left, block_right).
 
@@ -111,7 +142,8 @@ class CarrotNaviLaneCoordinator:
   def update_params(self) -> None:
     self._enabled = self._read_param()
 
-  def update(self, carrot_navi, atc_type: str, dt: float) -> tuple[bool, bool]:
+  def update(self, carrot_navi, atc_type: str, dt: float,
+             etc_block_side: int = ETC_BLOCK_SIDE_NONE) -> tuple[bool, bool]:
     """Return (block_left, block_right) for the current guidance state.
 
     Args:
@@ -119,6 +151,10 @@ class CarrotNaviLaneCoordinator:
         distance used to scope the constraint window.
       atc_type: ``carrotManSP.atcType`` (or "" when carrot_man is absent).
       dt: seconds since the previous update, used to throttle param reads.
+      etc_block_side: additive ETC lane-guidance block side (0 none, 1 left
+        blocked, 2 right blocked). The caller already applied the
+        ``CarrotNavEtcLaneGuideEnabled`` gate; this method only ORs the side
+        onto the exit-convergence constraint and never clears a block.
     """
     self._param_read_t += dt
     if self._param_read_t >= 1.0:
@@ -126,7 +162,11 @@ class CarrotNaviLaneCoordinator:
       self.update_params()
     if not self._enabled:
       return False, False
+    block_left, block_right = self._exit_constraint(carrot_navi, atc_type)
+    return apply_etc_block(block_left, block_right, etc_block_side)
 
+  def _exit_constraint(self, carrot_navi, atc_type: str) -> tuple[bool, bool]:
+    """Exit-convergence lane constraint (v1/P3 rules, unchanged)."""
     direction = normalize_atc_direction(atc_type)
 
     # P3 route-generation revocation: track the publisher's route generation.

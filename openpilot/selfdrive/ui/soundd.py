@@ -14,6 +14,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
 
+from openpilot.sunnypilot.common.param_read import read_bool
 from openpilot.sunnypilot.selfdrive.ui.quiet_mode import QuietMode
 
 SAMPLE_RATE = 48000
@@ -123,6 +124,35 @@ critical_max_sounds = {
   AudibleAlert.warningImmediateUser: DM_CRITICAL_MAX,
 }
 
+# Carrot nav TTS passthrough (P3). soundd has no speech synthesis, so the text
+# the phone app wants spoken (carrotNaviFusionSP.voiceText) is surfaced through
+# the observable state last_voice_text + a log line and a one-shot prompt tone
+# plays on the existing alert channel. voiceSeq dedupes the 10 Hz republish.
+VOICE_PASSTHROUGH_PARAM = "CarrotNavVoicePassthroughEnabled"
+VOICE_FUSION_SERVICE = 'carrotNaviFusionSP'
+VOICE_PROMPT_ALERT = AudibleAlertSP.promptSingleHigh
+VOICE_GATE_PERIOD_FRAMES = 50  # 2.5 s at 20 Hz, same cadence as QuietMode
+
+
+def soundd_service_list(messaging_module=None) -> list[str]:
+  """Services soundd subscribes to.
+
+  carrotNaviFusionSP (P3 nav voice text) is only appended once it is a
+  registered service: SubMaster looks every endpoint up in
+  messaging.SERVICE_LIST and raises KeyError otherwise, and the cereal Event
+  field can land before the service table does. Registering the service is
+  therefore enough for soundd to pick the stream up; nothing here needs to
+  change with it.
+  """
+  if messaging_module is None:
+    messaging_module = messaging
+  services = ['selfdriveState', 'selfdriveStateSP', 'soundPressure', 'carrotManSP']
+  registered = getattr(messaging_module, 'SERVICE_LIST', None) or {}
+  if VOICE_FUSION_SERVICE in registered:
+    services.append(VOICE_FUSION_SERVICE)
+  return services
+
+
 def check_selfdrive_timeout_alert(sm):
   ss_missing = time.monotonic() - sm.recv_time['selfdriveState']
 
@@ -160,6 +190,13 @@ class Soundd(QuietMode):
     self.carrot_alert_prev = None
     self.carrot_left_sec_prev = -1
     self.carrot_atc_type_prev = ""
+
+    # Carrot nav voice passthrough (P3). The registered default of the gate is
+    # "0", so a car that never opts in keeps the pre-P3 behaviour byte for byte.
+    self.voice_passthrough_enabled = False
+    self.voice_seq_prev = 0     # last voiceSeq that was played
+    self.last_voice_text = ""   # most recent nav utterance actually played
+    self.voice_play_count = 0   # observable playback counter
 
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
@@ -301,6 +338,58 @@ class Soundd(QuietMode):
     elif traffic_state == 2:
       self.update_alert(AudibleAlertSP.trafficSignGreen)
 
+  def _refresh_voice_passthrough(self) -> None:
+    """Re-read the default-off CarrotNavVoicePassthroughEnabled killswitch.
+
+    read_bool maps an unregistered key (libparams_c.so predating params_keys.h)
+    or an unset value to False, so this gate can only turn the feature on when
+    the switch is really registered and set.
+    """
+    self.voice_passthrough_enabled = read_bool(self.params, VOICE_PASSTHROUGH_PARAM)
+
+  def get_carrot_voice(self, sm) -> None:
+    """Play one prompt tone per new 7714 navigation utterance (P3).
+
+    Source is carrotNaviFusionSP.voiceText / voiceSeq, gated by
+    CarrotNavVoicePassthroughEnabled (default off, so nothing happens on a car
+    that has not opted in). soundd has no TTS engine: the utterance is kept in
+    last_voice_text (plus a log line) and a one-shot prompt tone is queued on
+    the existing AudibleAlert channel, which is the only playback path soundd
+    owns.
+
+    Dedupe is by voiceSeq: the publisher repeats the same utterance at 10 Hz
+    with an unchanged sequence, so only a strictly newer sequence plays. An
+    empty text never plays and never consumes the sequence. A publisher restart
+    resets the sequence to 1, which is accepted once so a restart cannot deafen
+    the feature forever.
+    """
+    if not self.voice_passthrough_enabled:
+      return
+
+    updated = getattr(sm, 'updated', None)
+    if not isinstance(updated, dict) or not updated.get(VOICE_FUSION_SERVICE, False):
+      return
+
+    fusion = sm[VOICE_FUSION_SERVICE]
+    text = str(getattr(fusion, 'voiceText', '') or '').strip()
+    seq = int(getattr(fusion, 'voiceSeq', 0) or 0)
+    if not text or seq <= 0:
+      return
+    if seq <= self.voice_seq_prev and not (seq == 1 and self.voice_seq_prev > 1):
+      return
+
+    self.voice_seq_prev = seq
+    self.last_voice_text = text
+    if self.current_alert in critical_max_sounds:
+      # A critical selfdrive alert (set just above by get_audible_alert) must
+      # never be cut off by an informational navigation prompt; record the
+      # utterance/sequence but leave the alert channel alone.
+      cloudlog.info(f"soundd: carrot navi voice suppressed during critical alert seq={seq} text={text[:200]}")
+      return
+    self.voice_play_count += 1
+    cloudlog.info(f"soundd: carrot navi voice passthrough seq={seq} text={text[:200]}")
+    self.update_alert(VOICE_PROMPT_ALERT)
+
   def get_stream(self, sd):
     # reload sounddevice to reinitialize portaudio
     sd._terminate()
@@ -312,7 +401,7 @@ class Soundd(QuietMode):
     import sounddevice as sd
     micd.patch_sounddevice(sd)
 
-    sm = messaging.SubMaster(['selfdriveState', 'selfdriveStateSP', 'soundPressure', 'carrotManSP'])
+    sm = messaging.SubMaster(soundd_service_list())
 
     # The audio device can be missing at boot (amp still being configured) or go away mid-drive,
     # and manager never restarts a crashed process, so a raise here is permanent. Retry instead --
@@ -338,6 +427,8 @@ class Soundd(QuietMode):
 
             self.load_param()
             self._load_volume_adjust()
+            if self._frame % VOICE_GATE_PERIOD_FRAMES == 0:
+              self._refresh_voice_passthrough()
 
             # freeze volume during alerts to avoid mic feedback increasing volume
             if sm.updated['soundPressure']:
@@ -357,6 +448,10 @@ class Soundd(QuietMode):
                 self.current_sound_frame = 0
 
             self.get_audible_alert(sm)
+            # Before get_carrot_alert so a same-tick ATC/traffic cue (safety
+            # relevant) replaces the informational nav prompt instead of the
+            # other way round.
+            self.get_carrot_voice(sm)
             self.get_carrot_alert(sm)
 
             # Ramp up immediate warning sound over 4s

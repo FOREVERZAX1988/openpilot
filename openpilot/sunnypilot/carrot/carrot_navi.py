@@ -15,7 +15,7 @@ import socket
 import struct
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 try:
@@ -511,6 +511,65 @@ class ItemRecord:
     return result
 
 
+# CNV2 source slots (P0 dual-source arbitration). Each slot owns its own
+# session_id, manifest and item store so a second phone cannot invalidate the
+# first one's session. The registered default of CarrotNavDualSourceEnabled is
+# off, which keeps the single-owner 1013 receiver_busy guard above byte-for-byte
+# unchanged.
+SOURCE_TAG_TENCENT = "tencent"
+SOURCE_TAG_AMAP = "amap"
+SOURCE_TAG_DEFAULT = SOURCE_TAG_TENCENT
+SOURCE_TAGS = (SOURCE_TAG_TENCENT, SOURCE_TAG_AMAP)
+MAX_SOURCE_SESSIONS = len(SOURCE_TAGS)
+
+
+def resolve_source_tag(requirements: dict[str, Any] | None, app_version: str = "") -> str:
+  """Source slot ("tencent" / "amap") a CNV2 requirements_query belongs to.
+
+  The App identifies itself through ``source_tag`` / ``app_version`` in the
+  requirements_query and/or the control WebSocket path version. Only an
+  explicit amap (高德) marker selects the amap slot; everything else stays on
+  the incumbent Carrot/Tencent slot so an old App keeps today's behavior.
+  """
+  requirements = requirements if isinstance(requirements, dict) else {}
+  text = " ".join((
+    str(requirements.get("source_tag", "") or ""),
+    str(requirements.get("app_version", "") or ""),
+    str(app_version or ""),
+  )).strip().lower()
+  if any(token in text for token in ("amap", "gaode", "高德", "a-map")):
+    return SOURCE_TAG_AMAP
+  return SOURCE_TAG_DEFAULT
+
+
+class _NaviSession:
+  """Per-source CNV2 session state (one instance per source slot).
+
+  Everything a session owns is per-session: the negotiated session_id, the
+  manifest, the item store, the binary config/keyframe caches, the media
+  update queue, the control events and the navigation log dedup cache. The
+  receiver keeps the global counters (received_count, control_connections,
+  generations) for the existing health() fields.
+  """
+
+  def __init__(self, source_tag: str) -> None:
+    self.source_tag = source_tag
+    self.session_id: str | None = None
+    self.app_version = ""
+    self.manifest: dict[str, Any] | None = None
+    self.manifest_by_key: dict[str, dict[str, Any]] = {}
+    self.records: dict[str, ItemRecord] = {}
+    self.binary_configs: dict[str, ItemRecord] = {}
+    self.binary_keyframes: dict[str, ItemRecord] = {}
+    self.session_received_count = 0
+    self.media_updates: deque[ItemRecord] = deque(maxlen=256)
+    self.control_events: list[dict[str, Any]] = []
+    self.navigation_log_values: dict[str, str] = {}
+    # True while a control WebSocket currently owns this source slot. Used by
+    # snapshots_by_source() as the per-source "connected" flag.
+    self.attached = False
+
+
 class CarrotNaviReceiver:
   def __init__(
     self,
@@ -538,30 +597,77 @@ class CarrotNaviReceiver:
     self._screen_center_y_ratio = float(screen_center_y_ratio)
     if not MAP_SCREEN_CENTER_Y_RATIO_MIN <= self._screen_center_y_ratio <= MAP_SCREEN_CENTER_Y_RATIO_MAX:
       raise ValueError(f"unsupported map screen center ratio: {screen_center_y_ratio}")
-    self._session_id: str | None = None
-    self._app_version = ""
-    self._manifest: dict[str, Any] | None = None
-    self._manifest_by_key: dict[str, dict[str, Any]] = {}
-    self._records: dict[str, ItemRecord] = {}
-    self._binary_configs: dict[str, ItemRecord] = {}
-    self._binary_keyframes: dict[str, ItemRecord] = {}
+    self._sessions: dict[str, _NaviSession] = {}
+    self._primary_source: str | None = None
     self._received_count = 0
-    self._session_received_count = 0
     self._last_received_at_ms = 0
     self._last_peer = "-"
     self._last_error: str | None = None
     self._control_connections = 0
-    self._control_events: list[dict[str, Any]] = []
     self._state_generation = 0
     self._media_generation = 0
-    self._media_updates: deque[ItemRecord] = deque(maxlen=256)
     self._state_changed = threading.Event()
     self._cereal_publish_count = 0
     self._last_cereal_publish_mono_ns = 0
     self._cereal_error: str | None = None
-    self._navigation_log_values: dict[str, str] = {}
+    # Optional Params-like handle for CarrotNavDualSourceEnabled (lazy on device).
+    self._params: Any | None = None
 
-  def negotiate(self, requirements: dict[str, Any], app_version: str) -> dict[str, Any]:
+  # ---- per-source session plumbing --------------------------------------- #
+
+  @property
+  def _primary(self) -> _NaviSession | None:
+    if self._primary_source is None:
+      return None
+    return self._sessions.get(self._primary_source)
+
+  def _session_for_id_locked(self, session_id: str | None) -> _NaviSession:
+    """Session that owns ``session_id`` (raises for an unknown/stale id)."""
+    if session_id is None:
+      raise ValueError("stale v2 session")
+    for session in self._sessions.values():
+      if session.session_id is not None and session.session_id == session_id:
+        return session
+    raise ValueError("stale v2 session")
+
+  def _update_primary_source_locked(self) -> None:
+    """Primary source for the legacy single-session views.
+
+    The incumbent Carrot/Tencent slot wins whenever it has a session, so
+    carrotNaviSP / latest() stay on the historical 7714 channel; with only an
+    amap session connected that session is the primary.
+    """
+    for tag in SOURCE_TAGS:
+      session = self._sessions.get(tag)
+      if session is not None and session.session_id is not None:
+        self._primary_source = tag
+        return
+    self._primary_source = None
+
+  def _session_snapshot_locked(self, session: _NaviSession) -> dict[str, Any]:
+    items: dict[str, dict[str, Any]] = {}
+    for name in CLUSTER_JSON_NAMES:
+      record = session.records.get(f"json:{name}")
+      if record is None:
+        continue
+      items[name] = {
+        "present": record.present,
+        "sequence": record.sequence,
+        "source_timestamp_ms": record.source_timestamp_ms,
+        "received_mono_ns": record.received_mono_ns,
+        "value": copy.deepcopy(record.value) if record.present else None,
+      }
+    return {
+      "generation": self._state_generation,
+      "session_id": session.session_id or "",
+      "source_tag": session.source_tag,
+      "app_version": session.app_version,
+      "connected": bool(session.session_id is not None and session.attached),
+      "items": items,
+    }
+
+  def negotiate(self, requirements: dict[str, Any], app_version: str,
+                source_tag: str | None = None) -> dict[str, Any]:
     if requirements.get("type") != "requirements_query" \
         or requirements.get("protocol_version") != PROTOCOL_VERSION:
       raise ValueError("invalid v2 requirements query")
@@ -582,6 +688,12 @@ class CarrotNaviReceiver:
       raise ValueError("app v2 catalog does not match receiver catalog")
 
     session_id = secrets.token_hex(8)
+    # Unknown/absent tags resolve to the incumbent Tencent slot; an explicit
+    # source_tag only chooses the slot, it never widens the session count.
+    tag = source_tag if source_tag in SOURCE_TAGS else resolve_source_tag(requirements, app_version)
+    # Off (registered default): one session at a time, exactly like before, so a
+    # re-negotiate also drops any stale session of another source slot.
+    keep_other_sources = self.dual_source_enabled()
     with self._lock:
       manifest = build_manifest(
         session_id,
@@ -591,23 +703,76 @@ class CarrotNaviReceiver:
         map_bitrate_kbps=self._map_bitrate_kbps,
         screen_center_y_ratio=self._screen_center_y_ratio,
       )
-      self._session_id = session_id
-      self._app_version = app_version
-      self._manifest = manifest
-      self._manifest_by_key = {
+      if not keep_other_sources:
+        for other_tag in [t for t in self._sessions if t != tag]:
+          self._sessions.pop(other_tag, None)
+      session = self._sessions.get(tag)
+      if session is None:
+        session = _NaviSession(tag)
+        self._sessions[tag] = session
+      session.session_id = session_id
+      session.app_version = app_version
+      session.manifest = manifest
+      session.manifest_by_key = {
         f"{stream['kind']}:{stream['name']}": stream
         for stream in manifest["streams"]
       }
-      self._records.clear()
-      self._binary_configs.clear()
-      self._binary_keyframes.clear()
-      self._media_updates.clear()
-      self._session_received_count = 0
-      self._control_events.clear()
-      self._navigation_log_values.clear()
+      session.records.clear()
+      session.binary_configs.clear()
+      session.binary_keyframes.clear()
+      session.media_updates.clear()
+      session.session_received_count = 0
+      session.control_events.clear()
+      session.navigation_log_values.clear()
+      session.attached = True
       self._last_error = None
+      self._update_primary_source_locked()
       self._mark_state_changed_locked()
     return copy.deepcopy(manifest)
+
+  def source_attached(self, source_tag: str) -> None:
+    """Mark a source slot as owned by a live control WebSocket."""
+    with self._lock:
+      session = self._sessions.get(source_tag)
+      if session is not None:
+        session.attached = True
+        self._mark_state_changed_locked()
+
+  def source_detached(self, source_tag: str | None) -> None:
+    """Drop a source slot's attached flag (control WebSocket closed)."""
+    if source_tag is None:
+      return
+    with self._lock:
+      session = self._sessions.get(source_tag)
+      if session is not None and session.attached:
+        session.attached = False
+        self._mark_state_changed_locked()
+
+  def dual_source_enabled(self) -> bool:
+    """Read CarrotNavDualSourceEnabled (registered default off = False).
+
+    Offline hosts (and an unregistered key on an older build) resolve to False,
+    which keeps the single-owner 1013 guard exactly as before.
+    """
+    params = getattr(self, "_params", None)
+    if params is None:
+      try:
+        from openpilot.common.params import Params
+
+        params = Params()
+        self._params = params
+      except Exception:
+        return False
+    try:
+      from openpilot.sunnypilot.common.param_read import read_bool
+
+      return bool(read_bool(params, "CarrotNavDualSourceEnabled", False))
+    except Exception:
+      return False
+
+  def set_params(self, params: Any) -> None:
+    """Inject a Params-like object (tests / embedded hosts)."""
+    self._params = params
 
   def set_map_config(
     self,
@@ -659,13 +824,18 @@ class CarrotNaviReceiver:
       self._control_connections = max(0, self._control_connections - 1)
       self._mark_state_changed_locked()
 
-  def record_control(self, payload: dict[str, Any], peer: str) -> None:
+  def record_control(self, payload: dict[str, Any], peer: str,
+                     source_tag: str | None = None) -> None:
     if payload.get("protocol_version") != PROTOCOL_VERSION:
       raise ValueError("unsupported v2 control protocol")
     with self._lock:
-      self._control_events.append(copy.deepcopy(payload))
-      if len(self._control_events) > 256:
-        del self._control_events[:-256]
+      session = self._sessions.get(source_tag) if source_tag is not None else self._primary
+      if session is None:
+        session = self._primary
+      if session is not None:
+        session.control_events.append(copy.deepcopy(payload))
+        if len(session.control_events) > 256:
+          del session.control_events[:-256]
       self._last_peer = peer
       if payload.get("type") == "protocol_error":
         self._last_error = str(payload.get("message", payload.get("code", "error")))
@@ -680,7 +850,8 @@ class CarrotNaviReceiver:
       raise ValueError("v2 JSON envelope/path mismatch")
 
     with self._lock:
-      stream = self._validate_stream_locked(session_id, "json", name, envelope)
+      session = self._session_for_id_locked(session_id)
+      stream = self._validate_stream_locked(session, "json", name, envelope)
       sequence = self._nonnegative_int(envelope, "sequence")
       source_timestamp_ms = self._nonnegative_int(envelope, "source_timestamp_ms")
       sent_at_ms = self._nonnegative_int(envelope, "sent_at_ms")
@@ -700,14 +871,14 @@ class CarrotNaviReceiver:
           raise ValueError("absent JSON item must contain a valid reason")
 
       key = f"json:{name}"
-      self._validate_sequence_locked(key, sequence)
+      self._validate_sequence_locked(session, key, sequence)
       value = copy.deepcopy(value) if present else None
-      self._records[key] = ItemRecord(
+      session.records[key] = ItemRecord(
         kind="json",
         name=name,
         schema_version=int(stream["schema_version"]),
         stream_handle=int(stream["stream_handle"]),
-        manifest_revision=int(self._manifest["revision"]),
+        manifest_revision=int(session.manifest["revision"]),
         sequence=sequence,
         source_timestamp_ms=source_timestamp_ms,
         sent_at_ms=sent_at_ms,
@@ -724,12 +895,13 @@ class CarrotNaviReceiver:
         received_at_ms=now_ms(),
         received_mono_ns=time.monotonic_ns(),
       )
-      self._mark_received_locked(peer)
+      self._mark_received_locked(session, peer)
       self._mark_state_changed_locked()
-      self._log_navigation_update_locked(name, sequence, present, value, envelope.get("reason"))
+      self._log_navigation_update_locked(session, name, sequence, present, value, envelope.get("reason"))
 
   def _log_navigation_update_locked(
     self,
+    session: _NaviSession,
     name: str,
     sequence: int,
     present: bool,
@@ -750,10 +922,10 @@ class CarrotNaviReceiver:
     except (TypeError, ValueError):
       text = repr(content)
     text = text[:1500]
-    if self._navigation_log_values.get(name) == text:
+    if session.navigation_log_values.get(name) == text:
       return
-    self._navigation_log_values[name] = text
-    print(f"[carrot_navi][{label}] seq={sequence} {text}", flush=True)
+    session.navigation_log_values[name] = text
+    print(f"[carrot_navi][{session.source_tag}][{label}] seq={sequence} {text}", flush=True)
 
   def record_binary(self, session_id: str, kind: str, name: str,
                     metadata: dict[str, int], payload: bytes, peer: str) -> None:
@@ -771,10 +943,11 @@ class CarrotNaviReceiver:
       raise ValueError("v2 render image frame requires JPEG")
 
     with self._lock:
-      stream = self._validate_stream_locked(session_id, kind, name, metadata)
+      session = self._session_for_id_locked(session_id)
+      stream = self._validate_stream_locked(session, kind, name, metadata)
       sequence = int(metadata["sequence"])
       key = f"{kind}:{name}"
-      self._validate_sequence_locked(key, sequence)
+      self._validate_sequence_locked(session, key, sequence)
       clear = message_type == 4
       format_or_reason = int(metadata["format_or_reason"])
       record = ItemRecord(
@@ -782,7 +955,7 @@ class CarrotNaviReceiver:
         name=name,
         schema_version=int(stream["schema_version"]),
         stream_handle=int(stream["stream_handle"]),
-        manifest_revision=int(self._manifest["revision"]),
+        manifest_revision=int(session.manifest["revision"]),
         sequence=sequence,
         source_timestamp_ms=int(metadata["source_timestamp_ms"]),
         sent_at_ms=None,
@@ -799,18 +972,18 @@ class CarrotNaviReceiver:
         received_at_ms=now_ms(),
         received_mono_ns=time.monotonic_ns(),
       )
-      self._records[key] = record
+      session.records[key] = record
       if clear:
-        self._binary_configs.pop(key, None)
-        self._binary_keyframes.pop(key, None)
+        session.binary_configs.pop(key, None)
+        session.binary_keyframes.pop(key, None)
       elif kind == "render" and message_type == 2:
-        self._binary_configs[key] = record
-        self._binary_keyframes.pop(key, None)
+        session.binary_configs[key] = record
+        session.binary_keyframes.pop(key, None)
       elif kind == "render" and message_type == 3 and record.flags & 1:
-        self._binary_keyframes[key] = record
+        session.binary_keyframes[key] = record
       self._media_generation += 1
-      self._media_updates.append(record)
-      self._mark_received_locked(peer)
+      session.media_updates.append(record)
+      self._mark_received_locked(session, peer)
       self._state_changed.set()
 
   def fail(self, message: str, peer: str = "-") -> None:
@@ -821,10 +994,12 @@ class CarrotNaviReceiver:
 
   def stream_config(self, session_id: str, kind: str, name: str) -> dict[str, Any]:
     with self._lock:
-      return copy.deepcopy(self._validate_stream_locked(session_id, kind, name, {}))
+      session = self._session_for_id_locked(session_id)
+      return copy.deepcopy(self._validate_stream_locked(session, kind, name, {}))
 
   def health(self) -> dict[str, Any]:
     with self._lock:
+      primary = self._primary
       return {
         "ok": True,
         "service": "carrot_navi_receiver",
@@ -835,48 +1010,84 @@ class CarrotNaviReceiver:
         "map_hz": self._map_hz,
         "map_bitrate_kbps": self._map_bitrate_kbps,
         "screen_center_y_ratio": self._screen_center_y_ratio,
-        "app_foreground": self._app_foreground_locked(),
+        "app_foreground": self._app_foreground_locked(primary),
         "control_connected": self._control_connections > 0,
         "control_connections": self._control_connections,
-        "session_id": self._session_id,
-        "app_version": self._app_version,
-        "manifest_revision": int(self._manifest["revision"]) if self._manifest else 0,
+        "session_id": primary.session_id if primary is not None else None,
+        "app_version": primary.app_version if primary is not None else "",
+        "manifest_revision": int(primary.manifest["revision"]) if primary is not None and primary.manifest else 0,
         "received_count": self._received_count,
-        "session_received_count": self._session_received_count,
+        "session_received_count": primary.session_received_count if primary is not None else 0,
         "last_received_at_ms": self._last_received_at_ms,
         "peer": self._last_peer,
         "error": self._last_error,
-        "control_event_count": len(self._control_events),
+        "control_event_count": len(primary.control_events) if primary is not None else 0,
         "state_generation": self._state_generation,
         "cereal_publish_count": self._cereal_publish_count,
         "last_cereal_publish_mono_ns": self._last_cereal_publish_mono_ns,
         "cereal_error": self._cereal_error,
+        "primary_source": self._primary_source or "",
+        "sources": {
+          tag: {
+            "source_tag": tag,
+            "session_id": session.session_id,
+            "app_version": session.app_version,
+            "attached": bool(session.attached),
+            "session_received_count": session.session_received_count,
+            "manifest_revision": int(session.manifest["revision"]) if session.manifest else 0,
+          }
+          for tag, session in self._sessions.items()
+        },
         "items": {
           key: record.summary()
-          for key, record in self._records.items()
+          for key, record in (primary.records.items() if primary is not None else {})
         },
       }
 
   def cereal_snapshot(self) -> dict[str, Any]:
+    """Legacy single-source snapshot (primary session) for carrotNaviSP."""
     with self._lock:
+      primary = self._primary
       items: dict[str, dict[str, Any]] = {}
-      for name in CLUSTER_JSON_NAMES:
-        record = self._records.get(f"json:{name}")
-        if record is None:
-          continue
-        items[name] = {
-          "present": record.present,
-          "sequence": record.sequence,
-          "source_timestamp_ms": record.source_timestamp_ms,
-          "received_mono_ns": record.received_mono_ns,
-          "value": copy.deepcopy(record.value) if record.present else None,
-        }
+      if primary is not None:
+        for name in CLUSTER_JSON_NAMES:
+          record = primary.records.get(f"json:{name}")
+          if record is None:
+            continue
+          items[name] = {
+            "present": record.present,
+            "sequence": record.sequence,
+            "source_timestamp_ms": record.source_timestamp_ms,
+            "received_mono_ns": record.received_mono_ns,
+            "value": copy.deepcopy(record.value) if record.present else None,
+          }
       return {
         "generation": self._state_generation,
-        "session_id": self._session_id or "",
-        "connected": self._control_connections > 0 and self._session_id is not None,
+        "session_id": primary.session_id if primary is not None and primary.session_id else "",
+        "connected": self._control_connections > 0 and primary is not None and primary.session_id is not None,
         "items": items,
       }
+
+  def snapshots_by_source(self) -> dict[str, dict[str, Any]]:
+    """Per-source snapshots for the dual-source fusion arbiter (P0).
+
+    One entry per source slot that has negotiated a session, keyed by the
+    source tag ("tencent" / "amap") in a stable order. Each entry is the same
+    shape as ``cereal_snapshot()`` plus ``source_tag`` / ``app_version``, and
+    its ``connected`` flag is per-session (that source's control WebSocket is
+    attached) rather than the receiver-wide connection count.
+    """
+    with self._lock:
+      out: dict[str, dict[str, Any]] = {}
+      for tag in SOURCE_TAGS:
+        session = self._sessions.get(tag)
+        if session is not None and session.session_id is not None:
+          out[tag] = self._session_snapshot_locked(session)
+      for tag, session in self._sessions.items():
+        if tag in out or session.session_id is None:
+          continue
+        out[tag] = self._session_snapshot_locked(session)
+      return out
 
   def wait_for_state_change(self, timeout: float) -> bool:
     changed = self._state_changed.wait(max(0.0, timeout))
@@ -885,16 +1096,22 @@ class CarrotNaviReceiver:
 
   def drain_media_updates(self) -> list[ItemRecord]:
     with self._lock:
-      updates = list(self._media_updates)
-      self._media_updates.clear()
+      primary = self._primary
+      if primary is None:
+        return []
+      updates = list(primary.media_updates)
+      primary.media_updates.clear()
       return updates
 
   def media_bootstrap(self) -> list[ItemRecord]:
     with self._lock:
-      records = [self._binary_configs[key] for key in sorted(self._binary_configs)]
-      records.extend(self._binary_keyframes[key] for key in sorted(self._binary_keyframes))
-      for key in sorted(self._records):
-        record = self._records[key]
+      primary = self._primary
+      if primary is None:
+        return []
+      records = [primary.binary_configs[key] for key in sorted(primary.binary_configs)]
+      records.extend(primary.binary_keyframes[key] for key in sorted(primary.binary_keyframes))
+      for key in sorted(primary.records):
+        record = primary.records[key]
         if not record.present:
           continue
         if record.kind == "image":
@@ -912,20 +1129,30 @@ class CarrotNaviReceiver:
 
   def latest(self) -> dict[str, Any]:
     with self._lock:
+      primary = self._primary
       return {
-        "session_id": self._session_id,
-        "manifest_revision": int(self._manifest["revision"]) if self._manifest else 0,
+        "session_id": primary.session_id if primary is not None else None,
+        "manifest_revision": int(primary.manifest["revision"]) if primary is not None and primary.manifest else 0,
         "received_count": self._received_count,
-        "session_received_count": self._session_received_count,
+        "session_received_count": primary.session_received_count if primary is not None else 0,
         "last_received_at_ms": self._last_received_at_ms,
         "peer": self._last_peer,
-        "app_foreground": self._app_foreground_locked(),
+        "app_foreground": self._app_foreground_locked(primary),
         "error": self._last_error,
+        "primary_source": self._primary_source or "",
+        "sources": {
+          tag: {
+            "session_id": session.session_id,
+            "attached": bool(session.attached),
+            "session_received_count": session.session_received_count,
+          }
+          for tag, session in self._sessions.items()
+        },
         "items": {
           key: record.summary()
-          for key, record in self._records.items()
+          for key, record in (primary.records.items() if primary is not None else {})
         },
-        "last_control_events": copy.deepcopy(self._control_events[-20:]),
+        "last_control_events": copy.deepcopy(primary.control_events[-20:]) if primary is not None else [],
       }
 
   def dashboard_snapshot(self) -> dict[str, Any]:
@@ -935,30 +1162,31 @@ class CarrotNaviReceiver:
     copying large map/image frames while keeping receiver dictionaries private.
     """
     with self._lock:
+      primary = self._primary
       return {
-        "connected": self._control_connections > 0 and self._session_id is not None,
-        "session_id": self._session_id or "",
-        "app_version": self._app_version,
-        "manifest_revision": int(self._manifest["revision"]) if self._manifest else 0,
+        "connected": self._control_connections > 0 and primary is not None and primary.session_id is not None,
+        "session_id": primary.session_id if primary is not None and primary.session_id else "",
+        "app_version": primary.app_version if primary is not None else "",
+        "manifest_revision": int(primary.manifest["revision"]) if primary is not None and primary.manifest else 0,
         "received_count": self._received_count,
         "last_received_at_ms": self._last_received_at_ms,
         "peer": self._last_peer,
         "error": self._last_error,
         "state_generation": self._state_generation,
         "media_generation": self._media_generation,
-        "records": dict(self._records),
-        "binary_configs": dict(self._binary_configs),
+        "records": dict(primary.records) if primary is not None else {},
+        "binary_configs": dict(primary.binary_configs) if primary is not None else {},
       }
 
-  def _validate_stream_locked(self, session_id: str, kind: str, name: str,
+  def _validate_stream_locked(self, session: _NaviSession, kind: str, name: str,
                               identity: dict[str, Any]) -> dict[str, Any]:
-    if session_id != self._session_id:
+    if session.manifest is None:
       raise ValueError("stale v2 session")
-    stream = self._manifest_by_key.get(f"{kind}:{name}")
+    stream = session.manifest_by_key.get(f"{kind}:{name}")
     if stream is None or not stream.get("enabled", False):
       raise ValueError("v2 stream is not enabled")
     if identity:
-      if int(identity.get("manifest_revision", -1)) != int(self._manifest["revision"]):
+      if int(identity.get("manifest_revision", -1)) != int(session.manifest["revision"]):
         raise ValueError("stale v2 manifest revision")
       if int(identity.get("stream_handle", -1)) != int(stream["stream_handle"]):
         raise ValueError("v2 stream handle mismatch")
@@ -967,10 +1195,10 @@ class CarrotNaviReceiver:
         raise ValueError("v2 item schema mismatch")
     return stream
 
-  def _validate_sequence_locked(self, key: str, sequence: int) -> None:
+  def _validate_sequence_locked(self, session: _NaviSession, key: str, sequence: int) -> None:
     if sequence < 0:
       raise ValueError("invalid v2 sequence")
-    previous = self._records.get(key)
+    previous = session.records.get(key)
     if previous is not None and sequence <= previous.sequence:
       raise ValueError("stale v2 sequence")
 
@@ -983,8 +1211,8 @@ class CarrotNaviReceiver:
     if not isinstance(value, dict):
       raise ValueError(f"v2 JSON {name} value must be an object")
 
-  def _app_foreground_locked(self) -> bool | None:
-    record = self._records.get("json:app_status")
+  def _app_foreground_locked(self, session: _NaviSession | None) -> bool | None:
+    record = session.records.get("json:app_status") if session is not None else None
     if record is None or not record.present or not isinstance(record.value, dict):
       return None
     foreground = record.value.get("foreground")
@@ -1003,9 +1231,9 @@ class CarrotNaviReceiver:
       raise ValueError(f"invalid v2 {key}")
     return parsed
 
-  def _mark_received_locked(self, peer: str) -> None:
+  def _mark_received_locked(self, session: _NaviSession, peer: str) -> None:
     self._received_count += 1
-    self._session_received_count += 1
+    session.session_received_count += 1
     self._last_received_at_ms = now_ms()
     self._last_peer = peer
     self._last_error = None
@@ -1029,8 +1257,62 @@ class ControlOwner:
   session's item sockets leaves that phone retrying the old session forever,
   even after the second phone disconnects. The control WebSocket handler
   therefore refuses a second owner with `receiver_busy` (close 1013) instead.
+
+  P0 dual-source extension (``CarrotNavDualSourceEnabled``, default off): one
+  control WebSocket per source slot ("tencent" / "amap"), tracked in
+  ``sources``. ``socket`` stays the incumbent single owner, so the default-off
+  path keeps the exact single-owner semantics.
   """
   socket: web.WebSocketResponse | None = None
+  legacy_source: str | None = None
+  sources: dict[str, web.WebSocketResponse] = field(default_factory=dict)
+
+  def busy(self, ws: web.WebSocketResponse, dual_source: bool, source_tag: str) -> bool:
+    """True when ``ws`` must be refused with receiver_busy (1013)."""
+    if not dual_source:
+      return self.socket is not None and self.socket is not ws and not self.socket.closed
+    existing = self.sources.get(source_tag)
+    if existing is not None and existing is not ws and not existing.closed:
+      return True
+    active_other = sum(
+      1 for tag, sock in self.sources.items()
+      if tag != source_tag and sock is not ws and not sock.closed
+    )
+    return active_other >= MAX_SOURCE_SESSIONS
+
+  def bind(self, ws: web.WebSocketResponse, dual_source: bool, source_tag: str) -> None:
+    if not dual_source:
+      self.socket = ws
+      self.legacy_source = source_tag
+      return
+    for tag, sock in list(self.sources.items()):
+      if sock is ws and tag != source_tag:
+        self.sources.pop(tag, None)
+    self.sources[source_tag] = ws
+
+  def owns(self, ws: web.WebSocketResponse) -> bool:
+    return self.socket is ws or ws in self.sources.values()
+
+  def source_of(self, ws: web.WebSocketResponse) -> str | None:
+    if self.socket is ws:
+      return self.legacy_source
+    for tag, sock in self.sources.items():
+      if sock is ws:
+        return tag
+    return None
+
+  def release(self, ws: web.WebSocketResponse) -> str | None:
+    """Forget ``ws``; returns the source slot it owned (or None)."""
+    source = None
+    if self.socket is ws:
+      self.socket = None
+      source = self.legacy_source
+      self.legacy_source = None
+    for tag, sock in list(self.sources.items()):
+      if sock is ws:
+        self.sources.pop(tag, None)
+        source = source or tag
+    return source
 
 
 CONTROL_OWNER_KEY = web.AppKey("carrot_navi_control_owner", ControlOwner)
@@ -1224,27 +1506,31 @@ async def ws_control(request: web.Request) -> web.WebSocketResponse:
         if payload.get("type") == "requirements_query":
           # A second phone must not invalidate the still-connected publisher's
           # session. Closing only its item sockets leaves it retrying the old
-          # session forever, even after the second phone disconnects.
-          if owner.socket is not None and owner.socket is not ws and not owner.socket.closed:
+          # session forever, even after the second phone disconnects. With
+          # CarrotNavDualSourceEnabled (default off) one control socket per
+          # source slot is allowed instead; the same source stays exclusive.
+          dual_source = receiver.dual_source_enabled()
+          source_tag = resolve_source_tag(payload, app_version)
+          if owner.busy(ws, dual_source, source_tag):
             await _safe_send_json(ws, _protocol_error("receiver_busy", "another navigation control connection is active"))
             await _safe_close_websocket(ws, 1013, b"navigation receiver busy")
             break
-          manifest = receiver.negotiate(payload, app_version)
-          owner.socket = ws
+          manifest = receiver.negotiate(payload, app_version, source_tag=source_tag)
+          owner.bind(ws, dual_source, source_tag)
           if not await _safe_send_json(ws, manifest):
             break
         else:
-          if owner.socket is not ws:
+          if not owner.owns(ws):
             raise ValueError("negotiate navigation control before sending events")
-          receiver.record_control(payload, peer)
+          receiver.record_control(payload, peer, owner.source_of(ws))
       except (TypeError, ValueError) as exc:
         receiver.fail(str(exc), peer)
         print(f"[carrot_navi][WS] control rejected peer={peer}: {exc}", flush=True)
         if not await _safe_send_json(ws, _protocol_error("invalid_control_message", str(exc))):
           break
   finally:
-    if owner.socket is ws:
-      owner.socket = None
+    released_source = owner.release(ws)
+    receiver.source_detached(released_source)
     receiver.control_disconnected()
     _untrack_websocket(request, ws)
     print(f"[carrot_navi][WS] control disconnected peer={peer} app={app_version}", flush=True)
@@ -1425,6 +1711,7 @@ def main() -> None:
   advertise_ip = args.advertise_ip or (args.host if args.host not in ("", "0.0.0.0", "::") else None)
   beacon = None if args.no_beacon else CarrotNaviDiscoveryBeacon(advertise_ip, port=args.port)
   publisher = None
+  arbiter = None
   if not args.no_cereal:
     try:
       from openpilot.sunnypilot.carrot.carrot_navi_cereal import CarrotNaviCerealPublisher
@@ -1434,6 +1721,17 @@ def main() -> None:
     except Exception as exc:
       receiver.record_cereal_publish(f"publisher unavailable: {exc}")
       print(f"[carrot_navi] cereal publisher unavailable: {exc}")
+    # P0 dual-source fusion arbiter: the single publisher of carrotNaviFusionSP.
+    # It runs in this process (the 7714 receiver owner, no extra daemon) so it
+    # reads the per-source snapshots directly; a second receiver elsewhere
+    # (the cluster preview) never publishes the fusion stream.
+    try:
+      from openpilot.sunnypilot.carrot.carrot_navi_arbiter import CarrotNaviFusionArbiter
+
+      arbiter = CarrotNaviFusionArbiter(receiver)
+      arbiter.start()
+    except Exception as exc:
+      print(f"[carrot_navi] fusion arbiter unavailable: {exc}")
 
   if beacon is not None:
     beacon.start()
@@ -1450,6 +1748,8 @@ def main() -> None:
   finally:
     if beacon is not None:
       beacon.stop()
+    if arbiter is not None:
+      arbiter.stop()
     if publisher is not None:
       publisher.stop()
 

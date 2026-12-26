@@ -43,7 +43,7 @@ def main():
   # vehicleParameters alive+valid gates (plus paramsdTemporaryError), which
   # this does not touch.
   ignore_services = ["liveMapDataSP", "carStateSP", "selfdriveStateSP", "carrotManSP", "carrotNaviSP",
-                     "navInstructionCarrotSP", gps_location_service, "vehicleParameters"]
+                     "carrotNaviFusionSP", "navInstructionCarrotSP", gps_location_service, "vehicleParameters"]
 
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP, CP_SP)
@@ -68,7 +68,7 @@ def main():
   # "进程间通信问题" via selfdrived. Neither upstream nor carrot subscribes it.
   sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'vehicleParameters', 'radarState', 'modelV2', 'selfdriveState',
                             'liveMapDataSP', 'carStateSP', 'selfdriveStateSP', 'carrotManSP', 'carrotNaviSP',
-                            'navInstructionCarrotSP', gps_location_service] + live_tracks_services,
+                            'carrotNaviFusionSP', 'navInstructionCarrotSP', gps_location_service] + live_tracks_services,
                            poll='modelV2', ignore_alive=ignore_services + live_tracks_services,
                            ignore_avg_freq=ignore_services + live_tracks_services,
                            ignore_valid=ignore_services + live_tracks_services)
