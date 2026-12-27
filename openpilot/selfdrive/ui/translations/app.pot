@@ -11745,3 +11745,259 @@ msgstr ""
 msgid "Turn the car fully off before driving."
 msgstr ""
 
+#: sunnypilot/system/race_probe/view.py
+msgid " | {} min left"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "About 70 seconds. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "About 90 seconds. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "All {} steps ok."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Battery {} V, needs {} V. Charge the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Battery {} V, needs {} V. Start the engine, or charge the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Do not drive. {}"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Every frame taken over {} cycles."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Failed at: {}."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Is the car parked with the engine off? The comma cannot read it from this car. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Keep the {} on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Parked {} min? Tap {}."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Part {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Part {} has reached its erase limit"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Parts {} and {} have reached the erase limit"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Press START once for ignition off. Wait {} min."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Read {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Switch the engine off. Wait {} min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works, on angle firmware. You can try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {} of it would not erase."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {} of it would not erase. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {} of it would not erase. Tap update."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {} refused its erase: no install."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {}: no more changes."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "engine"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "erasing {}..."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ignition"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "keep {} on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "only if parked {} min\nwith the engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update {} to {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "writing {}..."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "{} ({}), fit {}%. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} V, needs {} V.\ncharge the battery"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} V, needs {} V.\nstart or charge the car"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} available"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} available\n{} installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} available, no\nrestore: part worn"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} left. Charge the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} left. Keep the engine off."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} min left"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "{} ms"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} of the EPS will not erase. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} of this EPS refused an erase before. Trying again could leave the car without power steering. If it does: ignition off and on, then restore stock. If that fails, send us the log. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} refused an erase. Trying again could leave the car without power steering."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} refused: no updates. A restore could leave the car without power steering."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} refused: tap update. A restore could leave the car without power steering."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} s left"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} stays: no update,\nno restore"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} still works"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} stopped"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{} {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}%. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}%. {}. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}, update to {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}, {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}. No V6: {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{}: no restore."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Turn the ignition off, then on, and finish the update."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Turn the ignition off, then on, and restore stock."
+msgstr ""
+

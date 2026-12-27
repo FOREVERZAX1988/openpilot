@@ -11863,3 +11863,192 @@ msgstr "两次读取不一致：未保存备份。"
 msgid "Turn the car fully off before driving."
 msgstr "行驶前请将车辆完全熄火。"
 
+msgid " | {} min left"
+msgstr " | 剩余 {} 分钟"
+
+msgid "About 70 seconds. {}"
+msgstr "约 70 秒。{}"
+
+msgid "About 90 seconds. {}"
+msgstr "约 90 秒。{}"
+
+msgid "All {} steps ok."
+msgstr "全部 {} 步均成功。"
+
+msgid "Battery {} V, needs {} V. Charge the battery."
+msgstr "蓄电池 {} V，需要 {} V。请给蓄电池充电。"
+
+msgid "Battery {} V, needs {} V. Start the engine, or charge the battery."
+msgstr "蓄电池 {} V，需要 {} V。请启动发动机或给蓄电池充电。"
+
+msgid "Do not drive. {}"
+msgstr "请勿驾驶。{}"
+
+msgid "Every frame taken over {} cycles."
+msgstr "连续 {} 个周期均完整采集。"
+
+msgid "Failed at: {}."
+msgstr "失败步骤：{}。"
+
+msgid "Is the car parked with the engine off? The comma cannot read it from this car. {}"
+msgstr "车辆是否已停车且发动机熄火？设备无法从该车型读取此状态。{}"
+
+msgid "Keep the {} on."
+msgstr "请保持{}开启。"
+
+msgid "Parked {} min? Tap {}."
+msgstr "已停车 {} 分钟？点击{}。"
+
+msgid "Part {}"
+msgstr "部件 {}"
+
+msgid "Part {} has reached its erase limit"
+msgstr "部件 {} 已达到擦除上限"
+
+msgid "Parts {} and {} have reached the erase limit"
+msgstr "部件 {} 与 {} 已达到擦除上限"
+
+msgid "Press START once for ignition off. Wait {} min."
+msgstr "按一次 START 关闭点火，等待 {} 分钟。"
+
+msgid "Read {}"
+msgstr "读取 {}"
+
+msgid "Switch the engine off. Wait {} min."
+msgstr "关闭发动机，等待 {} 分钟。"
+
+msgid "The EPS works, on angle firmware. You can try again."
+msgstr "EPS 可正常运行，当前为角度固件。可以重试。"
+
+msgid "The EPS works. {} of it would not erase."
+msgstr "EPS 可正常运行，其中{}无法擦除。"
+
+msgid "The EPS works. {} of it would not erase. Send us the log."
+msgstr "EPS 可正常运行，其中{}无法擦除。请发送日志。"
+
+msgid "The EPS works. {} of it would not erase. Tap update."
+msgstr "EPS 可正常运行，其中{}无法擦除。请点击更新。"
+
+msgid "The EPS works. {} refused its erase: no install."
+msgstr "EPS 可正常运行，{}拒绝擦除：无法安装。"
+
+msgid "The EPS works. {}: no more changes."
+msgstr "EPS 可正常运行：{}，无法再进行更改。"
+
+msgid "engine"
+msgstr "发动机"
+
+msgid "erasing {}..."
+msgstr "正在擦除 {}..."
+
+msgid "ignition"
+msgstr "点火"
+
+msgid "install {}"
+msgstr "安装 {}"
+
+msgid "keep {} on"
+msgstr "保持{}开启"
+
+msgid "only if parked {} min\nwith the engine off"
+msgstr "仅在停车 {} 分钟\n且发动机熄火时"
+
+msgid "update {} to {}"
+msgstr "将 {} 更新至 {}"
+
+msgid "writing {}..."
+msgstr "正在写入 {}..."
+
+msgid "{} ({}), fit {}%. {}"
+msgstr "{}（{}），匹配度 {}%。{}"
+
+msgid "{} V, needs {} V.\ncharge the battery"
+msgstr "{} V，需要 {} V。\n请给蓄电池充电"
+
+msgid "{} V, needs {} V.\nstart or charge the car"
+msgstr "{} V，需要 {} V。\n请启动发动机或充电"
+
+msgid "{} available"
+msgstr "{} 可用"
+
+msgid "{} available\n{} installed"
+msgstr "{} 可用\n已安装 {}"
+
+msgid "{} available, no\nrestore: part worn"
+msgstr "{} 可用，但部件磨损\n无法恢复原厂"
+
+msgid "{} firmware"
+msgstr "{} 固件"
+
+msgid "{} installed"
+msgstr "已安装 {}"
+
+msgid "{} left. Charge the battery."
+msgstr "剩余 {}。请给蓄电池充电。"
+
+msgid "{} left. Keep the engine off."
+msgstr "剩余 {}。请保持发动机熄火。"
+
+msgid "{} min left"
+msgstr "剩余 {} 分钟"
+
+msgid "{} ms"
+msgstr "{} ms"
+
+msgid "{} of the EPS will not erase. Send us the log."
+msgstr "EPS 的{}无法擦除。请发送日志。"
+
+msgid "{} of this EPS refused an erase before. Trying again could leave the car without power steering. If it does: ignition off and on, then restore stock. If that fails, send us the log. {}"
+msgstr "这台 EPS 的{}此前拒绝过擦除。重试可能导致车辆失去转向助力。若发生：关闭再打开点火，然后恢复原厂固件。若仍失败，请发送日志。{}"
+
+msgid "{} refused an erase. Trying again could leave the car without power steering."
+msgstr "{}拒绝擦除。重试可能导致车辆失去转向助力。"
+
+msgid "{} refused: no updates. A restore could leave the car without power steering."
+msgstr "{}拒绝操作：无法更新。恢复原厂可能导致车辆失去转向助力。"
+
+msgid "{} refused: tap update. A restore could leave the car without power steering."
+msgstr "{}拒绝操作：请点击更新。恢复原厂可能导致车辆失去转向助力。"
+
+msgid "{} s left"
+msgstr "剩余 {} 秒"
+
+msgid "{} stays: no update,\nno restore"
+msgstr "{} 保持不变：无法更新，\n无法恢复原厂"
+
+msgid "{} still works"
+msgstr "{} 仍可正常运行"
+
+msgid "{} stopped"
+msgstr "{} 已停止"
+
+msgid "{} {}"
+msgstr "{} {}"
+
+msgid "{}%. {}"
+msgstr "已完成 {}%。{}"
+
+msgid "{}%. {}. {}"
+msgstr "已完成 {}%。{}。{}"
+
+msgid "{}, update to {}"
+msgstr "{}，更新至 {}"
+
+msgid "{}, {}"
+msgstr "{}，{}"
+
+msgid "{}. No V6: {}"
+msgstr "{}。无 V6 更新：{}"
+
+msgid "{}. {}"
+msgstr "{}。{}"
+
+msgid "{}: no restore."
+msgstr "{}，无法恢复原厂。"
+
+msgid "Turn the ignition off, then on, and finish the update."
+msgstr "关闭再打开点火，然后完成更新。"
+
+msgid "Turn the ignition off, then on, and restore stock."
+msgstr "关闭再打开点火，然后恢复原厂固件。"
+
