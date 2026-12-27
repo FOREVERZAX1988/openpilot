@@ -7707,3 +7707,364 @@ msgstr ""
 #: openpilot/system/ui/mici_setup.py
 msgid "slide to install\nopenpilot"
 msgstr ""
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Above 20 mph (32 km/h), signal and nudge the wheel to initiate."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Braking or pressing cancel disengages speed control."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Check the lane is clear. Once started, sunnypilot won't stop for other cars."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Congratulations! You have completed sunnypilot training."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Cyan: Steering Only (MADS)"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Disengage sunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Distracted driving triggers alerts, lockout, and deceleration on supported cars."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Engage sunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Engage sunnypilot with your cruise control buttons."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Engaging and controlling sunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Green, orange, or red means both are on."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Green: Steering + Speed"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Help improve driver monitoring by sharing your driver camera data with comma for the training data set."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "How to change lanes with sunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "How to disengage sunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "If MADS is set to pause, steering resumes when you release the brake."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "If it does not have a clear view of the driver, unplug and remount."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If no triangle is present, your car may be using its stock ACC system, and some sunnypilot features may not be available."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If sunnypilot senses that your eyes aren't on the road, the system will go through a series of alerts and actions."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If you are distracted, sunnypilot shows escalating alerts and locks you out from engaging."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If you are traveling above 20 mph (32 km/h) with steering active, sunnypilot can perform a lane change."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If you never see one, your car's own cruise control manages speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "If you see a car with bars, sunnypilot manages speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "If you see a speed dial, your car's own cruise control manages speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "If you see a triangle under the car ahead, sunnypilot manages speed."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "It can assist with steering and, on supported cars, accelerating and braking."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "It may slow for red lights and stop signs, but it may not stop."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "It may slow for red lights and stop signs, but it may not stop. Always be ready to brake."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "It won't stop for red lights or stop signs."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "It won't stop for them. Always be ready to brake."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "It works with an attentive driver, not without one. You must be ready to take over at all times."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Learn more at docs.sunnypilot.ai and community.sunnypilot.ai."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Let's review the functionality and limitations of sunnypilot before getting started."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Let's review. sunnypilot can:"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Look at the left side of the driving screen."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "MADS\nsteering"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "MADS Steering"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "MADS keeps steering assistance independent of cruise control. Customize it anytime in Settings > Steering > Customize MADS."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Maintain a maximum speed on supported cars."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Maintain a safe distance from a lead car on supported cars."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Modular Assistive Driving System (MADS) is enabled by default in sunnypilot."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Next, we'll confirm comma four can see you."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "On cars where sunnypilot controls speed, persistent distraction will begin decelerating the vehicle."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "On some cars, the lane-keep button turns on steering only."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "On some cars, turning on cruise control or pressing the lane-keep button starts steering only."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Once initiated, sunnypilot will change lanes regardless if another vehicle is present."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Plan a driving path and assist steering via MADS."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Press the brake pedal or your car's cancel button to disengage speed control."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Press “SET” to start steering and speed control together."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Pressing the brake or cancel button disengages speed control."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Purple: Speed Only"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Read more at docs.sunnypilot.ai and docs.comma.ai/limitations."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Screen borders show active controls: green for both, cyan for steering only, and purple for speed only."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "See your car's manual for info and limits that may apply."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Set your speed with your cruise control buttons."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Some cars disengage both on brake. Customize MADS in sunnylink."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Speed Control"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Status dot: cyan is steering only, purple is speed only."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "Steering may stay on after you brake or cancel, depending on your car and settings."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Steering may stay on, depending on your car and MADS settings."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Stop reliably for red lights and stop signs."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Tap the status preview to continue"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "The sequence of turn signal and wheel nudge will prompt sunnypilot to change lanes."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "This depends on your car and MADS settings."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "This guide can be replayed at any time from Device settings."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "This means sunnypilot is designed to work with you, not without you."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "What is sunnypilot?"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "When you brake, steering may stay on, turn off, or pause until you release the brake."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "While engaged, you can override the accelerator, brake, and steering at any time."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "With sunnypilot steering active (including MADS), turn on your signal and check your surroundings."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "You can override the accelerator, brake, and steering at any time."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "Your attention is required at all times to drive with sunnypilot."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "changing\nlanes"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "engaging\nsunnypilot"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "not a self-driving car"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "read more about\nsunnypilot docs"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "read more about\nsystem limitations"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "speed control"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot can detect 2 cars simultaneously. The second triangle will appear when a cut-in is detected."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "sunnypilot can perform assisted lane changes while steering is active."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot cannot:"
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "sunnypilot is a driver assistance system."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot is an advanced driver assistance system."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot is controlled using your car's cruise control and lane-keep inputs."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "sunnypilot is not a self-driving car. You are fully responsible for driving the car."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot monitors your awareness through the device's driver-facing camera."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "sunnypilot uses the cabin camera to monitor driver attentiveness."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot uses the road-facing camera to plan the best path to drive."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/layouts/training_guide.py
+msgid "sunnypilot will not recognize scenarios like construction zones, close cut-ins, or pedestrians."
+msgstr ""
+
+#: openpilot/selfdrive/ui/sunnypilot/mici/layouts/onboarding.py
+msgid "welcome to sunnypilot"
+msgstr ""
+
