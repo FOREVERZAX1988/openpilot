@@ -11549,3 +11549,99 @@ msgstr ""
 msgid "keep it off, ignition on is next"
 msgstr ""
 
+#: sunnypilot/system/eps_flash/view.py
+msgid "Install V5.2? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Install V5.3? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Install V6? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update to V5.2? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update to V5.3? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 available"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 available, no\nrestore: part worn"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.3 available"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.3 available, no\nrestore: part worn"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.3 firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.3 installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V6 available"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V6 available, no\nrestore: part worn"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V6 installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install V5.2"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install V5.3"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install V6"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update V5.2 to V5.3"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update V5.2 to V6"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update V5.3 to V6"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update to V5.2"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update to V5.3"
+msgstr ""
+

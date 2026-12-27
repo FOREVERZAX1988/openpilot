@@ -11714,3 +11714,76 @@ msgstr "请立即给蓄电池充电"
 msgid "keep it off, ignition on is next"
 msgstr "保持熄火，下一步打开点火"
 
+
+msgid "Install V5.2? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr "安装 V5.2？约需 70 秒。请保持停车并保持点火开启。"
+
+msgid "Install V5.3? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr "安装 V5.3？约需 70 秒。请保持停车并保持点火开启。"
+
+msgid "Install V6? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr "安装 V6？约需 70 秒。请保持停车并保持点火开启。"
+
+msgid "Update to V5.2? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "更新至 V5.2？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "Update to V5.3? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "更新至 V5.3？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "V5.2 available"
+msgstr "V5.2 可用"
+
+msgid "V5.2 available, no\nrestore: part worn"
+msgstr "V5.2 可用，但部件磨损\n无法恢复原厂"
+
+msgid "V5.2 firmware"
+msgstr "V5.2 固件"
+
+msgid "V5.2 installed"
+msgstr "已安装 V5.2"
+
+msgid "V5.3 available"
+msgstr "V5.3 可用"
+
+msgid "V5.3 available, no\nrestore: part worn"
+msgstr "V5.3 可用，但部件磨损\n无法恢复原厂"
+
+msgid "V5.3 firmware"
+msgstr "V5.3 固件"
+
+msgid "V5.3 installed"
+msgstr "已安装 V5.3"
+
+msgid "V6 available"
+msgstr "V6 可用"
+
+msgid "V6 available, no\nrestore: part worn"
+msgstr "V6 可用，但部件磨损\n无法恢复原厂"
+
+msgid "V6 installed"
+msgstr "已安装 V6"
+
+msgid "install V5.2"
+msgstr "安装 V5.2"
+
+msgid "install V5.3"
+msgstr "安装 V5.3"
+
+msgid "install V6"
+msgstr "安装 V6"
+
+msgid "update V5.2 to V5.3"
+msgstr "将 V5.2 更新至 V5.3"
+
+msgid "update V5.2 to V6"
+msgstr "将 V5.2 更新至 V6"
+
+msgid "update V5.3 to V6"
+msgstr "将 V5.3 更新至 V6"
+
+msgid "update to V5.2"
+msgstr "更新至 V5.2"
+
+msgid "update to V5.3"
+msgstr "更新至 V5.3"
+
