@@ -11645,3 +11645,103 @@ msgstr ""
 msgid "update to V5.3"
 msgstr ""
 
+#: sunnypilot/system/eps_flash/session.py
+msgid "A part of the EPS has reached its erase limit. Send the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "All checks match the angle firmware."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "All checks match the backup."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "All checks match the new firmware."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Backup saved, but its checks fail."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Backup saved."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Checking the EPS before erasing."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Checking what the EPS still holds."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Checks passed, erasing."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Copy /data/eps_flash off the device."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Nothing is damaged: starting the EPS as it is."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Read the firmware again to check it."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Read the firmware."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Read the settings."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Rewriting the damaged parts from the backup."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Rewriting the damaged parts of the angle firmware."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Stopped before erasing."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Switch the ignition off, wait 5 s, then on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The EPS answered in its boot."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The EPS holds a known release."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The EPS restarted."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The EPS runs. One check is left, with the car parked."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The new firmware failed its checks: nothing changed."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "The two reads differ: no backup saved."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/session.py
+msgid "Turn the car fully off before driving."
+msgstr ""
+

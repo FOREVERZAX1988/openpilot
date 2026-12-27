@@ -184,7 +184,7 @@ class LogPage(NavScroller):
       w.append(StepsCard(lambda r=rows[k:k + 3]: r, n=len(rows[k:k + 3])))
     lines = view.log_lines(st)
     for k in range(0, len(lines), LOG_SENTENCES):
-      w.append(TextBlock(tr("what happened") if k == 0 else "", " ".join(lines[k:k + LOG_SENTENCES])))
+      w.append(TextBlock(tr("what happened") if k == 0 else "", " ".join(tr(x) for x in lines[k:k + LOG_SENTENCES])))
     if (st or {}).get("log"):
       w.append(TextBlock("", tr("Full log saved on the comma, in eps_flash/logs."), DIM))
     self._scroller.add_widgets(w)

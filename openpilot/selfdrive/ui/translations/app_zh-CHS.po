@@ -11787,3 +11787,79 @@ msgstr "更新至 V5.2"
 msgid "update to V5.3"
 msgstr "更新至 V5.3"
 
+
+msgid "A part of the EPS has reached its erase limit. Send the log."
+msgstr "EPS 的某个部件已达到擦除上限。请发送日志。"
+
+msgid "All checks match the angle firmware."
+msgstr "所有校验均与角度固件一致。"
+
+msgid "All checks match the backup."
+msgstr "所有校验均与备份一致。"
+
+msgid "All checks match the new firmware."
+msgstr "所有校验均与新固件一致。"
+
+msgid "Backup saved, but its checks fail."
+msgstr "备份已保存，但校验失败。"
+
+msgid "Backup saved."
+msgstr "备份已保存。"
+
+msgid "Checking the EPS before erasing."
+msgstr "擦除前正在检测 EPS。"
+
+msgid "Checking what the EPS still holds."
+msgstr "正在检查 EPS 中保留的内容。"
+
+msgid "Checks passed, erasing."
+msgstr "校验通过，正在擦除。"
+
+msgid "Copy /data/eps_flash off the device."
+msgstr "请将 /data/eps_flash 复制出设备。"
+
+msgid "Nothing is damaged: starting the EPS as it is."
+msgstr "没有损坏：按现状启动 EPS。"
+
+msgid "Read the firmware again to check it."
+msgstr "再次读取固件以校验。"
+
+msgid "Read the firmware."
+msgstr "读取固件。"
+
+msgid "Read the settings."
+msgstr "读取设置。"
+
+msgid "Rewriting the damaged parts from the backup."
+msgstr "正在从备份重写损坏的部分。"
+
+msgid "Rewriting the damaged parts of the angle firmware."
+msgstr "正在重写角度固件的损坏部分。"
+
+msgid "Stopped before erasing."
+msgstr "擦除前已停止。"
+
+msgid "Switch the ignition off, wait 5 s, then on."
+msgstr "请关闭点火，等待 5 秒后再打开。"
+
+msgid "The EPS answered in its boot."
+msgstr "EPS 在启动模式下响应了。"
+
+msgid "The EPS holds a known release."
+msgstr "EPS 中是已知的发布版本。"
+
+msgid "The EPS restarted."
+msgstr "EPS 已重启。"
+
+msgid "The EPS runs. One check is left, with the car parked."
+msgstr "EPS 可运行。还剩一项检测，需停车进行。"
+
+msgid "The new firmware failed its checks: nothing changed."
+msgstr "新固件未通过校验：未做任何更改。"
+
+msgid "The two reads differ: no backup saved."
+msgstr "两次读取不一致：未保存备份。"
+
+msgid "Turn the car fully off before driving."
+msgstr "行驶前请将车辆完全熄火。"
+
