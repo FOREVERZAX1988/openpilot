@@ -20,6 +20,7 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.eps_flash import SUB_COL
 from openpilot.selfdrive.ui.sunnypilot.race_probe_page import RaceProbeController
 from openpilot.sunnypilot.system.race_probe import view
 from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.wrap_text import wrap_text
 from openpilot.system.ui.widgets.button import Button, ButtonStyle
 
@@ -44,7 +45,7 @@ def pulse(color: rl.Color, period: float = 2.5) -> rl.Color:
 
 
 def detail_lines(font: rl.Font, c: view.Card, width: float) -> list[str]:
-  return wrap_text(font, c.detail, TEXT_FONT, width) if c.detail else []
+  return wrap_text(font, tr(c.detail), TEXT_FONT, width) if c.detail else []
 
 
 class RaceProbeLayout(SubPanelPage):
@@ -54,7 +55,7 @@ class RaceProbeLayout(SubPanelPage):
     self._head_font = gui_app.font(FontWeight.BOLD)
     self._text_font = gui_app.font(FontWeight.NORMAL)
     self._ctl = RaceProbeController(self._in_view, status_source, send, close=back_callback)
-    self._buttons = {a: Button(cap(view.TITLES[a]), lambda a=a: self._ctl.command(a), font_size=BUTTON_FONT)
+    self._buttons = {a: Button(cap(tr(view.TITLES[a])), lambda a=a: self._ctl.command(a), font_size=BUTTON_FONT)
                      for a in view.ACTIONS}
     self._buttons["start"].set_button_style(ButtonStyle.PRIMARY)
     self._shown: list[tuple[str, bool]] = []
@@ -76,10 +77,10 @@ class RaceProbeLayout(SubPanelPage):
 
   def _draw_card(self, x: float, y: float, w: float) -> float:
     c = self._card
-    self._text(self._head_font, cap(c.title), x, y, HEADER_FONT, TONE_COLORS.get(c.tone or "", HEADER_COLOR))
+    self._text(self._head_font, cap(tr(c.title)), x, y, HEADER_FONT, TONE_COLORS.get(c.tone or "", HEADER_COLOR))
     y += HEADER_LINE
     if c.sub:
-      self._text(self._text_font, c.sub, x, y, TEXT_FONT, pulse(SUB_COLOR) if c.sub_tone == "busy" else SUB_COLOR)
+      self._text(self._text_font, tr(c.sub), x, y, TEXT_FONT, pulse(SUB_COLOR) if c.sub_tone == "busy" else SUB_COLOR)
       y += TEXT_LINE
     if c.bar is not None:
       track = rl.Rectangle(x, y + 8, w, BAR_H)

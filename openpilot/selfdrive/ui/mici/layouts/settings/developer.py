@@ -74,7 +74,7 @@ class DeveloperLayoutMici(NavScroller):
       github_username = ui_state.params.get("GithubUsername") or ""
       dlg = BigInputDialog(tr("enter GitHub username..."), github_username, minimum_length=0, confirm_callback=github_username_callback)
       if not system_time_valid():
-        dlg = BigDialog("", "Please connect to Wi-Fi to fetch your key.")
+        dlg = BigDialog("", tr("Please connect to Wi-Fi to fetch your key."))
         gui_app.push_widget(dlg)
         return
       gui_app.push_widget(dlg)

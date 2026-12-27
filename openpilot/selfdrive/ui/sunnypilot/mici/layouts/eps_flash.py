@@ -26,6 +26,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import BAR_FILL, BAR_
 from openpilot.selfdrive.ui.sunnypilot.eps_flash_page import EpsFlashController
 from openpilot.sunnypilot.system.eps_flash import view
 from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.button import SmallCircleIconButton
@@ -53,7 +54,7 @@ def detail_lines(c: "view.Card") -> int:
 
 def _label(text: str, header: bool = False, color: rl.Color = SUB_COLOR) -> UnifiedLabel:
   """The card's text: its header (48 pt) or a sentence (32 pt), wrapped to the card's width."""
-  return UnifiedLabel(text, HEADER_FONT if header else TEXT_FONT, max_width=TEXT_W,
+  return UnifiedLabel(tr(text), HEADER_FONT if header else TEXT_FONT, max_width=TEXT_W,
                       text_color=HEADER_COLOR if header else color,
                       font_weight=FontWeight.DISPLAY if header else FontWeight.ROMAN)
 
@@ -88,15 +89,15 @@ class GuideCard(Widget):
 
   def set_card(self, c: "view.Card"):
     self.card = c
-    self.header.set_text(c.title)
+    self.header.set_text(tr(c.title))
     self.header.set_text_color(TONE_COLORS.get(c.tone or "", HEADER_COLOR))
     self.header._shimmer = c.tone == "busy"
-    self.sub.set_text(c.sub)
+    self.sub.set_text(tr(c.sub))
     shimmer = c.sub_tone == "busy"
     if shimmer and not self.sub._shimmer:
       self.sub.reset_shimmer()
     self.sub._shimmer = shimmer
-    self.detail.set_text(c.detail)
+    self.detail.set_text(tr(c.detail))
 
   def _draw(self, label: UnifiedLabel, x: float, y: float, size: int, lines: int = 1):
     # an explicit rect: a label sizes itself from its text at construction (UnifiedLabel.set_text does not
@@ -134,6 +135,7 @@ class StepsCard(Widget):
     rl.draw_rectangle_rounded(self._rect, 0.4, 10, rl.Color(255, 255, 255, int(255 * 0.15)))
     y = self._rect.y + self.PAD_Y
     for label, mark, state in self._rows() or []:
+      label = tr(label)
       bold = state in ("run", "fail")
       font = gui_app.font(FontWeight.BOLD if bold else FontWeight.DISPLAY_REGULAR)
       color = RED if state == "fail" else WHITE if bold else DIM
@@ -182,9 +184,9 @@ class LogPage(NavScroller):
       w.append(StepsCard(lambda r=rows[k:k + 3]: r, n=len(rows[k:k + 3])))
     lines = view.log_lines(st)
     for k in range(0, len(lines), LOG_SENTENCES):
-      w.append(TextBlock("what happened" if k == 0 else "", " ".join(lines[k:k + LOG_SENTENCES])))
+      w.append(TextBlock(tr("what happened") if k == 0 else "", " ".join(lines[k:k + LOG_SENTENCES])))
     if (st or {}).get("log"):
-      w.append(TextBlock("", "Full log saved on the comma, in eps_flash/logs.", DIM))
+      w.append(TextBlock("", tr("Full log saved on the comma, in eps_flash/logs."), DIM))
     self._scroller.add_widgets(w)
 
 
@@ -222,7 +224,7 @@ class ProgressScreen(Widget):
     self.stop.set_visible(stoppable)
     if p is not None:
       for label, text in ((self._title, p.title), (self._line, p.line), (self._big, p.big)):
-        label.set_text(text)
+        label.set_text(tr(text))
 
   def _render(self, rect: rl.Rectangle):
     if self.shown is None:
@@ -254,12 +256,12 @@ class EpsFlashLayoutMici(NavScroller):
     for a in view.ACTIONS:
       if a == "stop":
         continue                # the X on the progress screen
-      b = WideButton(view.TITLES[a], "", action_icon(a))
+      b = WideButton(tr(view.TITLES[a]), "", action_icon(a))
       b.set_click_callback(lambda a=a: self._on_action(a))
       b.set_visible(lambda a=a: a in self._shown)
       b.set_enabled(lambda a=a: self._shown.get(a, False))
       self._buttons[a] = b
-    self._note = GreyBigButton(*view.NOTE_BACKUP)
+    self._note = GreyBigButton(tr(view.NOTE_BACKUP[0]), tr(view.NOTE_BACKUP[1]))
     self._note.set_visible(lambda: view.note(self._ctl.status))
     self._scroller.add_widgets([self._card, *self._buttons.values(), self._note])
     self._apply()
@@ -281,7 +283,7 @@ class EpsFlashLayoutMici(NavScroller):
   def _ask(self, a: str, then: Callable[[], None]):
     # the one confirmation, red where it may cost the steering
     st = self._ctl.status
-    gui_app.push_widget(BigConfirmationDialog(view.slider(a, st), action_icon(a), then, red=view.risky(a, st)))
+    gui_app.push_widget(BigConfirmationDialog(tr(view.slider(a, st)), action_icon(a), then, red=view.risky(a, st)))
 
   def _apply(self):
     st = self._ctl.status
@@ -302,6 +304,7 @@ class EpsFlashLayoutMici(NavScroller):
 
   @staticmethod
   def _fill(b: BigButton, title: str, text: str, picture):
+    title, text = tr(title), tr(text)
     if (b.text, b.get_value()) != (title, text):
       b.set_text(title)
       b.set_value(text)

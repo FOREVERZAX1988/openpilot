@@ -75,7 +75,7 @@ LAW_SUSPECT_ALERT = ("STEERING STUCK", "Hold wheel, press CANCEL or brake", Aler
 
 
 def speed_assist_switched_alert(CP: car.CarParams, CS: car.CarState, sm: messaging.SubMaster, metric: bool, soft_disable_time: int, personality) -> Alert:
-  state = "On" if SelfdrivedZP.switched_to else "Off"
+  state = "开" if SelfdrivedZP.switched_to else "关"
   return NormalPermanentAlert(f"加速辅助 {state}", duration=1.5)
 
 

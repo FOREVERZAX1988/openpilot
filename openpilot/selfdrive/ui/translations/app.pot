@@ -9869,3 +9869,1683 @@ msgstr ""
 msgid "运行 FLM 后台分析"
 msgstr ""
 
+#: sunnypilot/system/eps_flash/view.py
+msgid "A part"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "A part has reached its erase limit. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "A part refused its erase: only restore stock is open."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "A stock version we do not know: no release fits it. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "About 70 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "About 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Angle firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Angle locked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Another project's firmware. Restore stock with its software first."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Another project's firmware. openpilot will not steer until its software restores stock."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "BACKUP"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Back Up"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Back up this EPS: the read shows what it holds."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Back up to let openpilot steer again. Parked, engine on, about 10 min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Backed up"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Backing up"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Calibrated"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Calibrating Radar"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Can't read EPS"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Cancel MRCC."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Cannot finish"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Car moving"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Car not read yet"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Charge the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Check EPS"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Check EPS to let openpilot steer again. Parked, engine off: no steering assist for 10 s."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Check needed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Check the EPS? There is no steering assist for 10 seconds. Stay parked, engine off. Nothing is erased."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Checked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Checking EPS"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Copy the backup off the comma."
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/cabin_camera_dialog.py
+msgid "DISENGAGE IMMEDIATELY"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM ALERT"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM CHECK"
+msgstr ""
+
+#: selfdrive/ui/onroad/driver_preview.py
+msgid "DM EYES?"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM FACE"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM FACE?"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM HANDS"
+msgstr ""
+
+#: selfdrive/ui/dm_preview.py
+msgid "DM LIMIT"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/cabin_camera_dialog.py
+msgid "Driver Unresponsive"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/model_startup.py
+msgid "Driving Model Loading"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Firmware Needs Updating"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Firmware Not Recognized"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Firmware Not Verified"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Is Not Accepting Steering"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Rejected Its Calibration"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "EPS Reset Its Steering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "EPS checked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "EPS has changed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "EPS not answering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "EPS not ready"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "EPS refused the key"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Engine off 4 min, then ignition off and on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Erase limit"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "FINISH"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Finds the engine's radar read. Engine on, in park. Up to 40 min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Finish Update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Finish the update? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Flash unfinished"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Flasher error"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Flasher not running"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "HOLD THE WHEEL"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Hold wheel, press CANCEL or brake"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition off 5 s, then on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition off and on to clear the dash."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition off for 10 min, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition off for 10 s, then on, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ignition on, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Install {to}? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Installing"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Keep Holding"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Key refused"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Longitudinal Failed"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Longitudinal Failed: Use Mazda Cruise"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Longitudinal Fault"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Longitudinal Fault: Engage Again"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "MRCC engaged."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Newer flash open"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Newer or another project's. openpilot will not steer until that version or stock is back."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No EPS answer"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No Power Steering"
+msgstr ""
+
+#: selfdrive/ui/widgets/ssh_key.py
+msgid "No SSH keys found"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No V6 update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No backup of this EPS on the comma. Copy it back, or ask us."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "No clear read point. Run it again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No engine signal. Go on only if parked with the engine off."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "No openpilot steering. See EPS page in Developer"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No release"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No speed on the car's bus. Ignition off and on, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No speed signal"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No steering assist"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No steering assist for about 10 seconds. Do not start the engine or move the car."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No steering assist until it is finished."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No stock backup"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No stock backup of this EPS on the comma."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "No timing from the panda. Update and try again."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/software.py
+msgid "Non-Prebuilt Branches"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Not an EPS this comma knows. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Not finished"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Not firmware this comma knows. Back up, then send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Not read yet"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Not stock"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Nothing changed. The log says why."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Nothing changed. Try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Nothing was written. Ignition off and on, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Panda not ready"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Please connect to Wi-Fi to fetch your key."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/software.py
+msgid "Prebuilt Branches"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Press START twice, no brake, for ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Press START twice, no brake, to read the EPS."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Radar Not Ready"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Radar Ready"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Read failed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Reading EPS"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Reflash the EPS calibration"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Restart the Car"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Restart the comma."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Restore the stock firmware? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Restored"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Restoring"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Run it again."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "STEERING STUCK"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Start the car once with the comma connected."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Start the engine and stay in park."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Start the engine, or charge the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Start the engine, stay parked, then back up to let openpilot steer again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Start the engine, then back up. About 10 min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Started by a newer version or another project. Put that version back."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Stay in park, engine on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stay parked, engine off: Check EPS stops steering assist for 10 s."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Stay stopped"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steer by Angle Is Off"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering Fault"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering Is Off"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering Suspect"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering fault, stop the car"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering is off until you restart the car"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering resumes on its own"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Steering stuck, press CANCEL or brake"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Still running."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stock firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stock not restored"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stop the backup? Nothing on the EPS changes, and you can start again later."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stop the car and shift to park, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stop the car and shift to park."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Stop to calibrate"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Stop, then restart the car"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stopped"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stopped before the end."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Stopped on CAN bus errors."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Storage error"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Switch the engine off, then wait 4 min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Switch the engine off."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Take Control"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Tap restore stock."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS holds something else. Tap restore stock."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS is not as it was read. Look again, then choose."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. Restore stock."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The car left park."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The car moved."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The car was not ready."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The comma cannot save files. Free space or restart it, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The comma's storage is full. Delete drives, then try again."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The engine stopped."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The ignition went off."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The new firmware failed its checks. Nothing changed."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The page closed. The test runs while this page is open."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The panda did not race. Update and try again."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The panda left the test mode."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The radar is not sending."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The radar stopped sending."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The result could not be worked out."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The test runs in park only."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The test runs offroad. Open it parked."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The test runs stopped, in park."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The test stopped unexpectedly."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "The timing drifted too little to see every read. Run it again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "This EPS does not hold the stock image. Back up again."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "This engine computer does not echo the request while parked."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "This is for Mazda only."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "This version cannot finish it. Restore stock."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "This version has no release for this EPS."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "Too little data. Run it again."
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/cabin_camera_dialog.py
+msgid "Touch Steering Wheel"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/cabin_camera_dialog.py
+msgid "Touch Steering Wheel: No Face Detected"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Try Again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Trying again every 15 s."
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Turn it on, or flash the stock EPS"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Turn off cruise"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Turn the Ignition Off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Turn the ignition off, then on. This clears the dash warnings."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Two reads of it differ: openpilot will not steer until a check or a backup proves it."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Unknown EPS"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Unknown EPS Calibration"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Unknown firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Unknown part"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update held"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Update openpilot"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update to V6? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update to {to}? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Updated"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Updating"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "Using Mazda cruise this drive"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 was put on by\ncommand, left alone"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2 was put on by command. Nothing changed."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V6 not installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait 5 seconds, then turn it on again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: going offroad."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: reading the EPS."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: reading the battery."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: reading the engine."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: the comma is starting."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Wait: the panda is starting."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Working"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "a part has reached its erase limit."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "a part is worn out,\nsend us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "a part will not erase,\nstock still works"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "about 10 min, then\nopenpilot can steer"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "and stay parked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "angle firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "back up"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "back up first"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "back up stock first"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "backing up..."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "backup stopped,\nnothing changed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "battery low"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "battery too low,\nnothing changed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "cannot finish, EPS\nholds something else"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "cannot install"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "car is moving"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "car not read yet"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "charge the battery"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "check EPS"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "connect wifi to submit"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "copy it off the comma"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "cruise off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "delete some drives,\nthen try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive,\nno power steering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive,\nsend us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive, the\nEPS does not answer"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive, this\nversion can't finish"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive.\nswitch the engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. a part is\nworn, send us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. ask us,\nthere is no backup"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. charge\nthe battery to finish"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. finish\nin the other software"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. restore\nin the other software"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. turn\nignition on to finish"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not drive. turn the\nignition off, then on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "do not restore"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "engine off 4 min, then\nignition off and on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "erase limit reached"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "finish"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "finish it with the\nsoftware that began it"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "finish the update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "finish update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "flasher not running"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "for V6, first restore\nstock, then V5.2"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "free some space or\nrestart the comma"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "getting the comma\nready"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ignition off 10 min,\nthen try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ignition off and on,\nthen try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ignition off for 10 s,\nthen on, try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ignition on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "install {to}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "it could leave the car\nwithout power steering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "its backup has no assist set that V6 is made for."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "look again, then\nchoose what to do"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "low battery"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "new firmware is bad,\nnothing changed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "new stock version"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6 for this car's\nsteering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6 image on\nthis comma"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6: a part is\nworn out"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6: a part refused\nan erase before"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6: its erase\nrecord is damaged"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no V6: there is no\nstock backup here"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no assist for 10 s"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no assist, do not start or drive"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no clean V5.2 install on record. Restore stock first."
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "no lost reads"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no openpilot steering\nuntil a check passes"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no power steering"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "no radar"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no release fits\nthis EPS"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no release fits it yet,\nsend us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no speed signal"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no stock backup"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no stock backup here."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "not a Mazda"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "not one we support,\nsend us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "not our firmware"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "not running"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "nothing changed,\nthe log says why"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "nothing to install"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "nothing was written.\nignition off, then on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "of the last operation"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "ok"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "one moment"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "only if parked with\nthe engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "only restoring stock\nis possible now"
+msgstr ""
+
+#: sunnypilot/selfdrive/selfdrived/events_zp.py
+msgid "openpilot Older Than EPS Firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "openpilot will not steer with this EPS firmware. Send us the log."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "or charge the battery,\nand stay parked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "panda not ready"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "parked with\nengine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "parked, engine off:\nno assist for 10 s"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "part will not erase"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "press START once,\nthen wait 4 min"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "press START twice,\nno brake"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "put its version back,\nopenpilot can't steer"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "put on by command,\nupdates are held"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "read failed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "reading the EPS"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "restart the comma"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "restart the comma,\nthen send us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "restore stock"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/software.py
+msgid "restore stock first"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "restore stock in the\nsoftware that wrote it"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "risk losing\nsteering"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "risky to try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "send us the log,\nopenpilot can't steer"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "shift to park"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "slide to\nuninstall"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "something failed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "start engine"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "start or charge the car"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "start test"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "start the car with\nthe comma plugged in"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "start the engine"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "start the engine\nand stay parked"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "started elsewhere"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock firmware,\nfrom your backup"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock installed"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock installed,\nswitch the engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock installed, press\nSTART twice, no brake"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock not restored"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock restored"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock still works"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stop"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stop backup"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "stop the car"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stop the car and\nshift to park"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stop, shift to park,\nthen try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stopped"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "storage error"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "storage full"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "submitted to zoompilot ✓"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "submitting to zoompilot..."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "switch engine off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "switch engine off,\nstay parked"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "testing"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS is not stock,\nback it up again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS still works"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works,\nsend us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works, but\ntakes no more changes"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works, but a\npart would not erase"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works, but it\ncannot go back to stock"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works, only\nstock is possible now"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS works, still\non custom firmware"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "the race covers this engine"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the record of its erases is damaged."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the stopped update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "there is none for this\nEPS on the comma"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "this EPS refused an erase before."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "this comma lacks the V6 image."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "this page is for\nMazda only"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "timing differs"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "timing ok"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "trying again every\n15 seconds"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "turn ignition off"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "turn ignition on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "turn ignition on,\nthen try again"
+msgstr ""
+
+#: selfdrive/ui/body/layouts/onroad.py
+msgid "turn on ignition to use"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "turn the ignition\noff, then on"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "two reads differ"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "uninstalling deletes\nyour EPS backup"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "unknown EPS"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "unknown firmware"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "unknown firmware,\na backup identifies it"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "unknown firmware,\nthen send us the log"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update held"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update to V6"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "update to {to}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "updates are held"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "verifying..."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "wait 10 s, then on,\nthen try again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "wait 5 seconds, then\nturn it on again"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "what happened"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "with the engine on,\nabout 10 min"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "{op} stopped"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Press START twice, no brake."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Ready now: try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Start the engine and stay parked."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Stay parked, engine on. About 10 min."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Switch the engine off and charge the battery, then try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "engine off, charge the\nbattery, then try again"
+msgstr ""
+
+#: sunnypilot/system/race_probe/view.py
+msgid "no result"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "stock installed,\nabout 10 min"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "the EPS is ready now"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "two reads differ, no\nsteering until it passes"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Keep the engine off."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No stock backup here: no update, no restore."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Press START once for ignition off."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works, on angle firmware."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update the EPS to V5.2 in Developer settings"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "Update the EPS to V5.3 in Developer settings"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "V5.2, installed by command. Its update is held back."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "charge the battery now"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "keep it off, ignition on is next"
+msgstr ""
+

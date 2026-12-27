@@ -130,6 +130,6 @@ class SoftwareLayoutSP(SoftwareLayoutMici):
       slide()
       if not ui_state.engaged and needs_its_backup():
         # over the slider: it is there once this has been read and swiped away
-        gui_app.push_widget(BigDialog("restore stock first", "uninstalling deletes\nyour EPS backup",
+        gui_app.push_widget(BigDialog(tr("restore stock first"), tr("uninstalling deletes\nyour EPS backup"),
                                       gui_app.texture("icons_mici/setup/red_warning.png", 64, 58)))
     uninstall.set_click_callback(ask)

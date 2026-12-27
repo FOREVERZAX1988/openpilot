@@ -11,6 +11,7 @@ import openpilot.system.ui.lib.raylib_compat  # noqa: F401  (pyray-era API shims
 from openpilot.selfdrive.ui.dm_preview import PREVIEW_MAX_AGE, eye_expression, preview_rect, preview_state, sample_fresh, smooth_expression
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
@@ -113,7 +114,7 @@ class DriverPreview(Widget):
           rl.draw_line_ex(rl.Vector2(ex - 14 * scale, cy - (35 + direction * 3) * scale),
                           rl.Vector2(ex + 14 * scale, cy - (35 - direction * 3) * scale), max(2, 3 * scale), color)
 
-    label = 'DM EYES?' if state.kind == 'tracking' and not (self._expression.left_known or self._expression.right_known) else state.label
+    label = tr('DM EYES?') if state.kind == 'tracking' and not (self._expression.left_known or self._expression.right_known) else tr(state.label)
     width = measure_text_cached(self._font, label, font_size).x
     pos = rl.Vector2(rect.x + (rect.width - width) / 2, rect.y + rect.height - label_h)
     rl.draw_text_ex(self._font, label, rl.Vector2(pos.x + 1, pos.y + 1), font_size, 0, SHADOW)

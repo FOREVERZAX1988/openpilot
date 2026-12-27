@@ -53,16 +53,16 @@ def log_html(st: dict | None) -> str:
   """The last operation as the mici log page has it: how it ended, every step, what happened, where the file is."""
   e = html.escape
   c = view.log_card(st)
-  out = [f"<h2>{e(cap(c.title))}</h2>"]
-  out += [f"<p>{e(t)}</p>" for t in (c.sub, c.detail) if t]
+  out = [f"<h2>{e(cap(tr(c.title)))}</h2>"]
+  out += [f"<p>{e(tr(t))}</p>" for t in (c.sub, c.detail) if t]
   rows = view.steps_all(st)
   if rows:
     out.append(f"<h3>{e(tr('Steps'))}</h3>")
-    out += [f"<p>{e(label)}{': ' + e(mark) if mark else ''}</p>" for label, mark, _ in rows]
+    out += [f"<p>{e(tr(label))}{': ' + e(tr(mark)) if mark else ''}</p>" for label, mark, _ in rows]
   lines = view.log_lines(st)
   if lines:
     out.append(f"<h3>{e(tr('What happened'))}</h3>")
-    out += [f"<p>{e(t)}</p>" for t in lines]
+    out += [f"<p>{e(tr(t))}</p>" for t in lines]
   if (st or {}).get("log"):
     out.append(f"<p>{e(tr('Full log saved on the comma, in eps_flash/logs.'))}</p>")
   return "".join(out)
@@ -161,12 +161,12 @@ class JobScreen(Widget):
 
   def _draw_progress(self, rect: rl.Rectangle, p: view.Progress):
     x, w = rect.x + MARGIN + 100, rect.width - MARGIN * 2 - 200
-    gui_label(rl.Rectangle(x, rect.y + 330, w, 100), tr(cap(p.title)), 90, font_weight=FontWeight.SEMI_BOLD)
+    gui_label(rl.Rectangle(x, rect.y + 330, w, 100), cap(tr(p.title)), 90, font_weight=FontWeight.SEMI_BOLD)
     bar = rl.Rectangle(x, rect.y + 530, w, PROGRESS_BAR_HEIGHT)
     rl.draw_rectangle_rounded(bar, 0.5, 10, PROGRESS_BG_COLOR)
     if p.bar:
       rl.draw_rectangle_rounded(rl.Rectangle(bar.x, bar.y, bar.width * min(p.bar, 1.0), bar.height), 0.5, 10, PROGRESS_COLOR)
-    self._line.set_text(p.text)
+    self._line.set_text(tr(p.text))
     self._line.render(rl.Rectangle(x, rect.y + 650, w, 200))
     if self._page.stoppable:
       self._stop.render(rl.Rectangle(x, rect.y + rect.height - MARGIN - UPDATER_BUTTON_H, 400, UPDATER_BUTTON_H))
@@ -174,14 +174,14 @@ class JobScreen(Widget):
   def _draw_prompt(self, rect: rl.Rectangle, p: view.Prompt):
     x, w, y = rect.x + MARGIN + 50, rect.width - MARGIN * 2 - 100, rect.y + 250
     gui_label(rl.Rectangle(x, y, w, TITLE_FONT_SIZE * FONT_SCALE), tr(p.title), TITLE_FONT_SIZE, font_weight=FontWeight.BOLD)
-    self._body.set_text(p.text)
+    self._body.set_text(tr(p.text))
     self._body.render(rl.Rectangle(x, y + TITLE_FONT_SIZE * FONT_SCALE + 75, w, BODY_FONT_SIZE * FONT_SCALE * 4))
     if not p.leave:
       return
     width, by = (rect.width - MARGIN * 3) // 2, rect.y + rect.height - MARGIN - UPDATER_BUTTON_H
     self._back.render(rl.Rectangle(rect.x + MARGIN, by, width, UPDATER_BUTTON_H))
     if p.action is not None:
-      self._go.set_text(p.label)
+      self._go.set_text(tr(p.label))
       self._go.render(rl.Rectangle(rect.x + MARGIN * 2 + width, by, width, UPDATER_BUTTON_H))
 
 
@@ -209,7 +209,7 @@ class EpsFlashLayout(SubPanelPage):
     self.restore.set_visible(lambda: self.rows.restore is not None)
     self.backup = text_item(tr("Backup"), lambda: ", ".join((tr("saved"), tr(view.NOTE_BACKUP[1]))))
     self.backup.set_visible(lambda: view.note(self._ctl.status))
-    self.log = row(tr("Last Operation"), lambda: tr("LOG"), lambda: view.op_line(self._ctl.status), lambda: True, lambda: self.act("log"))
+    self.log = row(tr("Last Operation"), lambda: tr("LOG"), lambda: tr(view.op_line(self._ctl.status)), lambda: True, lambda: self.act("log"))
     self.log.set_visible(lambda: bool((self._ctl.status or {}).get("log")))
     self._list = Scroller([text_item(tr("Installed"), lambda: tr(self.rows.installed)), self.firmware, self.restore, self.backup, self.log],
                           line_separator=True, spacing=0)
@@ -228,7 +228,7 @@ class EpsFlashLayout(SubPanelPage):
       if result == DialogResult.CONFIRM and self._open:
         then()
     st = self._ctl.status
-    dialog = ConfirmDialog(view.confirm(a, st), cap(view.TITLES[a]), callback=done)
+    dialog = ConfirmDialog(tr(view.confirm(a, st)), cap(tr(view.TITLES[a])), callback=done)
     if view.risky(a, st):
       dialog._confirm_button.set_button_style(ButtonStyle.DANGER)
     gui_app.push_widget(dialog)

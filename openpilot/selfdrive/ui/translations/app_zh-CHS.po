@@ -484,7 +484,7 @@ msgstr "自动转向结束距离"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Auto Turn Speed Threshold"
-msgstr "自动转向车速阈值"
+msgstr "自动转向车速门限"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Auto Turn on Navi Lane Change"
@@ -534,7 +534,7 @@ msgstr "方位"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "BSD Detection Threshold"
-msgstr "盲区检测阈值"
+msgstr "盲区检测门限"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "BSD Inference Interval"
@@ -976,7 +976,7 @@ msgstr "仪表 HUD 编码器"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Cluster HUD Live FPS"
-msgstr "仪表 HUD 实时帧率"
+msgstr "仪表 HUD 实时刷新率"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Cluster HUD Mirror"
@@ -1028,7 +1028,7 @@ msgstr "仪表地图配置"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Cluster Navigation Map FPS"
-msgstr "仪表导航地图帧率"
+msgstr "仪表导航地图刷新率"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Cluster Navigation Map Theme"
@@ -1080,11 +1080,11 @@ msgstr "置信球"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Confidence threshold for ONNX blind-spot detection, in percent. Higher means fewer, more certain detections."
-msgstr "ONNX 盲区检测的置信度阈值（%）。越高检出越少但越确定。"
+msgstr "ONNX 盲区检测的置信度门限（%）。越高检出越少但越确定。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Confidence threshold for ONNX lane detection, in percent."
-msgstr "ONNX 车道检测的置信度阈值（%）。"
+msgstr "ONNX 车道检测的置信度门限（%）。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\bluetooth_settings.py
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\device.py
@@ -1224,11 +1224,11 @@ msgstr "巡航速度步进（基础）"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\bluetooth_settings.py
 msgid "Cruise −"
-msgstr "巡航 −"
+msgstr "巡航 -"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\bluetooth_settings.py
 msgid "Cruise − Long"
-msgstr "巡航 − 长按"
+msgstr "巡航 - 长按"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_egpu.py
 msgid "Current State"
@@ -2619,7 +2619,7 @@ msgstr "初始最大速度"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Inside a point-to-point average speed section, allow up to the cruise set speed while the running average stays under the limit. Time banked in congestion is spent over the next kilometre."
-msgstr "在点位式区间测速路段内，当平均速度低于限速时允许加速至巡航设定速度。拥堵中攒下的时间余量会在随后一公里内用掉。"
+msgstr "在点位式区间测速路段内，当平均速度低于限速时允许加速至巡航设定速度。拥堵中累积的时间余量会在随后一公里内用掉。"
 
 #: openpilot\system\ui\tici_updater.py
 msgid "Install"
@@ -2785,7 +2785,7 @@ msgstr "变道平滑"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Lane Detection Threshold"
-msgstr "车道检测阈值"
+msgstr "车道检测门限"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Lane Guide Blocking"
@@ -3625,7 +3625,7 @@ msgstr "PRIME 功能："
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\bluetooth_settings.py
 msgid "Paddle −"
-msgstr "拨片 −"
+msgstr "拨片 -"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\bluetooth_settings.py
 msgid "Pair"
@@ -3998,7 +3998,7 @@ msgstr "刷新模型列表"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Refresh rate of the external cluster map, in frames per second."
-msgstr "外接仪表地图的刷新率，单位为帧/秒。"
+msgstr "外接仪表地图的刷新率（每秒画面数）。"
 
 #: openpilot\selfdrive\ui\layouts\settings\device.py
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\device.py
@@ -4201,7 +4201,7 @@ msgstr "运行纵向机动以测试油门和刹车控制。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Run the ONNX blind-spot model on the camera image and report side obstacles in the UI. Off unloads the model and frees its memory; the thresholds below have no effect."
-msgstr "在摄像头画面上运行 ONNX 盲区模型，并在 UI 中报告侧方障碍物。关闭时卸载模型并释放内存；下方阈值设置将不起作用。"
+msgstr "在摄像头画面上运行 ONNX 盲区模型，并在 UI 中报告侧方障碍物。关闭时卸载模型并释放内存；下方门限设置将不起作用。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\visuals.py
 msgid "Run the YOLOv8 traffic-light detector on the road camera and draw a box around each detected signal housing on the driving view, with the observed signal (red light, green light, turn arrows) written under the box.<br>Runs at most 2 Hz on the little cores and is display only: it never feeds the planner and never lets openpilot act on a traffic light on your behalf. Always check the light yourself."
@@ -4575,7 +4575,7 @@ msgstr "在外接仪表上显示调试叠加层。"
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\developer.py
 msgid "Show touch locations and the UI frame rate."
-msgstr "显示触点位置和 UI 帧率。"
+msgstr "显示触点位置和 UI 刷新率。"
 
 #: openpilot\selfdrive\ui\sunnypilot\mici\layouts\sunnylink.py
 msgid ""
@@ -4736,7 +4736,7 @@ msgstr "车速来源 PCM"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Speed at which cruise set speed is re-synchronized. Tesla BYD only."
-msgstr "巡航设定速度重新同步的速度阈值。仅限特斯拉、比亚迪。"
+msgstr "巡航设定速度重新同步的速度门限。仅限特斯拉、比亚迪。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\carrot_tuning_items.py
 msgid "Speed below which auto turn activates."
@@ -7607,7 +7607,7 @@ msgstr "已订阅"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\sunnylink.py
 msgid "🚀 sunnylink 🚀"
-msgstr "🚀 SunnyLink 🚀"
+msgstr "SunnyLink"
 
 
 #: openpilot\selfdrive\ui\impact_dashcam.py
@@ -8476,7 +8476,7 @@ msgstr "启用"
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\network\esim_ui.py
 msgid "enter a nickname..."
-msgstr "输入昵称..."
+msgstr "输入显示名称..."
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\device\device_layout.py
 msgid "erase"
@@ -8588,7 +8588,7 @@ msgstr "最长离路时间"
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\network\esim_ui.py
 msgid "nickname"
-msgstr "昵称"
+msgstr "显示名称"
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\network\esim_ui.py
 msgid "not an LPA code"
@@ -9624,7 +9624,7 @@ msgid "Enhanced Blind Spot Monitoring (Alpha)"
 msgstr "增强型盲区监测（Alpha）"
 
 msgid "Find where the engine computer reads the radar, for a cruise fault under the radar "
-msgstr "定位发动机电脑读取雷达帧的位置，用于排查雷达竞速导致的巡航故障。"
+msgstr "定位发动机电脑读取雷达数据的位置，用于排查雷达竞速导致的巡航故障。"
 
 msgid "Give this name on Discord when you ask for help."
 msgstr "在 Discord 上求助时报出这个名称。"
@@ -9985,7 +9985,7 @@ msgid "{} min"
 msgstr "{} 分钟"
 
 msgid "{} | {} drops"
-msgstr "{} | {} 丢帧"
+msgstr "{} | {} 次丢失"
 
 
 msgid "Sunnyconf Pairing Code"
@@ -10450,4 +10450,1267 @@ msgstr "zoompilot 控制油门和制动。"
 
 msgid "{}: {}"
 msgstr "{}：{}"
+
+
+msgid "A part"
+msgstr "有部件"
+
+msgid "A part has reached its erase limit. Send us the log."
+msgstr "有部件已达到擦除上限。请把日志发给我们。"
+
+msgid "A part refused its erase: only restore stock is open."
+msgstr "有部件拒绝擦除：目前只能恢复原厂。"
+
+msgid "A stock version we do not know: no release fits it. Send us the log."
+msgstr "我们不认识的原厂版本：没有适配的发布版本。请把日志发给我们。"
+
+msgid "About 70 seconds. Stay parked and keep the ignition on."
+msgstr "约 70 秒。请保持停车并保持点火开启。"
+
+msgid "About 90 seconds. Stay parked and keep the ignition on."
+msgstr "约 90 秒。请保持停车并保持点火开启。"
+
+msgid "Angle firmware"
+msgstr "角度固件"
+
+msgid "Angle locked"
+msgstr "角度固件已锁定"
+
+msgid "Another project's firmware. Restore stock with its software first."
+msgstr "其他项目的固件。请先用其软件恢复原厂。"
+
+msgid "Another project's firmware. openpilot will not steer until its software restores stock."
+msgstr "其他项目的固件。在其软件恢复原厂前，openpilot 不会转向。"
+
+msgid "BACKUP"
+msgstr "备份"
+
+msgid "Back Up"
+msgstr "备份"
+
+msgid "Back up this EPS: the read shows what it holds."
+msgstr "备份此 EPS：读取会显示其中的内容。"
+
+msgid "Back up to let openpilot steer again. Parked, engine on, about 10 min."
+msgstr "备份以让 openpilot 恢复转向。停车且发动机运转，约 10 分钟。"
+
+msgid "Backed up"
+msgstr "已备份"
+
+msgid "Backing up"
+msgstr "正在备份"
+
+msgid "Calibrated"
+msgstr "已校准"
+
+msgid "Calibrating Radar"
+msgstr "正在校准雷达"
+
+msgid "Can't read EPS"
+msgstr "无法读取 EPS"
+
+msgid "Cancel MRCC."
+msgstr "请取消 MRCC。"
+
+msgid "Cannot finish"
+msgstr "无法完成"
+
+msgid "Car moving"
+msgstr "车辆移动中"
+
+msgid "Car not read yet"
+msgstr "尚未读取车辆"
+
+msgid "Charge the battery."
+msgstr "请给蓄电池充电。"
+
+msgid "Check EPS"
+msgstr "检测 EPS"
+
+msgid "Check EPS to let openpilot steer again. Parked, engine off: no steering assist for 10 s."
+msgstr "检测 EPS 以让 openpilot 恢复转向。停车并关闭发动机：10 秒无转向助力。"
+
+msgid "Check needed"
+msgstr "需要检测"
+
+msgid "Check the EPS? There is no steering assist for 10 seconds. Stay parked, engine off. Nothing is erased."
+msgstr "检测 EPS？10 秒内无转向助力。请保持停车并关闭发动机。不会擦除任何内容。"
+
+msgid "Checked"
+msgstr "已检测"
+
+msgid "Checking EPS"
+msgstr "正在检测 EPS"
+
+msgid "Copy the backup off the comma."
+msgstr "请把备份从 comma 复制出来。"
+
+msgid "DISENGAGE IMMEDIATELY"
+msgstr "请立即退出"
+
+msgid "DM ALERT"
+msgstr "DM 告警"
+
+msgid "DM CHECK"
+msgstr "DM 检查"
+
+msgid "DM EYES?"
+msgstr "DM 眼睛?"
+
+msgid "DM FACE"
+msgstr "DM 跟踪"
+
+msgid "DM FACE?"
+msgstr "DM 找人脸?"
+
+msgid "DM HANDS"
+msgstr "DM 握住方向盘"
+
+msgid "DM LIMIT"
+msgstr "DM 超限"
+
+msgid "Driver Unresponsive"
+msgstr "驾驶员无反应"
+
+msgid "Driving Model Loading"
+msgstr "驾驶模型加载中"
+
+msgid "EPS Firmware Needs Updating"
+msgstr "EPS 固件需要更新"
+
+msgid "EPS Firmware Not Recognized"
+msgstr "无法识别 EPS 固件"
+
+msgid "EPS Firmware Not Verified"
+msgstr "EPS 固件未通过验证"
+
+msgid "EPS Is Not Accepting Steering"
+msgstr "EPS 不接受转向指令"
+
+msgid "EPS Rejected Its Calibration"
+msgstr "EPS 拒绝了其校准"
+
+msgid "EPS Reset Its Steering"
+msgstr "EPS 已重置转向"
+
+msgid "EPS checked"
+msgstr "已检测 EPS"
+
+msgid "EPS has changed"
+msgstr "EPS 已变化"
+
+msgid "EPS not answering"
+msgstr "EPS 无响应"
+
+msgid "EPS not ready"
+msgstr "EPS 未就绪"
+
+msgid "EPS refused the key"
+msgstr "EPS 拒绝了钥匙"
+
+msgid "Engine off 4 min, then ignition off and on."
+msgstr "发动机关闭 4 分钟后，关闭再打开点火。"
+
+msgid "Erase limit"
+msgstr "擦除上限"
+
+msgid "FINISH"
+msgstr "完成"
+
+msgid "Finds the engine's radar read. Engine on, in park. Up to 40 min."
+msgstr "查找发动机电脑读取雷达的位置。发动机运转、挂 P 挡，最长 40 分钟。"
+
+msgid "Finish Update"
+msgstr "完成更新"
+
+msgid "Finish the update? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "完成更新？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "Flash unfinished"
+msgstr "刷写未完成"
+
+msgid "Flasher error"
+msgstr "刷写器错误"
+
+msgid "Flasher not running"
+msgstr "刷写器未运行"
+
+msgid "HOLD THE WHEEL"
+msgstr "请握紧方向盘"
+
+msgid "Hold wheel, press CANCEL or brake"
+msgstr "握紧方向盘，按 CANCEL 或刹车"
+
+msgid "Ignition off 5 s, then on."
+msgstr "点火关闭 5 秒后再打开。"
+
+msgid "Ignition off and on to clear the dash."
+msgstr "关闭再打开点火以清除仪表告警。"
+
+msgid "Ignition off for 10 min, then try again."
+msgstr "点火关闭 10 分钟后再试。"
+
+msgid "Ignition off for 10 s, then on, then try again."
+msgstr "点火关闭 10 秒后再打开，然后重试。"
+
+msgid "Ignition on"
+msgstr "请打开点火"
+
+msgid "Ignition on, then try again."
+msgstr "打开点火后重试。"
+
+msgid "Install {to}? It takes about 70 seconds. Stay parked and keep the ignition on."
+msgstr "安装 {to}？约需 70 秒。请保持停车并保持点火开启。"
+
+msgid "Installing"
+msgstr "正在安装"
+
+msgid "Keep Holding"
+msgstr "请继续握紧方向盘"
+
+msgid "Key refused"
+msgstr "钥匙被拒"
+
+msgid "Longitudinal Failed"
+msgstr "纵向控制失效"
+
+msgid "Longitudinal Failed: Use Mazda Cruise"
+msgstr "纵向控制失效：请使用马自达巡航"
+
+msgid "Longitudinal Fault"
+msgstr "纵向控制故障"
+
+msgid "Longitudinal Fault: Engage Again"
+msgstr "纵向控制故障：请重新开启"
+
+msgid "MRCC engaged."
+msgstr "MRCC 已激活。"
+
+msgid "Newer flash open"
+msgstr "有较新的刷写未完成"
+
+msgid "Newer or another project's. openpilot will not steer until that version or stock is back."
+msgstr "较新版本或其他项目的固件。在该版本或原厂恢复前，openpilot 不会转向。"
+
+msgid "No EPS answer"
+msgstr "EPS 无响应"
+
+msgid "No Power Steering"
+msgstr "无转向助力"
+
+msgid "No SSH keys found"
+msgstr "未找到 SSH 密钥"
+
+msgid "No V6 update"
+msgstr "无 V6 更新"
+
+msgid "No backup of this EPS on the comma. Copy it back, or ask us."
+msgstr "comma 上没有此 EPS 的备份。请把它复制回来，或联系我们。"
+
+msgid "No clear read point. Run it again."
+msgstr "未找到明确的读取点。请重新运行。"
+
+msgid "No engine signal. Go on only if parked with the engine off."
+msgstr "无发动机信号。仅在停车且发动机关闭时继续。"
+
+msgid "No openpilot steering. See EPS page in Developer"
+msgstr "openpilot 无转向。请查看开发者中的 EPS 页面"
+
+msgid "No release"
+msgstr "无发布版本"
+
+msgid "No speed on the car's bus. Ignition off and on, then try again."
+msgstr "车辆总线上没有车速。请关闭再打开点火后重试。"
+
+msgid "No speed signal"
+msgstr "无车速信号"
+
+msgid "No steering assist"
+msgstr "无转向助力"
+
+msgid "No steering assist for about 10 seconds. Do not start the engine or move the car."
+msgstr "约 10 秒内无转向助力。请勿启动发动机或移动车辆。"
+
+msgid "No steering assist until it is finished."
+msgstr "完成前无转向助力。"
+
+msgid "No stock backup"
+msgstr "无原厂备份"
+
+msgid "No stock backup of this EPS on the comma."
+msgstr "comma 上没有此 EPS 的原厂备份。"
+
+msgid "No timing from the panda. Update and try again."
+msgstr "未收到 panda 的时序数据。请更新后重试。"
+
+msgid "Non-Prebuilt Branches"
+msgstr "非预构建分支"
+
+msgid "Not an EPS this comma knows. Send us the log."
+msgstr "comma 不认识的 EPS。请把日志发给我们。"
+
+msgid "Not finished"
+msgstr "未完成"
+
+msgid "Not firmware this comma knows. Back up, then send us the log."
+msgstr "此 comma 不认识的固件。请备份，然后把日志发给我们。"
+
+msgid "Not read yet"
+msgstr "尚未读取"
+
+msgid "Not stock"
+msgstr "非原厂"
+
+msgid "Nothing changed. The log says why."
+msgstr "未做任何更改。日志中说明了原因。"
+
+msgid "Nothing changed. Try again."
+msgstr "未做任何更改。请重试。"
+
+msgid "Nothing was written. Ignition off and on, then try again."
+msgstr "没有写入任何内容。请关闭再打开点火后重试。"
+
+msgid "Panda not ready"
+msgstr "Panda 未就绪"
+
+msgid "Please connect to Wi-Fi to fetch your key."
+msgstr "请连接 Wi-Fi 以获取密钥。"
+
+msgid "Prebuilt Branches"
+msgstr "预构建分支"
+
+msgid "Press START twice, no brake, for ignition on."
+msgstr "不踩刹车，连按两次 START 以打开点火。"
+
+msgid "Press START twice, no brake, to read the EPS."
+msgstr "不踩刹车，连按两次 START 以读取 EPS。"
+
+msgid "Radar Not Ready"
+msgstr "雷达未就绪"
+
+msgid "Radar Ready"
+msgstr "雷达已就绪"
+
+msgid "Read failed"
+msgstr "读取失败"
+
+msgid "Reading EPS"
+msgstr "正在读取 EPS"
+
+msgid "Reflash the EPS calibration"
+msgstr "请重新刷写 EPS 校准"
+
+msgid "Restart the Car"
+msgstr "请重启车辆"
+
+msgid "Restart the comma."
+msgstr "请重启 comma。"
+
+msgid "Restore the stock firmware? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "恢复原厂固件？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "Restored"
+msgstr "已恢复"
+
+msgid "Restoring"
+msgstr "正在恢复"
+
+msgid "Run it again."
+msgstr "请重新运行。"
+
+msgid "STEERING STUCK"
+msgstr "转向卡住"
+
+msgid "Start the car once with the comma connected."
+msgstr "连接 comma 后启动车辆一次。"
+
+msgid "Start the engine and stay in park."
+msgstr "请启动发动机并保持 P 挡停车。"
+
+msgid "Start the engine, or charge the battery."
+msgstr "请启动发动机或给蓄电池充电。"
+
+msgid "Start the engine, stay parked, then back up to let openpilot steer again."
+msgstr "启动发动机并保持停车，然后备份以让 openpilot 恢复转向。"
+
+msgid "Start the engine, then back up. About 10 min."
+msgstr "启动发动机后备份，约需 10 分钟。"
+
+msgid "Started by a newer version or another project. Put that version back."
+msgstr "由更新版本或其他项目开始。请放回该版本。"
+
+msgid "Stay in park, engine on."
+msgstr "请保持 P 挡停车并让发动机运转。"
+
+msgid "Stay parked and keep the ignition on."
+msgstr "请保持停车并保持点火开启。"
+
+msgid "Stay parked, engine off: Check EPS stops steering assist for 10 s."
+msgstr "保持停车并关闭发动机：检测 EPS 会停止转向助力 10 秒。"
+
+msgid "Stay stopped"
+msgstr "请保持停车"
+
+msgid "Steer by Angle Is Off"
+msgstr "角度转向已关闭"
+
+msgid "Steering Fault"
+msgstr "转向故障"
+
+msgid "Steering Is Off"
+msgstr "转向已关闭"
+
+msgid "Steering Suspect"
+msgstr "转向可疑"
+
+msgid "Steering fault, stop the car"
+msgstr "转向故障，请停车"
+
+msgid "Steering is off until you restart the car"
+msgstr "重启车辆前转向已关闭"
+
+msgid "Steering resumes on its own"
+msgstr "转向将自行恢复"
+
+msgid "Steering stuck, press CANCEL or brake"
+msgstr "转向卡住，请按 CANCEL 或刹车"
+
+msgid "Still running."
+msgstr "仍在运行。"
+
+msgid "Stock firmware"
+msgstr "原厂固件"
+
+msgid "Stock not restored"
+msgstr "原厂未恢复"
+
+msgid "Stop the backup? Nothing on the EPS changes, and you can start again later."
+msgstr "停止备份？EPS 不会有任何更改，之后可以重新开始。"
+
+msgid "Stop the car and shift to park, then try again."
+msgstr "请停车并挂入 P 挡后重试。"
+
+msgid "Stop the car and shift to park."
+msgstr "请停车并挂入 P 挡。"
+
+msgid "Stop to calibrate"
+msgstr "请停车以校准"
+
+msgid "Stop, then restart the car"
+msgstr "请停车，然后重启车辆"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Stopped before the end."
+msgstr "在完成前停止。"
+
+msgid "Stopped on CAN bus errors."
+msgstr "因 CAN 总线错误已停止。"
+
+msgid "Storage error"
+msgstr "存储错误"
+
+msgid "Switch the engine off, then wait 4 min."
+msgstr "请关闭发动机，然后等待 4 分钟。"
+
+msgid "Switch the engine off."
+msgstr "请关闭发动机。"
+
+msgid "Take Control"
+msgstr "请接管"
+
+msgid "Tap restore stock."
+msgstr "请点击恢复原厂。"
+
+msgid "The EPS holds something else. Tap restore stock."
+msgstr "EPS 中是其他内容。请点击恢复原厂。"
+
+msgid "The EPS is not as it was read. Look again, then choose."
+msgstr "EPS 与读取时不同。请重新查看后再选择。"
+
+msgid "The EPS works. Restore stock."
+msgstr "EPS 正常。请恢复原厂。"
+
+msgid "The car left park."
+msgstr "车辆已离开 P 挡。"
+
+msgid "The car moved."
+msgstr "车辆已移动。"
+
+msgid "The car was not ready."
+msgstr "车辆未准备好。"
+
+msgid "The comma cannot save files. Free space or restart it, then try again."
+msgstr "comma 无法保存文件。请释放空间或重启后重试。"
+
+msgid "The comma's storage is full. Delete drives, then try again."
+msgstr "comma 存储空间已满。请删除行车记录后重试。"
+
+msgid "The engine stopped."
+msgstr "发动机已停止。"
+
+msgid "The ignition went off."
+msgstr "点火已关闭。"
+
+msgid "The new firmware failed its checks. Nothing changed."
+msgstr "新固件未通过校验。未做任何更改。"
+
+msgid "The page closed. The test runs while this page is open."
+msgstr "页面已关闭。测试仅在页面打开时运行。"
+
+msgid "The panda did not race. Update and try again."
+msgstr "panda 未进入竞速模式。请更新后重试。"
+
+msgid "The panda left the test mode."
+msgstr "panda 已退出测试模式。"
+
+msgid "The radar is not sending."
+msgstr "雷达未发送数据。"
+
+msgid "The radar stopped sending."
+msgstr "雷达已停止发送。"
+
+msgid "The result could not be worked out."
+msgstr "无法计算出结果。"
+
+msgid "The test runs in park only."
+msgstr "测试仅在 P 挡下运行。"
+
+msgid "The test runs offroad. Open it parked."
+msgstr "测试在离路状态下进行。请停车时打开。"
+
+msgid "The test runs stopped, in park."
+msgstr "测试需停车并挂 P 挡。"
+
+msgid "The test stopped unexpectedly."
+msgstr "测试意外停止。"
+
+msgid "The timing drifted too little to see every read. Run it again."
+msgstr "时序漂移太小，无法看到每次读取。请重新运行。"
+
+msgid "This EPS does not hold the stock image. Back up again."
+msgstr "此 EPS 不包含原厂镜像。请重新备份。"
+
+msgid "This engine computer does not echo the request while parked."
+msgstr "该发动机电脑在停车时不回显请求。"
+
+msgid "This is for Mazda only."
+msgstr "此功能仅适用于马自达。"
+
+msgid "This version cannot finish it. Restore stock."
+msgstr "此版本无法完成。请恢复原厂。"
+
+msgid "This version has no release for this EPS."
+msgstr "此版本没有适用于该 EPS 的发布版本。"
+
+msgid "Too little data. Run it again."
+msgstr "数据太少。请重新运行。"
+
+msgid "Touch Steering Wheel"
+msgstr "请触碰方向盘"
+
+msgid "Touch Steering Wheel: No Face Detected"
+msgstr "请触碰方向盘：未检测到人脸"
+
+msgid "Try Again"
+msgstr "重试"
+
+msgid "Trying again every 15 s."
+msgstr "每 15 秒重试一次。"
+
+msgid "Turn it on, or flash the stock EPS"
+msgstr "请开启它，或刷回原厂 EPS"
+
+msgid "Turn off cruise"
+msgstr "请关闭巡航"
+
+msgid "Turn the Ignition Off"
+msgstr "请关闭点火"
+
+msgid "Turn the ignition off, then on. This clears the dash warnings."
+msgstr "关闭再打开点火。这会清除仪表告警。"
+
+msgid "Two reads of it differ: openpilot will not steer until a check or a backup proves it."
+msgstr "两次读取结果不一致：在检测或备份证实前，openpilot 不会转向。"
+
+msgid "Unknown EPS"
+msgstr "未知 EPS"
+
+msgid "Unknown EPS Calibration"
+msgstr "未知 EPS 校准"
+
+msgid "Unknown firmware"
+msgstr "未知固件"
+
+msgid "Unknown part"
+msgstr "未知部件"
+
+msgid "Update held"
+msgstr "更新已暂缓"
+
+msgid "Update openpilot"
+msgstr "请更新 openpilot"
+
+msgid "Update to V6? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "更新至 V6？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "Update to {to}? It takes about 90 seconds. Stay parked and keep the ignition on."
+msgstr "更新至 {to}？约需 90 秒。请保持停车并保持点火开启。"
+
+msgid "Updated"
+msgstr "已更新"
+
+msgid "Updating"
+msgstr "正在更新"
+
+msgid "Using Mazda cruise this drive"
+msgstr "本次行程使用马自达巡航"
+
+msgid "V5.2 was put on by\ncommand, left alone"
+msgstr "V5.2 由命令写入，\n未做更改"
+
+msgid "V5.2 was put on by command. Nothing changed."
+msgstr "V5.2 是通过命令写入的。未做任何更改。"
+
+msgid "V6 not installed"
+msgstr "V6 未安装"
+
+msgid "Wait 5 seconds, then turn it on again."
+msgstr "等待 5 秒后重新打开点火。"
+
+msgid "Wait: going offroad."
+msgstr "等待：正在进入离路状态。"
+
+msgid "Wait: reading the EPS."
+msgstr "等待：正在读取 EPS。"
+
+msgid "Wait: reading the battery."
+msgstr "等待：正在读取蓄电池。"
+
+msgid "Wait: reading the engine."
+msgstr "等待：正在读取发动机。"
+
+msgid "Wait: the comma is starting."
+msgstr "等待：comma 正在启动。"
+
+msgid "Wait: the panda is starting."
+msgstr "等待：panda 正在启动。"
+
+msgid "Working"
+msgstr "处理中"
+
+msgid "a part has reached its erase limit."
+msgstr "有部件已达到擦除上限。"
+
+msgid "a part is worn out,\nsend us the log"
+msgstr "部件已磨损，\n请把日志发给我们"
+
+msgid "a part will not erase,\nstock still works"
+msgstr "部件无法擦除，\n原厂仍正常"
+
+msgid "about 10 min, then\nopenpilot can steer"
+msgstr "约 10 分钟后\nopenpilot 可转向"
+
+msgid "and stay parked"
+msgstr "并保持停车"
+
+msgid "angle firmware"
+msgstr "角度固件"
+
+msgid "back up"
+msgstr "备份"
+
+msgid "back up first"
+msgstr "请先备份"
+
+msgid "back up stock first"
+msgstr "请先备份原厂"
+
+msgid "backing up..."
+msgstr "正在备份..."
+
+msgid "backup stopped,\nnothing changed"
+msgstr "备份已停止，\n未做任何更改"
+
+msgid "battery low"
+msgstr "电量低"
+
+msgid "battery too low,\nnothing changed"
+msgstr "电量过低，\n未做任何更改"
+
+msgid "cannot finish, EPS\nholds something else"
+msgstr "无法完成，EPS 中\n是其他内容"
+
+msgid "cannot install"
+msgstr "无法安装"
+
+msgid "car is moving"
+msgstr "车辆正在移动"
+
+msgid "car not read yet"
+msgstr "尚未读取车辆"
+
+msgid "charge the battery"
+msgstr "给蓄电池充电"
+
+msgid "check EPS"
+msgstr "检测 EPS"
+
+msgid "connect wifi to submit"
+msgstr "连接 Wi-Fi 以提交"
+
+msgid "copy it off the comma"
+msgstr "请从 comma 复制出来"
+
+msgid "cruise off"
+msgstr "关闭巡航"
+
+msgid "delete some drives,\nthen try again"
+msgstr "删除一些行车记录，\n然后重试"
+
+msgid "do not drive"
+msgstr "请勿驾驶"
+
+msgid "do not drive,\nno power steering"
+msgstr "请勿驾驶，\n无转向助力"
+
+msgid "do not drive,\nsend us the log"
+msgstr "请勿驾驶，\n请把日志发给我们"
+
+msgid "do not drive, the\nEPS does not answer"
+msgstr "请勿驾驶，\nEPS 无响应"
+
+msgid "do not drive, this\nversion can't finish"
+msgstr "请勿驾驶，此版本\n无法完成"
+
+msgid "do not drive.\nswitch the engine off"
+msgstr "请勿驾驶。\n请关闭发动机"
+
+msgid "do not drive. a part is\nworn, send us the log"
+msgstr "请勿驾驶：部件已磨损，\n请把日志发给我们"
+
+msgid "do not drive. ask us,\nthere is no backup"
+msgstr "请勿驾驶并联系我们，\n没有备份"
+
+msgid "do not drive. charge\nthe battery to finish"
+msgstr "请勿驾驶。给蓄电池充电\n以完成"
+
+msgid "do not drive. finish\nin the other software"
+msgstr "请勿驾驶，请在其他\n软件中完成"
+
+msgid "do not drive. restore\nin the other software"
+msgstr "请勿驾驶，请在其他\n软件中恢复"
+
+msgid "do not drive. turn\nignition on to finish"
+msgstr "请勿驾驶。打开点火\n以完成"
+
+msgid "do not drive. turn the\nignition off, then on"
+msgstr "请勿驾驶。请关闭\n再打开点火"
+
+msgid "do not restore"
+msgstr "请勿恢复"
+
+msgid "engine off"
+msgstr "发动机已关闭"
+
+msgid "engine off 4 min, then\nignition off and on"
+msgstr "发动机关闭 4 分钟，\n然后关闭再打开点火"
+
+msgid "erase limit reached"
+msgstr "已达擦除上限"
+
+msgid "finish"
+msgstr "完成"
+
+msgid "finish it with the\nsoftware that began it"
+msgstr "请用发起它的软件\n完成操作"
+
+msgid "finish the update"
+msgstr "完成更新"
+
+msgid "finish update"
+msgstr "完成更新"
+
+msgid "flasher not running"
+msgstr "刷写器未运行"
+
+msgid "for V6, first restore\nstock, then V5.2"
+msgstr "安装 V6 前请先恢复\n原厂，再装 V5.2"
+
+msgid "free some space or\nrestart the comma"
+msgstr "释放一些空间或\n重启 comma"
+
+msgid "getting the comma\nready"
+msgstr "正在让 comma\n准备就绪"
+
+msgid "ignition off 10 min,\nthen try again"
+msgstr "点火关闭 10 分钟，\n然后重试"
+
+msgid "ignition off and on,\nthen try again"
+msgstr "关闭再打开点火，\n然后重试"
+
+msgid "ignition off for 10 s,\nthen on, try again"
+msgstr "点火关闭 10 秒后打开，\n然后重试"
+
+msgid "ignition on"
+msgstr "点火已打开"
+
+msgid "install"
+msgstr "安装"
+
+msgid "install {to}"
+msgstr "安装 {to}"
+
+msgid "installed"
+msgstr "已安装"
+
+msgid "it could leave the car\nwithout power steering"
+msgstr "可能导致车辆\n失去转向助力"
+
+msgid "its backup has no assist set that V6 is made for."
+msgstr "其备份没有 V6 所需的助力配置。"
+
+msgid "log"
+msgstr "日志"
+
+msgid "look again, then\nchoose what to do"
+msgstr "重新查看后再\n选择操作"
+
+msgid "low battery"
+msgstr "电量低"
+
+msgid "new firmware is bad,\nnothing changed"
+msgstr "新固件有问题，\n未做任何更改"
+
+msgid "new stock version"
+msgstr "新的原厂版本"
+
+msgid "no V6 for this car's\nsteering"
+msgstr "此车转向系统\n不适用 V6"
+
+msgid "no V6 image on\nthis comma"
+msgstr "此 comma 上没有\nV6 镜像"
+
+msgid "no V6: a part is\nworn out"
+msgstr "无 V6：有部件\n已磨损"
+
+msgid "no V6: a part refused\nan erase before"
+msgstr "无 V6：有部件之前\n拒绝过擦除"
+
+msgid "no V6: its erase\nrecord is damaged"
+msgstr "无 V6：擦除记录\n已损坏"
+
+msgid "no V6: there is no\nstock backup here"
+msgstr "无 V6：此处没有\n原厂备份"
+
+msgid "no assist for 10 s"
+msgstr "10 秒无助力"
+
+msgid "no assist, do not start or drive"
+msgstr "无助力，请勿启动或行驶"
+
+msgid "no clean V5.2 install on record. Restore stock first."
+msgstr "记录中没有干净的 V5.2 安装记录。请先恢复原厂。"
+
+msgid "no lost reads"
+msgstr "无丢失读取"
+
+msgid "no openpilot steering\nuntil a check passes"
+msgstr "检测通过前\nopenpilot 不会转向"
+
+msgid "no power steering"
+msgstr "无转向助力"
+
+msgid "no radar"
+msgstr "无雷达信号"
+
+msgid "no release fits\nthis EPS"
+msgstr "没有适配此 EPS 的\n发布版本"
+
+msgid "no release fits it yet,\nsend us the log"
+msgstr "暂无适配的发布版本，\n请把日志发给我们"
+
+msgid "no speed signal"
+msgstr "无车速信号"
+
+msgid "no stock backup"
+msgstr "无原厂备份"
+
+msgid "no stock backup here."
+msgstr "此处没有原厂备份。"
+
+msgid "no update"
+msgstr "无更新"
+
+msgid "not a Mazda"
+msgstr "非马自达车辆"
+
+msgid "not one we support,\nsend us the log"
+msgstr "不是我们支持的型号，\n请把日志发给我们"
+
+msgid "not our firmware"
+msgstr "非我们的固件"
+
+msgid "not running"
+msgstr "未运行"
+
+msgid "nothing changed,\nthe log says why"
+msgstr "未做任何更改，\n日志说明了原因"
+
+msgid "nothing to install"
+msgstr "无可安装项"
+
+msgid "nothing was written.\nignition off, then on"
+msgstr "未写入任何内容。\n请关闭再打开点火"
+
+msgid "of the last operation"
+msgstr "上次操作"
+
+msgid "ok"
+msgstr "完成"
+
+msgid "one moment"
+msgstr "请稍候"
+
+msgid "only if parked with\nthe engine off"
+msgstr "仅在停车且发动机\n关闭时继续"
+
+msgid "only restoring stock\nis possible now"
+msgstr "现在只能\n恢复原厂"
+
+msgid "openpilot Older Than EPS Firmware"
+msgstr "openpilot 版本低于 EPS 固件"
+
+msgid "openpilot will not steer with this EPS firmware. Send us the log."
+msgstr "此 EPS 固件下 openpilot 不会转向。请把日志发给我们。"
+
+msgid "or charge the battery,\nand stay parked"
+msgstr "或给蓄电池充电，\n并保持停车"
+
+msgid "panda not ready"
+msgstr "Panda 未就绪"
+
+msgid "parked with\nengine off"
+msgstr "已停车\n且发动机熄火"
+
+msgid "parked, engine off:\nno assist for 10 s"
+msgstr "停车并关闭发动机：\n10 秒无助力"
+
+msgid "part will not erase"
+msgstr "部件无法擦除"
+
+msgid "press START once,\nthen wait 4 min"
+msgstr "按一次 START，\n然后等待 4 分钟"
+
+msgid "press START twice,\nno brake"
+msgstr "不踩刹车，\n按两次 START"
+
+msgid "put its version back,\nopenpilot can't steer"
+msgstr "请放回其版本，\nopenpilot 无法转向"
+
+msgid "put on by command,\nupdates are held"
+msgstr "由命令写入，\n更新已暂缓"
+
+msgid "read failed"
+msgstr "读取失败"
+
+msgid "reading the EPS"
+msgstr "正在读取 EPS"
+
+msgid "restart the comma"
+msgstr "重启 comma"
+
+msgid "restart the comma,\nthen send us the log"
+msgstr "重启 comma，\n然后把日志发给我们"
+
+msgid "restore stock"
+msgstr "恢复原厂"
+
+msgid "restore stock first"
+msgstr "请先恢复原厂"
+
+msgid "restore stock in the\nsoftware that wrote it"
+msgstr "请用写入它的软件\n恢复原厂"
+
+msgid "risk losing\nsteering"
+msgstr "可能失去\n转向助力"
+
+msgid "risky to try again"
+msgstr "重试有风险"
+
+msgid "send us the log,\nopenpilot can't steer"
+msgstr "请发送日志，\nopenpilot 无法转向"
+
+msgid "shift to park"
+msgstr "挂入 P 挡"
+
+msgid "slide to\nuninstall"
+msgstr "滑动以\n卸载"
+
+msgid "something failed"
+msgstr "出现故障"
+
+msgid "start engine"
+msgstr "启动发动机"
+
+msgid "start or charge the car"
+msgstr "启动车辆或充电"
+
+msgid "start test"
+msgstr "开始测试"
+
+msgid "start the car with\nthe comma plugged in"
+msgstr "插好 comma 后\n启动车辆"
+
+msgid "start the engine"
+msgstr "启动发动机"
+
+msgid "start the engine\nand stay parked"
+msgstr "启动发动机\n并保持停车"
+
+msgid "started elsewhere"
+msgstr "在其他地方开始"
+
+msgid "stock firmware,\nfrom your backup"
+msgstr "原厂固件，\n来自你的备份"
+
+msgid "stock installed"
+msgstr "已安装原厂"
+
+msgid "stock installed,\nswitch the engine off"
+msgstr "已安装原厂，\n请关闭发动机"
+
+msgid "stock installed, press\nSTART twice, no brake"
+msgstr "已安装原厂，请不踩刹车\n按两次 START"
+
+msgid "stock not restored"
+msgstr "原厂未恢复"
+
+msgid "stock restored"
+msgstr "已恢复原厂"
+
+msgid "stock still works"
+msgstr "原厂仍正常"
+
+msgid "stop"
+msgstr "停止"
+
+msgid "stop backup"
+msgstr "停止备份"
+
+msgid "stop the car"
+msgstr "停车"
+
+msgid "stop the car and\nshift to park"
+msgstr "停车并\n挂入 P 挡"
+
+msgid "stop, shift to park,\nthen try again"
+msgstr "停车并挂入 P 挡，\n然后重试"
+
+msgid "stopped"
+msgstr "已停止"
+
+msgid "storage error"
+msgstr "存储错误"
+
+msgid "storage full"
+msgstr "存储已满"
+
+msgid "submitted to zoompilot ✓"
+msgstr "已提交到 zoompilot ✓"
+
+msgid "submitting to zoompilot..."
+msgstr "正在提交到 zoompilot..."
+
+msgid "switch engine off"
+msgstr "关闭发动机"
+
+msgid "switch engine off,\nstay parked"
+msgstr "关闭发动机，\n保持停车"
+
+msgid "testing"
+msgstr "测试中"
+
+msgid "the EPS is not stock,\nback it up again"
+msgstr "EPS 不是原厂，\n请重新备份"
+
+msgid "the EPS still works"
+msgstr "EPS 仍正常"
+
+msgid "the EPS works,\nsend us the log"
+msgstr "EPS 正常，\n请把日志发给我们"
+
+msgid "the EPS works, but\ntakes no more changes"
+msgstr "EPS 正常，但\n不再接受更改"
+
+msgid "the EPS works, but a\npart would not erase"
+msgstr "EPS 正常，但有部件\n无法擦除"
+
+msgid "the EPS works, but it\ncannot go back to stock"
+msgstr "EPS 正常，但无法\n回到原厂"
+
+msgid "the EPS works, only\nstock is possible now"
+msgstr "EPS 正常，现在只能\n恢复原厂"
+
+msgid "the EPS works, still\non custom firmware"
+msgstr "EPS 正常，仍用\n自定义固件"
+
+msgid "the race covers this engine"
+msgstr "竞速测试覆盖了该发动机"
+
+msgid "the record of its erases is damaged."
+msgstr "其擦除记录已损坏。"
+
+msgid "the stopped update"
+msgstr "已停止的更新"
+
+msgid "there is none for this\nEPS on the comma"
+msgstr "comma 上没有此 EPS\n的原厂备份"
+
+msgid "this EPS refused an erase before."
+msgstr "该 EPS 之前拒绝过擦除。"
+
+msgid "this comma lacks the V6 image."
+msgstr "此 comma 缺少 V6 镜像。"
+
+msgid "this page is for\nMazda only"
+msgstr "此页面仅用于\n马自达"
+
+msgid "timing differs"
+msgstr "时序有差异"
+
+msgid "timing ok"
+msgstr "时序正常"
+
+msgid "try again"
+msgstr "重试"
+
+msgid "trying again every\n15 seconds"
+msgstr "每 15 秒\n重试一次"
+
+msgid "turn ignition off"
+msgstr "关闭点火开关"
+
+msgid "turn ignition on"
+msgstr "打开点火开关"
+
+msgid "turn ignition on,\nthen try again"
+msgstr "打开点火，\n然后重试"
+
+msgid "turn on ignition to use"
+msgstr "打开点火后使用"
+
+msgid "turn the ignition\noff, then on"
+msgstr "关闭点火，\n再重新打开"
+
+msgid "two reads differ"
+msgstr "两次读取不一致"
+
+msgid "uninstalling deletes\nyour EPS backup"
+msgstr "卸载会删除\n你的 EPS 备份"
+
+msgid "unknown EPS"
+msgstr "未知 EPS"
+
+msgid "unknown firmware"
+msgstr "未知固件"
+
+msgid "unknown firmware,\na backup identifies it"
+msgstr "未知固件，\n备份可识别它"
+
+msgid "unknown firmware,\nthen send us the log"
+msgstr "未知固件，\n然后把日志发给我们"
+
+msgid "update"
+msgstr "更新"
+
+msgid "update held"
+msgstr "更新已暂缓"
+
+msgid "update to V6"
+msgstr "更新至 V6"
+
+msgid "update to {to}"
+msgstr "更新至 {to}"
+
+msgid "updates are held"
+msgstr "更新已暂缓"
+
+msgid "verifying..."
+msgstr "正在校验..."
+
+msgid "wait 10 s, then on,\nthen try again"
+msgstr "等待 10 秒后打开点火，\n然后重试"
+
+msgid "wait 5 seconds, then\nturn it on again"
+msgstr "等待 5 秒后\n重新打开点火"
+
+msgid "what happened"
+msgstr "发生了什么"
+
+msgid "with the engine on,\nabout 10 min"
+msgstr "发动机运转时进行，\n约 10 分钟"
+
+msgid "{op} stopped"
+msgstr "{op} 已停止"
+
+
+msgid "Press START twice, no brake."
+msgstr "不踩刹车，连按两次 START。"
+
+msgid "Ready now: try again."
+msgstr "已就绪：请重试。"
+
+msgid "Start the engine and stay parked."
+msgstr "请启动发动机并保持停车。"
+
+msgid "Stay parked, engine on. About 10 min."
+msgstr "保持停车且发动机运转，约 10 分钟。"
+
+msgid "Switch the engine off and charge the battery, then try again."
+msgstr "请关闭发动机并给蓄电池充电后重试。"
+
+msgid "engine off, charge the\nbattery, then try again"
+msgstr "关闭发动机，给蓄电池\n充电后重试"
+
+msgid "no result"
+msgstr "无结果"
+
+msgid "stock installed,\nabout 10 min"
+msgstr "已安装原厂，\n约 10 分钟"
+
+msgid "the EPS is ready now"
+msgstr "EPS 现已就绪"
+
+msgid "two reads differ, no\nsteering until it passes"
+msgstr "两次读取不一致，\n通过前不转向"
+
+
+msgid "Keep the engine off."
+msgstr "请保持发动机熄火。"
+
+msgid "No stock backup here: no update, no restore."
+msgstr "此处没有原厂备份：无法更新，也无法恢复。"
+
+msgid "Press START once for ignition off."
+msgstr "按一次 START 关闭点火。"
+
+msgid "The EPS works, on angle firmware."
+msgstr "EPS 正常，运行角度固件。"
+
+msgid "Update the EPS to V5.2 in Developer settings"
+msgstr "请在“开发者”设置中将 EPS 更新至 V5.2"
+
+msgid "Update the EPS to V5.3 in Developer settings"
+msgstr "请在“开发者”设置中将 EPS 更新至 V5.3"
+
+msgid "V5.2, installed by command. Its update is held back."
+msgstr "V5.2 已由命令安装，其更新已暂缓。"
+
+msgid "charge the battery now"
+msgstr "请立即给蓄电池充电"
+
+msgid "keep it off, ignition on is next"
+msgstr "保持熄火，下一步打开点火"
 
