@@ -118,6 +118,28 @@ def update_camodo_drop(drop_run: int, observation_input_invalid, input_invalid_l
   return drop_run
 
 
+def device_motion_inputs_valid(filter_initialized: bool, critical_service_inputs_valid: bool,
+                               car_state_valid: bool, extrinsics_calibration_valid: bool) -> bool:
+  """The inputsOK flag published on deviceMotion.
+
+  Before the filter initializes, only the critical observation budgets
+  (accelerometer / gyroscope / cameraOdometry) may pull inputsOK down.
+  Requiring sm.all_valid() over every subscription instead made inputsOK read
+  false on the first cameraOdometry frames of a cold start, simply because
+  carState and extrinsicsCalibration had not turned valid yet:
+  route 0000001d (2026-10-12) published 6 false frames over 0.23 s
+  (t=5.29-5.51 s), 0000001e 3 frames (t=5.59-5.66 s) and 00000015 2 frames
+  (t=6.83-6.88 s) -- all with deviceMotion.valid=false. selfdrived's 1 s hold
+  absorbed them, but a slower bring-up (panda/CAN late, PoseCalibrator still
+  starting) stretches the same window past that hold and raises
+  locationdTemporaryError at drive start. Once the filter is running both
+  feeding services must still be valid, as before.
+  """
+  if not filter_initialized:
+    return critical_service_inputs_valid
+  return critical_service_inputs_valid and car_state_valid and extrinsics_calibration_valid
+
+
 class LocationEstimator:
   def __init__(self, debug: bool, params: Params | None = None):
     self.kf = PoseKalman(GENERATED_DIR, MAX_FILTER_REWIND_TIME)
@@ -474,9 +496,11 @@ def main():
 
     if sm.updated["cameraOdometry"]:
       critical_service_inputs_valid = all(observation_input_invalid[s] < input_invalid_threshold[s] for s in critical_services)
-      # once the filter runs, cameraOdometry validity is judged by the budget above, not message by message
-      sm_inputs_valid = sm.all_valid(["carState", "extrinsicsCalibration"]) if filter_initialized else sm.all_valid()
-      inputs_valid = sm_inputs_valid and critical_service_inputs_valid
+      # once the filter runs, cameraOdometry validity is judged by the budget above, not message by message;
+      # before it initializes, carState / extrinsicsCalibration may still be coming up (see device_motion_inputs_valid)
+      inputs_valid = device_motion_inputs_valid(
+        filter_initialized, critical_service_inputs_valid,
+        sm.valid["carState"], sm.valid["extrinsicsCalibration"])
       sensors_valid = sensor_all_checks(acc_msgs, gyro_msgs, sensor_valid, sensor_recv_time, sensor_alive, SIMULATION)
 
       msg = estimator.get_msg(sensors_valid, inputs_valid, filter_initialized)

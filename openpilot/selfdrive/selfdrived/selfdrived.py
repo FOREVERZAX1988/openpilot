@@ -779,8 +779,12 @@ class SelfdriveD:
         self.events.add(EventName.posenetInvalid)
       # de-glitch: a brief scheduler/IO stall makes locationd miss frames and
       # report inputsOK=false for a control cycle or two; require it to persist
-      # before flashing the no-entry, the same way modeldLagging is held
-      if self.sm.seen['deviceMotion'] and not self.sm['deviceMotion'].inputsOK:
+      # before flashing the no-entry, the same way modeldLagging is held.
+      # Only fresh frames count: if locationd stops publishing altogether the
+      # stale last value must not latch this alert forever (commIssue already
+      # reports the dead/stale publisher).
+      dm_fresh = (self.sm.frame - self.sm.recv_frame['deviceMotion']) * DT_CTRL <= LOCATIOND_ERROR_HOLD_S
+      if self.sm.seen['deviceMotion'] and dm_fresh and not self.sm['deviceMotion'].inputsOK:
         self.locationd_error_counter += 1
       else:
         self.locationd_error_counter = 0
