@@ -69,7 +69,7 @@ MPC_TUNING_PARAMS = [
 ]
 # Three-channel jerk scaling per personality. 1.00 means "unchanged".
 MPC_TUNING_JERK_PARAMS = [
-  (tr(f"{channel} - {personality}"), f"LongitudinalMpcTuning{personality}{key}", 25, 200, 5, 2)
+  (tr("{} - {}").format(channel, tr(personality)), f"LongitudinalMpcTuning{personality}{key}", 25, 200, 5, 2)
   for personality in ("Aggressive", "Standard", "Relaxed")
   for key, channel in (("JerkAccel", tr("accel smoothness")), ("JerkSpeed", tr("speed smoothness")),
                        ("DangerBias", tr("safety gap bias")), ("JerkDanger", tr("danger smoothness")))

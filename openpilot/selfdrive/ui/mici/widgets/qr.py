@@ -2,6 +2,7 @@ import raylib_nb as rl
 
 from openpilot.common.swaglog import cloudlog
 from openpilot.system.ui.lib.application import FontWeight
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.label import Label
 from openpilot.common.qrcode import make_texture
@@ -15,7 +16,7 @@ class QR(Widget):
     self._texture = self._generate_qr_code()
 
     self.set_rect(rl.Rectangle(0, 0, width, width))
-    self._error = Label("QR Code Error", font_size=30, font_weight=FontWeight.BOLD, text_color=rl.RED)
+    self._error = Label(tr("QR Code Error"), font_size=30, font_weight=FontWeight.BOLD, text_color=rl.RED)
 
   def _generate_qr_code(self):
     try:

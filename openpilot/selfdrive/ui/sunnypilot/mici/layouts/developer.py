@@ -81,14 +81,14 @@ class DeveloperLayoutMiciSP(DeveloperLayoutMici):
 
     # Mazda EPS back up / flash / restore (sunnypilot/system/eps_flash); epsflashd runs offroad only, and the page holds
     # the device offroad while it is open
-    self._eps_flash_btn = BigButton("EPS firmware", "back up, update, restore")
+    self._eps_flash_btn = BigButton(tr("EPS firmware"), tr("back up, update, restore"))
     self._eps_flash_btn.set_click_callback(open_eps_flash)
     self._eps_flash_btn.set_visible(is_mazda)
     self._scroller.add_widget(self._eps_flash_btn)
 
     # Mazda's parked radar race test (sunnypilot/system/race_probe); raceprobed runs offroad only, and the page
     # holds the device offroad while it is open, as the EPS page does
-    self._race_probe_btn = BigButton("radar race test", "parked, engine on")
+    self._race_probe_btn = BigButton(tr("radar race test"), tr("parked, engine on"))
     self._race_probe_btn.set_click_callback(self._open_race_probe)
     self._race_probe_btn.set_visible(race_probe_page.offered)
     self._race_probe_btn.set_enabled(page_allowed)

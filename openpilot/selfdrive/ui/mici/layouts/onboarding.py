@@ -270,7 +270,7 @@ class TrainingGuideAttentionNotice(Scroller):
     continue_button.set_click_callback(continue_callback)
 
     self._scroller.add_widgets([
-      GreyBigButton(tr("what is sunnypilot?"), "scroll to continue",
+      GreyBigButton(tr("what is sunnypilot?"), tr("scroll to continue"),
                     gui_app.texture("icons_mici/setup/green_info.png", 64, 64)),
       GreyBigButton("", tr("1. sunnypilot is a driver assistance system.")),
       GreyBigButton("", tr("2. You must pay attention at all times.")),

@@ -8068,3 +8068,1804 @@ msgstr ""
 msgid "welcome to sunnypilot"
 msgstr ""
 
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Accel Smoothness - Aggressive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Accel Smoothness - Relaxed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Accel Smoothness - Standard"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/developer.py
+msgid "Back up, update and restore the Mazda EPS firmware. Parked only."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Code you type into the sunnyconf app to pair a device over Wi-Fi. Empty disables pairing."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Danger Smoothness - Aggressive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Danger Smoothness - Relaxed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Danger Smoothness - Standard"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "EPS firmware"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/navigation.py
+msgid "Event Time: {} ms"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/developer.py
+msgid "Find where the engine computer reads the radar, for a cruise fault under the radar method. Parked with the engine running, up to 40 minutes. Offroad only: use Enable Always Offroad in Device, then start the engine."
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/navigation.py
+msgid "GPS fix"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "Installed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "LOG"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "Last Operation"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/navigation.py
+msgid "Map frames"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Mazda's radar cruise controls the gas and brakes. zoompilot steers.<br>Turn this off to let zoompilot control them."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Off steers by torque, like stock firmware.\nChanges only while disengaged. Onroad, steering restarts to switch."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/developer.py
+msgid "Park the car first. Stop and shift to park to continue."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "RESTORE"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Active did not work on this car and was turned off."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Active is not tested on this car."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Disabled: the default, tested method. Vision only.<br>Radar Active: keeps the radar on for leads."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/navigation.py
+msgid "Received At: {}"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "Restore Stock"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/software.py
+msgid "Restore the stock EPS firmware first, in Developer, EPS Firmware. Uninstalling deletes your EPS backup, and the EPS cannot go back to stock without it. Uninstall anyway?"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/navigation.py
+msgid "Route"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Run open-loop steering torque steps and sweeps to measure the steering. Empty, straight road only. Needs Steer by Angle off."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Safety Gap Bias - Aggressive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Safety Gap Bias - Relaxed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Safety Gap Bias - Standard"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Speed Smoothness - Aggressive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Speed Smoothness - Relaxed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_sub_layouts/longitudinal_mpc_tuning.py
+msgid "Speed Smoothness - Standard"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/toggles.py
+msgid "Standard is recommended. Aggressive follows closer, with firmer gas and braking. Relaxed follows at the same distance as Standard, with gentler acceleration. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "Stops installing this model and goes back\nto the one the device has ready."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "The radar and the car's emergency braking stay on."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Turn this on to use Mazda's own radar cruise. zoompilot still steers."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/navigation.py
+msgid "Type: {}"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/navigation.py
+msgid "Type: {}\nEvent Time: {} ms\nReceived At: {}"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Use Mazda Cruise (MRCC)"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/navigation.py
+msgid "Waiting for route"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "back up, update, restore"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "backup saved"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "no"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "off: zoompilot controls the gas and brakes.\nThe radar and the car's emergency braking stay on.\non: Mazda's own cruise (MRCC) controls them."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "parked, engine on"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "radar disabled: the default, tested method. Vision only.\nradar active: keeps the radar on for leads. Not tested on every car.\nChanges only while disengaged."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "radar race test"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "saved"
+msgstr ""
+
+#: selfdrive/ui/mici/widgets/dialog.py
+msgid "scroll for details"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "use mazda cruise"
+msgstr ""
+
+#: openpilot/selfdrive/ui/mici/onroad/navigation.py
+msgid "yes"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "zoompilot controls the gas and brakes."
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/navigation.py
+msgid "{}: {}"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "(default)"
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "1. Install the Tailscale app on your phone and sign in"
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "2. Scan this QR code and tap Connect in the browser"
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "3. Once joined, SSH to the address shown here"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "AI Agent"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "AI agent"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "AI agent password"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/models.py
+msgid "Adds a gentle nudge toward lane center on top of the model's own steering, stronger when lane lines are clear. Yields around obstacles. The center line turns blue as it nudges; Lane Center UI in Visuals adds a gauge."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Adds a small push on top of the planned acceleration, stronger in aggressive and gentler in relaxed.\nEases off in curves and when slowing or stopping. Never goes past your set speed."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Adds an offset to the speed limit.\nFixed adds a set amount of speed. % adds a percentage of the limit.\nTiered adds a different offset for each speed limit range."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Allows the curve trigger while following a lead car."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Alpha. Nudges the car toward the middle of the lane.\nStronger when the lane lines are clear. Yields around obstacles.\nThe center line turns blue as it nudges."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Asks before taking a new speed limit. Adds to the low-speed confirmation, never replaces it."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Battery {}%"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Below this speed, push the wheel to change lanes.\nAbove it, the car changes lanes itself.\nOff: no push needed at any speed."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/steering_sub_layouts/lane_change_settings.py
+msgid "Below this speed, push the wheel to change lanes. Above it, the car changes lanes by itself. Off: no push needed at any speed."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Blind spot status was not detected on this vehicle. If it has blind spot monitors, turn this on to use them."
+msgstr ""
+
+#: selfdrive/ui/layouts/training_guide.py
+msgid "Both steering and distance to the lead car will be managed by openpilot until you press the brake pedal or your car's cancel button."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Built-in AI agent (opencode). Offroad only; browser access on port 5095; the password is shown in the next row. Vehicle-control parameters are hard-blocked. Requires an AGNOS update with opencode."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "Built-in AI agent, offroad only. Browser access on port 5095; the password is shown below."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Capture this remote's events to verify the mapping."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Center"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Changes only while disengaged."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Choose what gets recorded on each route.\nFull recording keeps logs plus all camera video. Logs only keeps the route logs.\nDisable all records nothing. A change applies to the next route after restart."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Cloning repository..."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/device.py
+msgid "Code you type into the sunnyconf app to pair a device over Wi-Fi. Leave empty to disable pairing."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Collects FLM lateral learning data while you drive and records verdicts as telemetry.\nIt never changes steering."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "Connect it to a good USB-C adapter and Wi-Fi."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py
+msgid "Connect to a Wi-Fi network that does not broadcast its name."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Controls the state of the device after boot or sleep.\nOffroad keeps the device in always offroad mode after booting or waking up."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Cruise -"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Cruise - Long"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Current password"
+msgstr ""
+
+#: selfdrive/ui/impact_dashcam.py
+msgid "Dashcam mode: reboot in {seconds}s"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Device is pointed {:.1f}° {} and {:.1f}° {}."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Disables driver monitoring entirely; no cabin camera is needed.\nSimilar to LITE mode."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Disengage to enter Always Offroad mode"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Disengage to {}"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/navigation.py
+msgid "Display the per-lane turn arrow band below the navigation card while navigation is active."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Double press"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Down"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/osm.py
+msgid "Downloading Maps"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Drive logs include your car's VIN and where you drove."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/developer.py
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "EPS Firmware"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "Enhanced Blind Spot Monitoring (Alpha)"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/device.py
+msgid "Enter this code in the sunnyconf app to pair a device"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Experimental mode engages when closing on a slower lead."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Experimental mode follows lateral acceleration while cornering."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "FLM 转矩学习"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "FLM 运行时覆盖"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "FORGET"
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Failed to install openpilot. Check free space in /data."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Fetching LFS files failed. Check the network."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Fetching LFS files..."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Fetching submodules failed. Check the network."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Fetching submodules..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "Firehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "Firehose Mode maximizes your training data uploads to improve openpilot."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "For maximum effectiveness, bring your device inside weekly."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "Full log saved on the comma, in eps_flash/logs."
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Generating QR..."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_zp.py
+msgid "Gentle"
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Git clone failed. Check the repository, branch and network."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Give this name on Discord when you ask for help."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "Gives big models the small models' steering smoothing.\nCan calm small side-to-side wiggles on straight roads."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "Hides the firehose prompt on the home screen."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_zp.py
+msgid "How fast Slow for Curves takes turns. Gentle slows more, Sporty slows less."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "How fast slow for curves takes turns.\nGentle slows more. Sporty slows less."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Hyundai"
+msgstr ""
+
+#: selfdrive/ui/impact_dashcam.py
+msgid "Impact suspected"
+msgstr ""
+
+#: system/ui/tici_updater.py
+msgid "Install ({n}s)"
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Install failed."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Installing openpilot..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Keeps openpilot off the road even after a reboot. hardwared applies it when the car is ready."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/visuals_zp.py
+msgid "Lane Center Gauge"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Left"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/trips.py
+msgid "Local counts the routes recorded on the device.\nCloud uses the drive stats from comma connect."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Login password for the agent web page (port 5095). Tap to regenerate."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Long press"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "MAPPING"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Manages the car's built-in cruise buttons by emulating presses for limited longitudinal control."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "Master switch for the vision traffic-light chain: brake for red lights and start on green, no phone connection required. Off disables automatic traffic-light stops. Phone-app longitudinal tuning (follow time, comfort braking, stop point) also flows through this switch."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "More data means bigger models, which means better driving."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Mount the device within 4° left or right and 5° up or 9° down. openpilot calibrates continuously; resetting is rarely needed. Resetting clears learned calibration."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "No drives on this device."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "No password generated yet — toggle AI Agent on to create one"
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Not a valid openpilot repository."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Nudge: signal, then push the wheel to change lanes.\nNudgeless: signal and the car changes lanes itself.\nOff: the car never changes lanes for you."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Open or close the HID connection to this device."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Paddle -"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Pairing QR Code"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Preset used for this driving personality: close follows nearest, far leaves the most space."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Pressing the accelerator pedal disengages sunnypilot."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Preview the cabin camera to check driver monitoring visibility. The vehicle must be off."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Profile, Carrot mapping and per-button actions."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "RUN"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Active"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Disabled"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/alpha_longitudinal_toggles.py
+msgid "Radar Method"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/developer.py
+msgid "Radar Race Test"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Radio, discoverable, device name and reset."
+msgstr ""
+
+#: selfdrive/ui/layouts/training_guide.py
+msgid "Read more at docs.comma.ai/limitations."
+msgstr ""
+
+#: selfdrive/ui/impact_dashcam.py
+msgid "Rebooting into Dashcam Mode"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Remote SSH (Tailscale)"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Remote SSH from anywhere via Tailscale. Enable, then scan the QR with the Tailscale app on your phone. Works over LTE too. An AGNOS update with tailscaled is required."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Remote SSH from anywhere via Tailscale. Enable, then scan the pairing QR on the next screen."
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Remote SSH is ready"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "Remove openpilot from this device."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Reopen the Tailscale pairing QR and the SSH address while Remote SSH is enabled."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Reopen the Tailscale pairing QR and the SSH address while remote SSH is enabled."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "Replaces the driver monitoring camera thumbnail with animated pearl cartoon eyes that mirror head pose and blinks."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "Replaces the single following distance per personality with a speed-dependent profile.\nThe follow time is interpolated over speed, so the gap can be shorter in town and longer on the highway."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Resets every setting to its default, then reboots the device."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "Runs the traffic-light detector on the road camera and draws a box around each\ndetected signal housing, with the observed signal written under the box.\nDisplay only: it never feeds the planner. Check the light yourself."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "SAVE"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/device.py
+msgid "SET"
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "SSH to your device from any device in your Tailscale network:"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+#: selfdrive/ui/sunnypilot/onroad/stopping_point.py
+msgid "STOP"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Scan for nearby Bluetooth devices."
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Scan to join your Tailscale network"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "Screen brightness when offroad.\n0 uses the device default."
+msgstr ""
+
+#: system/ui/mici_setup.py
+#: system/ui/tici_setup.py
+msgid "Searching repositories..."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Select the action for this press:"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Select the custom longitudinal tuning profile for supported Hyundai vehicles."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "Select the software branch to download on the next update check."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Send"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Send a Drive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Send this drive to zoompilot?"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Sessions using the old password stop working once the agent restarts."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Set"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Set agent password"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Short press"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Show"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/navigation.py
+msgid "Show Lane Guidance"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Silences the chimes and prompts openpilot plays while offroad."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cruise_zp.py
+msgid "Sporty"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Steering lag calibration is complete."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Steering lag calibration is {}% complete."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Steering torque response calibration is complete."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Steering torque response calibration is {}% complete."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "Steps"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Store this device's profile and mapping."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Subaru"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/device.py
+msgid "Sunnyconf Pairing Code"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/cloud.py
+msgid "Support Name"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Switches every driving knob this fork adds to a conservative value and remembers what it replaced.\nUndo puts the learned values back. Parked only."
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Tailscale error"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Tesla"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "The device shuts down automatically this long after the engine is turned off.\n30 h is the default."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "The offset applied to the speed limit in this range."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "The web login password will be regenerated."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/vehicle/brands/toyota.py
+msgid "This vehicle already reports blind spot status. Not needed."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "Time between your signal and the lane change.\nInstant starts as soon as you signal."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "Toggles the visibility of advanced zoompilot controls.\nIt only changes which toggles are shown, not whether they are enabled."
+msgstr ""
+
+#: selfdrive/ui/impact_dashcam.py
+msgid "Touch anywhere to cancel"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Toyota"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "Traffic Light Stop & Go"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "Type a custom web login password. The change takes effect within a minute, when the agent restarts."
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Unknown error"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+msgid "Up"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "Uploads data while driving. Without it, uploads wait until the car is off."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "Use a multi-finger press on the infotainment screen to toggle MADS. Selecting a higher finger count may reduce accidental activations. Note: Setting this to Off will reset your MADS settings to default."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Used to log in to the agent web page on port 5095"
+msgstr ""
+
+#: selfdrive/ui/widgets/tailscale_dialog.py
+msgid "Waiting for Tailscale state..."
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/developer.py
+msgid "Web login for the AI agent browser page (port 5095): username is always opencode, the password is shown below. Set to type a custom one; Reset to generate a random one. The change takes effect within a minute, when the agent restarts."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/eps_flash.py
+msgid "What happened"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "When enabled, automatic software updates will be off.\nThis requires a reboot to take effect. Parked only."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "When toggled on, this creates a prebuilt file to allow accelerated boot times.\nWhen toggled off, it removes the prebuilt file so compilation of locally edited cpp files can be made."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "While chill mode is on, temporarily switch to experimental mode on demanding curves, slow leads and low-speed turns.\nA manual switch keeps priority for a minute."
+msgstr ""
+
+#: selfdrive/ui/layouts/training_guide.py
+msgid "While openpilot is engaged, disengage at any time by pressing the brake pedal or your car's cancel button."
+msgstr ""
+
+#: selfdrive/ui/layouts/training_guide.py
+msgid "While openpilot is engaged, you can override the accelerator and steering at any time."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "accel smoothness"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "acceleration boost"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "acceleration change cost"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "active: {}"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "add profile"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "always\noffroad"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "always on"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "both"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "branch"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/settings.py
+msgid "carrot"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "change"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "change\nlanguage"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/augmented_road_view.py
+msgid "check alerts"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "check for update"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "claim\nprime trial"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "claim prime trial"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "close"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/trips.py
+msgid "cloud"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "comfort brake"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "conditional chill exit"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "confirm limit changes"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "connect lets you review recent driving footage and bookmark events."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "connect to an\nunmetered network"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "connect.comma.ai"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "connecting"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "copyparty is a file server: download your routes, view your logs and edit files from a browser.\nConnect to your comma locally via its IP address."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "copyparty service"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "cruise button management"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "curve speed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "curves"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "curves while following"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "custom following profiles"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "custom steer ratio"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "danger smoothness"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "danger zone cost"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/trips.py
+msgid "data source"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "device ID"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "disable all"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "disable driver monitoring"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "disable updates"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "disengage on accelerator"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "distance cost"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "dm pearl eyes"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+#: selfdrive/ui/sunnypilot/mici/layouts/software.py
+msgid "download update"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "driver\ncamera preview"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/cabin_camera_dialog.py
+msgid "driver detected"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/settings.py
+msgid "driving"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "enable"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "enter"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py
+msgid "enter SSID..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "enter a nickname..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "enter agent password..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "enter pairing code..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "erase"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "esim error"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "failed to update"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "far"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "fingerprinted automatically"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "finish setup"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "firehose mode"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "flm shadow"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "flm-shadow"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "follow time - aggressive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "follow time - relaxed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "follow time - standard"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "full recording"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "gentle"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "github runner service"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/network_layout.py
+msgid "hidden network"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "hide firehose prompt"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "higher"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "hold QR code to camera"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "includes your VIN\nand where you drove"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "install now"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "installing"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "installing profile"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "installs when device is on"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "installs when parked"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "jerk cost"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "lead danger factor"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "limit"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/trips.py
+msgid "local"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "logs only"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "longitudinal mpc tuning"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "lower"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "manage prime"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "manually selected fingerprint"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "max time offroad"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "next try in {}"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "nickname"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "no drives"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "not an LPA code"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/vehicle.py
+msgid "not fingerprinted"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "not set"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "not subscribed"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "nothing recorded yet"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "offroad"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "onroad\npreview"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "onroad uploads"
+msgstr ""
+
+#: selfdrive/ui/mici/onroad/augmented_road_view.py
+msgid "openpilot can't start"
+msgstr ""
+
+#: selfdrive/ui/impact_dashcam.py
+msgid "openpilot disabled"
+msgstr ""
+
+#: system/ui/tici_setup.py
+msgid "owner/branch, owner/repo/branch or git URL"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "pair to connect"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "pairing QR code"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "paused"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "please wait"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "please wait..."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "power off"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "prime"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "prime adds 24/7 LTE to device and 1 year of cloud storage in connect."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "prime also includes commacare extended device warranty."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "prime lets you view live video and GPS location remotely in connect."
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "prime lite"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "quickboot mode"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "quiet mode"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/alpha_longitudinal.py
+msgid "radar"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "re-engage to switch"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "ready"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "ready on device"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "reboot"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "reconnecting"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/toggles.py
+msgid "recording mode"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "regulatory info"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/software.py
+msgid "release notes"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "remote SSH"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "reset"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "reset\nsettings"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "reset agent\npassword"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "reset agent password"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "reset calibration"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "reset to defaults"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "retrying"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "retrying soon"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "review\ntraining guide"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "safe mode"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "safety gap bias"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "scan QR code"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "scan QR code or visit connect.comma.ai"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "scan to claim trial"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "scan to manage\nprime status"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "scan to open\ndevice prime settings"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/display.py
+msgid "screen brightness"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/bluetooth.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/osm.py
+msgid "selected"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "send\ndrive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "send a drive"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "sending"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "sends to device next"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "serial"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "set"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "set agent password"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "show"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/developer.py
+msgid "show advanced controls"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "slide to\nconfirm reset"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "slide to\nreboot"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "slide to\nreset settings"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "slide to\n{}"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "slide to\n{} always offroad"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "slide to\n{} safe mode"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "slide to delete"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/osm.py
+msgid "slide to delete all maps"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/software.py
+msgid "slide to install"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "slow leads"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/models.py
+#: selfdrive/ui/sunnypilot/mici/layouts/models_zp.py
+msgid "smooth big model"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "speed smoothness"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "sporty"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "starting on device"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "steer by angle"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/steering.py
+msgid "steer ratio rate"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/developer.py
+msgid "steering excitation"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "stop distance"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/navigation.py
+msgid "style 1"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/navigation.py
+msgid "style 2"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "sunnyconf\npairing code"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "sunnypilot learns to drive by watching humans, like you, drive."
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "support name"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/network/esim_ui.py
+msgid "switch"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "tap to enter"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "tap to exit"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "target branch"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "temperature"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "terms &\nconditions"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "tiered"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "tiered offsets"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "to device"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/visuals.py
+msgid "traffic light vision boxes"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "try prime for\n30 days"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "turn on the device"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/models.py
+msgid "unavailable, {} driving"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "undo"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "uninstall"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "uninstall sunnypilot"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "up to date"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/software.py
+msgid "update ready\nscroll to install"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "updater failed\nto respond"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "upgrade\nto prime"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+#: selfdrive/ui/mici/layouts/settings/device/prime.py
+msgid "upgrade to prime"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/firehose.py
+msgid "uploaded segments:"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/software.py
+msgid "version"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "waiting"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "wake up behavior"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cruise.py
+msgid "{} - {}"
+msgstr ""
+
+#: selfdrive/ui/layouts/home.py
+#: selfdrive/ui/sunnypilot/layouts/home.py
+msgid "{} ALERTS"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/software.py
+msgid "{} days ago"
+msgstr ""
+
+#: selfdrive/ui/mici/layouts/settings/device/device_layout.py
+msgid "{} h"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/software.py
+msgid "{} hours ago"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "{} left"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "{} min"
+msgstr ""
+
+#: selfdrive/ui/layouts/settings/software.py
+msgid "{} minutes ago"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/mici/layouts/cloud.py
+msgid "{} sending"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/accelerator_link.py
+msgid "{} | {} drops"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "从未运行"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "停车时分析最近的行驶路线，自动整定转矩摩擦特性（要求 offroad 且车道居中关闭）"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "分析状态"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "将 FLM 分析得到的摩擦曲线/车辆旋钮应用到转矩控制器"
+msgstr ""
+
+#: selfdrive/ui/sunnypilot/layouts/settings/carrot_tuning_items.py
+#: selfdrive/ui/sunnypilot/mici/layouts/settings/carrot_items.py
+msgid "运行 FLM 后台分析"
+msgstr ""
+

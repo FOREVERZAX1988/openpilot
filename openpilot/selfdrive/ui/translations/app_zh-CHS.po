@@ -10011,6 +10011,7 @@ msgstr "已设置"
 
 msgid "not set"
 msgstr "未设置"
+
 msgid "Above 20 mph (32 km/h), signal and nudge the wheel to initiate."
 msgstr "车速高于 20 mph（32 km/h）时，打开转向灯并轻拨方向盘以启动变道。"
 
@@ -10280,4 +10281,173 @@ msgstr "sunnypilot 无法识别施工区域、近距离加塞或行人等场景�
 
 msgid "welcome to sunnypilot"
 msgstr "欢迎使用 sunnypilot"
+
+
+msgid "Accel Smoothness - Aggressive"
+msgstr "加速度平滑 - 激进"
+
+msgid "Accel Smoothness - Relaxed"
+msgstr "加速度平滑 - 从容"
+
+msgid "Accel Smoothness - Standard"
+msgstr "加速度平滑 - 标准"
+
+msgid "Back up, update and restore the Mazda EPS firmware. Parked only."
+msgstr "备份、更新和恢复马自达 EPS 固件。仅限停车时使用。"
+
+msgid "Code you type into the sunnyconf app to pair a device over Wi-Fi. Empty disables pairing."
+msgstr "在 sunnyconf App 中输入此配对码以通过 Wi-Fi 配对设备。留空则禁用配对。"
+
+msgid "Danger Smoothness - Aggressive"
+msgstr "危险平滑 - 激进"
+
+msgid "Danger Smoothness - Relaxed"
+msgstr "危险平滑 - 从容"
+
+msgid "Danger Smoothness - Standard"
+msgstr "危险平滑 - 标准"
+
+msgid "EPS firmware"
+msgstr "EPS 固件"
+
+msgid "Event Time: {} ms"
+msgstr "事件时间：{} ms"
+
+msgid "Find where the engine computer reads the radar, for a cruise fault under the radar method. Parked with the engine running, up to 40 minutes. Offroad only: use Enable Always Offroad in Device, then start the engine."
+msgstr "排查雷达模式下巡航故障时，定位发动机电脑读取雷达信号的位置。需停车并启动发动机，最长 40 分钟。仅限 offroad：先在“设备”中开启“始终 offroad”，再启动发动机。"
+
+msgid "GPS fix"
+msgstr "GPS 定位"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "LOG"
+msgstr "日志"
+
+msgid "Last Operation"
+msgstr "上次操作"
+
+msgid "Map frames"
+msgstr "地图画面"
+
+msgid "Mazda's radar cruise controls the gas and brakes. zoompilot steers.<br>Turn this off to let zoompilot control them."
+msgstr "马自达原厂雷达巡航控制油门和制动，zoompilot 负责转向。<br>关闭此项以由 zoompilot 控制油门和制动。"
+
+msgid "Off steers by torque, like stock firmware.\nChanges only while disengaged. Onroad, steering restarts to switch."
+msgstr "关闭时按扭矩转向，与原厂固件一致。\n仅在退出状态下可切换。行驶中切换会重启转向辅助。"
+
+msgid "Park the car first. Stop and shift to park to continue."
+msgstr "请先停车。停稳并挂入 P 挡后继续。"
+
+msgid "RESTORE"
+msgstr "恢复"
+
+msgid "Radar Active did not work on this car and was turned off."
+msgstr "雷达激活在该车型上无法工作，已自动关闭。"
+
+msgid "Radar Active is not tested on this car."
+msgstr "雷达激活尚未在该车型上测试。"
+
+msgid "Radar Disabled: the default, tested method. Vision only.<br>Radar Active: keeps the radar on for leads."
+msgstr "雷达关闭：默认且已测试的方式，仅使用视觉。<br>雷达激活：保持雷达开启以检测前车。"
+
+msgid "Received At: {}"
+msgstr "接收时间：{}"
+
+msgid "Restore Stock"
+msgstr "恢复原厂"
+
+msgid "Restore the stock EPS firmware first, in Developer, EPS Firmware. Uninstalling deletes your EPS backup, and the EPS cannot go back to stock without it. Uninstall anyway?"
+msgstr "请先在“开发者 > EPS 固件”中恢复原厂 EPS 固件。卸载会删除您的 EPS 备份，没有备份将无法恢复原厂 EPS。仍要卸载吗？"
+
+msgid "Route"
+msgstr "路线"
+
+msgid "Run open-loop steering torque steps and sweeps to measure the steering. Empty, straight road only. Needs Steer by Angle off."
+msgstr "运行开环转向扭矩阶跃与扫频以测量转向特性。仅限空旷平直道路，需关闭“按角度转向”。"
+
+msgid "Safety Gap Bias - Aggressive"
+msgstr "安全间距偏置 - 激进"
+
+msgid "Safety Gap Bias - Relaxed"
+msgstr "安全间距偏置 - 从容"
+
+msgid "Safety Gap Bias - Standard"
+msgstr "安全间距偏置 - 标准"
+
+msgid "Speed Smoothness - Aggressive"
+msgstr "速度平滑 - 激进"
+
+msgid "Speed Smoothness - Relaxed"
+msgstr "速度平滑 - 从容"
+
+msgid "Speed Smoothness - Standard"
+msgstr "速度平滑 - 标准"
+
+msgid "Standard is recommended. Aggressive follows closer, with firmer gas and braking. Relaxed follows at the same distance as Standard, with gentler acceleration. On supported cars, you can cycle through these personalities with your steering wheel distance button."
+msgstr "推荐使用“标准”。“激进”跟车更近，加速和制动更果断；“从容”跟车距离与“标准”相同，但加速更平缓。在支持的车型上，可通过方向盘跟车距离按钮循环切换这些风格。"
+
+msgid "Stops installing this model and goes back\nto the one the device has ready."
+msgstr "停止安装此模型，并恢复为\n设备上已准备好的模型。"
+
+msgid "The radar and the car's emergency braking stay on."
+msgstr "雷达和车辆自动紧急制动保持开启。"
+
+msgid "Turn this on to use Mazda's own radar cruise. zoompilot still steers."
+msgstr "开启此项以使用马自达原厂雷达巡航，zoompilot 仍负责转向。"
+
+msgid "Type: {}"
+msgstr "类型：{}"
+
+msgid "Type: {}\nEvent Time: {} ms\nReceived At: {}"
+msgstr "类型：{}\n事件时间：{} ms\n接收时间：{}"
+
+msgid "Use Mazda Cruise (MRCC)"
+msgstr "使用马自达巡航（MRCC）"
+
+msgid "Waiting for route"
+msgstr "等待路线"
+
+msgid "back up, update, restore"
+msgstr "备份、更新、恢复"
+
+msgid "backup saved"
+msgstr "备份已保存"
+
+msgid "no"
+msgstr "否"
+
+msgid "off: zoompilot controls the gas and brakes.\nThe radar and the car's emergency braking stay on.\non: Mazda's own cruise (MRCC) controls them."
+msgstr "关闭：由 zoompilot 控制油门和制动。\n雷达和车辆自动紧急制动保持开启。\n开启：由马自达原厂巡航（MRCC）控制油门和制动。"
+
+msgid "parked, engine on"
+msgstr "停车，发动机运转"
+
+msgid "radar disabled: the default, tested method. Vision only.\nradar active: keeps the radar on for leads. Not tested on every car.\nChanges only while disengaged."
+msgstr "雷达关闭：默认且已测试的方式，仅使用视觉。\n雷达激活：保持雷达开启以检测前车，并非所有车型都已测试。\n仅在退出状态下可切换。"
+
+msgid "radar race test"
+msgstr "雷达竞速测试"
+
+msgid "saved"
+msgstr "已保存"
+
+msgid "scroll for details"
+msgstr "滑动查看详情"
+
+msgid "sunnypilot will read blind spot status directly from the blind spot sensors, for vehicles that don't report it otherwise. Works above 7 mph (11 km/h). This is an alpha feature. Use at your own risk."
+msgstr "对于不通过其他方式上报盲区状态的车辆，sunnypilot 将直接从盲区传感器读取状态。车速高于 7 mph（11 km/h）时生效。此为测试功能，使用风险自负。"
+
+msgid "use mazda cruise"
+msgstr "使用马自达巡航"
+
+msgid "yes"
+msgstr "是"
+
+msgid "zoompilot controls the gas and brakes."
+msgstr "zoompilot 控制油门和制动。"
+
+msgid "{}: {}"
+msgstr "{}：{}"
 
