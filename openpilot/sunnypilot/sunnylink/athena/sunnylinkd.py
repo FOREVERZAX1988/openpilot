@@ -88,6 +88,7 @@ BLOCKED_PARAMS = {
   "AdbEnabled",
   "CompletedSunnylinkConsentVersion",
   "CompletedTrainingVersion",
+  "CompletedTrainingVersionSP",
   "EpsFlashCommand",  # EPS flashing is started from the device's own page only (sunnypilot/system/eps_flash)
   "EpsFlashLock",
   "EpsFlashPage",
