@@ -666,6 +666,7 @@ class ModelManagerSP:
         self.chestnut_present = self.sm['deviceState'].chestnutPresent
         self.chestnut_seen = self.chestnut_seen or self.params.get_bool("ChestnutSeen")  # only ever set
         self.online = self.sm['deviceState'].networkType != log.DeviceState.NetworkType.none
+        self.model_fetcher.online = self.online
         self.source_models = {source: self.model_fetcher.get_bundles_for_source(source) for source in ModelFetcher.MODEL_SOURCES}
         self.available_models = self.source_models[ModelFetcher.active_source(self.chestnut_present)]
         cleared = validate_active_bundles(self.params, self.source_models)

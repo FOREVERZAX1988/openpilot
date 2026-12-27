@@ -72,6 +72,39 @@ class ManagerProcess(ABC):
   # Set once the process has reported in at least once, so a process that
   # never started is not restarted in a loop.
   watchdog_seen = False
+  # Restart-storm guard: a daemon that keeps dying right after start (missing
+  # binary, bad config, resource exhaustion) would otherwise be re-forked on
+  # every manager tick. First quick death restarts immediately; from the second
+  # consecutive one the restart is delayed, exponentially up to the cap.
+  # Intentional stops (should_run False, cleanup, restart) clear the streak.
+  CRASH_BACKOFF_THRESHOLD_S = 5.0
+  CRASH_BACKOFF_INITIAL_S = 2.0
+  CRASH_BACKOFF_MAX_S = 60.0
+
+  def _note_exit(self) -> None:
+    """Account for a process that exited on its own (not a stop() we asked for)."""
+    if self.shutting_down:
+      return
+    started = getattr(self, "_start_time", 0.0)
+    if not started:
+      return
+    lived = time.monotonic() - started
+    if lived >= self.CRASH_BACKOFF_THRESHOLD_S:
+      # Ran long enough to count as healthy: forget any earlier crash streak
+      # and stale backoff so its replacement starts right away.
+      self._quick_deaths = 0
+      self._restart_blocked_until = 0.0
+      return
+    self._quick_deaths = getattr(self, "_quick_deaths", 0) + 1
+    if self._quick_deaths < 2:
+      return
+    backoff = min(self.CRASH_BACKOFF_INITIAL_S * (2 ** (self._quick_deaths - 2)), self.CRASH_BACKOFF_MAX_S)
+    self._restart_blocked_until = time.monotonic() + backoff
+    cloudlog.error(f"{self.name} exited {lived:.1f}s after start "
+                   f"({self._quick_deaths} quick deaths in a row); delaying restart {backoff:.0f}s")
+
+  def restart_blocked(self) -> bool:
+    return time.monotonic() < getattr(self, "_restart_blocked_until", 0.0)
 
   @abstractmethod
   def start(self) -> None:
@@ -105,6 +138,8 @@ class ManagerProcess(ABC):
   def restart(self) -> None:
     self.stop()
     self.start()
+    if self.proc is not None:
+      self._start_time = time.monotonic()
 
   def stop(self, retry: bool = True, block: bool = True, sig: signal.Signals | None = None) -> int | None:
     if self.proc is None:
@@ -113,6 +148,10 @@ class ManagerProcess(ABC):
     if self.proc.exitcode is None:
       if not self.shutting_down:
         cloudlog.info(f"killing {self.name}")
+        # Deliberate stop: forget any crash-loop streak so the next intended
+        # start is immediate.
+        self._quick_deaths = 0
+        self._restart_blocked_until = 0.0
         if sig is None:
           sig = signal.SIGINT
         self.signal(sig)
@@ -294,6 +333,7 @@ def ensure_running(procs: ValuesView[ManagerProcess], started: bool, params: Par
     # Reap dead processes so start() can launch a replacement; without this a
     # crashed process without restart_if_crash would never come back.
     if p.proc is not None and p.proc.exitcode is not None:
+      p._note_exit()
       p.stop(block=False)
 
     if p.enabled and p.name not in not_run and p.should_run(started, params, CP):
@@ -303,11 +343,21 @@ def ensure_running(procs: ValuesView[ManagerProcess], started: bool, params: Par
       elif p.proc is not None and p.proc.is_alive():
         # The process is alive but may have stopped making progress.
         p.check_watchdog()
+      elif p.proc is None and p.restart_blocked():
+        # Crash-loop backoff: skip this pass instead of re-forking a process
+        # that just died seconds after start. It is retried once the delay ends.
+        continue
       running.append(p)
     else:
       p.stop(block=False)
 
   for p in running:
+    prev_pid = p.proc.pid if p.proc is not None else None
     p.start()
+    # Stamp the launch time so quick deaths can be told apart from long-lived
+    # processes that merely crashed once, and from the manager loop restarting
+    # something every tick.
+    if p.proc is not None and p.proc.pid != prev_pid:
+      p._start_time = time.monotonic()
 
   return running

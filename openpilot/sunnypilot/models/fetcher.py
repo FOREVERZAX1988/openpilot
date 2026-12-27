@@ -7,6 +7,7 @@ See the LICENSE.md file in the root directory for more details.
 
 import time
 import os
+import socket
 import requests
 from requests.exceptions import RequestException, HTTPError
 from openpilot.common.params import Params
@@ -142,7 +143,7 @@ class ModelCache:
     try:
       cached_data = self.params.get(self._CACHE_KEY)
       if not cached_data:
-        cloudlog.warning("No cached model data available")
+        cloudlog.debug("No cached model data available")
         return {}, True
       return cached_data, self._is_expired()
     except Exception as e:
@@ -169,6 +170,16 @@ class ModelFetcher:
   # stamped on the big-model catalog: whether it carries the newer catalogs' models
   EXTENDED_KEY = "extended"
 
+  # Offline / clock-not-set / failed-fetch backoff: the manager calls
+  # get_bundles_for_source at 1 Hz, and on a fresh boot DNS or the clock is not
+  # ready yet. Without this every tick walked the whole mirror list (18
+  # candidates x 10 s timeout) and logged one warning per candidate
+  # (~2700 lines per drive on route 00000015).
+  FETCH_BACKOFF_INITIAL_S = 30.0
+  FETCH_BACKOFF_MAX_S = 900.0
+  FALLBACK_LOG_INTERVAL_S = 300.0
+  MIN_VALID_EPOCH = 1704067200.0  # 2024-01-01; earlier means the clock is unset
+
   def __init__(self, params: Params):
     self.params = params
     self.model_parser = ModelParser()
@@ -177,6 +188,10 @@ class ModelFetcher:
       for source, (_, suffix) in self.MODEL_SOURCES.items()
     }
     self._refetched: set[str] = set()
+    self.online = True  # updated by ModelManagerSP from deviceState.networkType
+    self._fetch_backoff_until: dict[str, float] = {}
+    self._fetch_failures: dict[str, int] = {}
+    self._last_fallback_log: dict[str, float] = {}
     # 1 Hz manager loop calls get_bundles_for_source every tick; keep the
     # parsed capnp catalog per source and invalidate it by (C-level, cheap)
     # dict equality when the underlying params blob changes, instead of
@@ -219,7 +234,7 @@ class ModelFetcher:
 
         # Explicitly handle 404: this candidate has no such file, try the next one
         if response.status_code == 404:
-          cloudlog.warning(f"Models URL returned 404 Not Found: {candidate_url}")
+          cloudlog.debug(f"Models URL returned 404 Not Found: {candidate_url}")
           last_error = HTTPError(f"404 Not Found: {candidate_url}", response=response)
           continue
 
@@ -251,7 +266,11 @@ class ModelFetcher:
 
       except RequestException as e:
         last_error = e
-        cloudlog.warning(f"Catalog fetch failed via {candidate_url}: {e}")
+        cloudlog.debug(f"Catalog fetch failed via {candidate_url}: {e}")
+        # DNS not ready yet (boot / network handover) fails every candidate the
+        # same way; stop instead of burning a timeout per mirror.
+        if self._is_dns_failure(e):
+          break
       except Exception as e:
         last_error = e
         cloudlog.exception(f"Unexpected error fetching models via {candidate_url}: {e}")
@@ -260,6 +279,37 @@ class ModelFetcher:
       cloudlog.warning(f"All catalog sources failed for {source}; last error: {last_error}")
 
     return None
+
+  @staticmethod
+  def _is_dns_failure(error: BaseException) -> bool:
+    seen: set[int] = set()
+    e: BaseException | None = error
+    while e is not None and id(e) not in seen:
+      seen.add(id(e))
+      if isinstance(e, socket.gaierror):
+        return True
+      e = e.__cause__ or e.__context__
+    return False
+
+  def _fetch_skip_reason(self, source: str) -> str | None:
+    if not self.online:
+      return "offline"
+    if time.time() < self.MIN_VALID_EPOCH:
+      return "clock-not-set"
+    if time.monotonic() < self._fetch_backoff_until.get(source, 0.0):
+      return "backoff"
+    return None
+
+  def _log_fallback(self, source: str, has_cache: bool) -> None:
+    now = time.monotonic()
+    last = self._last_fallback_log.get(source)
+    if last is not None and now - last < self.FALLBACK_LOG_INTERVAL_S:
+      return
+    self._last_fallback_log[source] = now
+    if has_cache:
+      cloudlog.warning("Failed to fetch fresh data. Using expired cache as fallback")
+    else:
+      cloudlog.warning("Failed to fetch fresh data and no cache available")
 
   @staticmethod
   def _cache_matches_source(source: str, cached_data: dict) -> bool:
@@ -278,6 +328,8 @@ class ModelFetcher:
       return False
     self._refetched_extends = extends
     cloudlog.warning(f"big-model catalog was fetched {'without' if extends else 'with'} the newer catalogs; refetching")
+    self._fetch_backoff_until.pop("chestnut", None)
+    self._fetch_failures["chestnut"] = 0
     return True
 
   def get_bundles_for_source(self, source: str) -> list[custom.ModelManagerSP.ModelBundle]:
@@ -312,14 +364,23 @@ class ModelFetcher:
         self._refetched.add(source)
         cloudlog.warning(f"Cached models for {source} not valid; refetching once")
 
-    fetched_bundles = self._fetch_and_cache_models(source)
-    if fetched_bundles is not None:
-      return fetched_bundles
+    skip_reason = self._fetch_skip_reason(source)
+    if skip_reason is None:
+      fetched_bundles = self._fetch_and_cache_models(source)
+      if fetched_bundles is not None:
+        self._fetch_failures[source] = 0
+        self._fetch_backoff_until.pop(source, None)
+        return fetched_bundles
+      failures = self._fetch_failures.get(source, 0) + 1
+      self._fetch_failures[source] = failures
+      backoff = min(self.FETCH_BACKOFF_INITIAL_S * (2 ** (failures - 1)), self.FETCH_BACKOFF_MAX_S)
+      self._fetch_backoff_until[source] = time.monotonic() + backoff
 
+    # Offline, clock unset, or cooling down after a failed round: fall through
+    # to the cache without touching the network or spamming the log.
+    self._log_fallback(source, has_cache=bool(cached_data))
     if not cached_data:
-      cloudlog.warning("Failed to fetch fresh data and no cache available")
-
-    cloudlog.warning("Failed to fetch fresh data. Using expired cache as fallback")
+      return []
     try:
       return self.model_parser.parse_models(cached_data)
     except Exception:

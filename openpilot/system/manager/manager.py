@@ -175,6 +175,10 @@ def manager_cleanup() -> None:
 def manager_thread() -> None:
   cloudlog.bind(daemon="manager")
   cloudlog.info("manager start")
+  # unblock_stdout() forks: the pty shim parent only drains stdout while this
+  # pid owns the singleton lock and supervises the process set. Logging both
+  # makes it possible to tell a real duplicate manager from log-pid mixups.
+  cloudlog.info(f"manager identity pid={os.getpid()} ppid={os.getppid()} lock={_SINGLETON_LOCK_PATH}")
   cloudlog.info({"environ": os.environ})
 
   params = Params()
@@ -283,6 +287,19 @@ def manager_thread() -> None:
       break
 
 
+_SINGLETON_LOCK_PATH = "/dev/shm/openpilot_manager.lock"
+
+
+def _lock_holder_pid(fd: int) -> int | None:
+  """Pid recorded in the lock file by whoever holds the flock (diagnostics only)."""
+  try:
+    os.lseek(fd, 0, os.SEEK_SET)
+    raw = os.read(fd, 32).decode("ascii", "ignore").strip()
+    return int(raw) if raw else None
+  except (OSError, ValueError):
+    return None
+
+
 def _acquire_singleton_lock() -> bool:
   """Refuse to start when another manager instance is already running.
 
@@ -292,6 +309,11 @@ def _acquire_singleton_lock() -> bool:
   second entry point (systemd restart racing, the AI agent's manager_control
   tool, a stray manual launch) must lose here instead of taking down the stack.
 
+  The loser must also leave a trace: the old build only printed to the pty, so
+  a boot with dozens of managers racing left no evidence in swaglog or in the
+  params store - only a storm of loggerd/encoderd start/kill pairs from each
+  loser's ensure_running() run.
+
   Uses an flock on /dev/shm so the kernel releases it even on SIGKILL. PC/dev
   machines without fcntl just skip the check.
   """
@@ -299,13 +321,38 @@ def _acquire_singleton_lock() -> bool:
     import fcntl
   except ImportError:
     return True
-  lock_path = "/dev/shm/openpilot_manager.lock"
+  lock_path = _SINGLETON_LOCK_PATH
+  holder = None
   try:
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
   except OSError:
-    print("manager: another instance is already running (singleton lock held), exiting")
+    try:
+      holder = _lock_holder_pid(fd)
+    except (OSError, UnboundLocalError):
+      holder = None
+    msg = "manager: another instance is already running (singleton lock held"
+    msg += f" by pid {holder}), exiting" if holder is not None else "), exiting"
+    print(msg, flush=True)
+    try:
+      cloudlog.warning(msg)
+    except Exception:
+      pass
+    try:
+      reject_log = "/tmp/manager_singleton_reject.log"
+      if not os.path.exists(reject_log) or os.path.getsize(reject_log) < 64 * 1024:
+        with open(reject_log, "a", encoding="utf-8") as f:
+          f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} pid={os.getpid()} ppid={os.getppid()} {msg}\n")
+    except OSError:
+      pass
     return False
+  # Record our pid so a rejected sibling can name the holder in its log.
+  try:
+    os.ftruncate(fd, 0)
+    os.lseek(fd, 0, os.SEEK_SET)
+    os.write(fd, f"{os.getpid()}\n".encode())
+  except OSError:
+    pass
   # fd intentionally never closed: the lock lives for the process lifetime.
   return True
 

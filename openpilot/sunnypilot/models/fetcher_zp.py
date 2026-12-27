@@ -36,6 +36,8 @@ class BigCatalogCache(ModelCache):
     if cached_data and not is_expired and _is_jetlinks(cached_data) != jetlink and self._refetched_for != jetlink:
       self._refetched_for = jetlink
       cloudlog.warning(f"big-model catalog was fetched for {'a chestnut' if jetlink else 'jetlink'}; refetching")
+      self._fetcher._fetch_backoff_until.pop("chestnut", None)
+      self._fetcher._fetch_failures["chestnut"] = 0
       is_expired = True
     return cached_data, is_expired
 

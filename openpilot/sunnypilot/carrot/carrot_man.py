@@ -1583,10 +1583,18 @@ class CarrotManager:
       return
 
     try:
+      import time
       sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
       sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
       frame = 0
+      # Broadcast failure throttling: at boot (or when Wi-Fi drops) the network
+      # is not routable yet and this loop runs at 10 Hz, which used to emit a
+      # warning per tick (~760/min, 14.5k per drive on route 00000015). Back off
+      # the send for a few seconds and log at most once per minute / errno.
+      broadcast_fail_until = 0.0
+      broadcast_last_warn = -300.0
+      broadcast_last_errno = None
       while self._is_running:
         try:
           self.sm.update(0)
@@ -1647,25 +1655,30 @@ class CarrotManager:
 
               # Build and send message
               msg = self.make_send_message()
-              if self._broadcast_ip:
+              now = time.monotonic()
+              if self._broadcast_ip and now >= broadcast_fail_until:
                 data = msg.encode('utf-8')
                 try:
                   sock.sendto(data, (self._broadcast_ip, self._broadcast_port))
+                  broadcast_fail_until = 0.0
+                  broadcast_last_errno = None
                 except OSError as e:
                   import errno
+                  broadcast_fail_until = now + 5.0
                   if e.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN):
-                    cloudlog.warning(f"carrot_man: broadcast network unreachable ({e.errno})")
+                    if e.errno != broadcast_last_errno or now - broadcast_last_warn >= 60.0:
+                      cloudlog.warning(f"carrot_man: broadcast network unreachable ({e.errno})")
+                      broadcast_last_errno = e.errno
+                      broadcast_last_warn = now
                   else:
                     cloudlog.error(f"carrot_man: broadcast error: {e}")
             except Exception as e:
               cloudlog.error(f"carrot_man: broadcast error: {e}")
 
           frame += 1
-          import time
           time.sleep(0.1)
         except Exception as e:
           cloudlog.error(f"carrot_man: broadcast loop error: {e}")
-          import time
           time.sleep(1)
     except Exception:
       cloudlog.exception("carrot_man: broadcast thread error")

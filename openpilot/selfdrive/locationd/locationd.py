@@ -14,7 +14,7 @@ from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.locationd.helpers import rotate_std
 from openpilot.selfdrive.locationd.chassis_yaw import chassis_yaw_to_device, chassis_yaw_R
-from openpilot.selfdrive.locationd.gyro_crosscheck import gyro_yawrate_crosscheck_valid
+from openpilot.selfdrive.locationd.gyro_crosscheck import GyroYawrateCrosscheck
 from openpilot.selfdrive.locationd.models.pose_kf import PoseKalman, States
 from openpilot.selfdrive.locationd.models.constants import ObservationKind, GENERATED_DIR
 
@@ -127,6 +127,7 @@ class LocationEstimator:
     self.posenet_stds = np.array([POSENET_STD_INITIAL_VALUE] * (POSENET_STD_HIST_HALF * 2))
     self.car_speed = 0.0
     self.camodo_yawrate_distribution = np.array([0.0, 10.0])  # mean, std
+    self.gyro_yawrate_crosscheck = GyroYawrateCrosscheck()
     self.device_from_calib = np.eye(3)
     params = params or Params()
     self.imu_calib_matrix = load_imu_calibration_matrix(params)
@@ -157,6 +158,7 @@ class LocationEstimator:
 
   def reset(self, t: float | None, x_initial: np.ndarray = PoseKalman.initial_x, P_initial: np.ndarray = PoseKalman.initial_P):
     self.kf.init_state(x_initial, covs=P_initial, filter_time=t)
+    self.gyro_yawrate_crosscheck.reset()
 
   def _validate_sensor_source(self, source: log.SensorEventData.SensorSource):
     # some segments have two IMUs, ignore the second one
@@ -231,8 +233,12 @@ class LocationEstimator:
       # honestly reports it) while the model reports yaw=0 with tiny std, so
       # every such frame counted INPUT_INVALID and latched inputsOK=false
       # (route 00000003: repeated locationdTemporaryError in a parking lot).
-      # See gyro_crosscheck.py for the route evidence and rationale.
-      gyro_valid = gyro_yawrate_crosscheck_valid(
+      # See gyro_crosscheck.py for the route evidence and rationale. The live
+      # check median-filters the yaw rate and widens the tolerance with the
+      # window's own jitter so road/body vibration does not trip it (route
+      # 00000015: +-0.3 rad/s vibration on a straight at 10 m/s sat exactly
+      # on the 30*std threshold and latched inputsOK=false mid-drive).
+      gyro_valid = self.gyro_yawrate_crosscheck.valid(
         float(meas[2]), float(gyro_bias[2]),
         float(self.camodo_yawrate_distribution[0]), float(self.camodo_yawrate_distribution[1]),
         self.car_speed)
