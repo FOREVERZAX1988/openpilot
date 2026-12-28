@@ -206,6 +206,26 @@ def turn_side(maneuver_type: str, maneuver_modifier: str) -> int:
   return 1 if 'right' in mmod else -1 if 'left' in mmod else 0
 
 
+def atc_highway_for(roadcate: int, nav_modifier: str) -> bool:
+  """Whether ATC should use the controlled-access (expressway) speed branch.
+
+  ``roadcate <= 1`` is the highway branch of the fork-distance split; ``> 1`` is
+  an urban road. ``roadcate == 0`` means the active navigation source never
+  published a road class (the Amap 17.05 Horus bridge has no ``lane_current``,
+  so a whole Amap drive stays at 0). In that unknown case a full left/right turn
+  (modifier ``"left"``/``"right"``, e.g. Amap IconType LEFT/RIGHT at an urban
+  intersection) is treated as urban: the expressway adaptive floor is
+  ``>= ATC_ADAPTIVE_MIN_KPH`` (50 km/h) and never slows a 30-45 km/h city turn.
+  Slight / fork / off-ramp maneuvers keep the ramp handling, and an explicit
+  highway class (``roadcate == 1``) is never changed.
+  """
+  if roadcate > 1:
+    return False
+  if roadcate <= 0 and (nav_modifier or '').strip().lower() in ('left', 'right'):
+    return False
+  return True
+
+
 def _read_status_file(path: str) -> dict | None:
   """Read one of the /dev/shm status JSON files the geometry producers write."""
   try:
@@ -2571,8 +2591,10 @@ class CarrotServ:
     # ramp curve tracker must see this state before update_auto_turn runs.
     self.vehicle_navi_tbt_active = self.x_turn_info in (1, 2, 3, 4)
     # cp carrot_serv.py:2092-2100: controlled-access roads slow ATC targets.
-    # roadcate <= 1 is the highway branch of the fork-distance split above.
-    atc_highway = self.roadcate <= 1
+    # roadcate <= 1 is the highway branch of the fork-distance split above;
+    # unknown road class (0, Amap 17.05 has no lane_current) + a full left/right
+    # turn keeps the urban turn target (see atc_highway_for).
+    atc_highway = atc_highway_for(self.roadcate, self.nav_modifier)
     atc_controlled_access = atc_highway
     atc_desired, self.atc_type, atc_speed, atc_dist = self.update_auto_turn(
       v_ego_kph, sm, self.x_turn_info, float(self.x_dist_to_turn), True,

@@ -437,6 +437,9 @@ def _snapshot(tag, items, *, connected=True, session_id=None):
     "generation": 1,
     "session_id": session_id or f"{tag}-session",
     "source_tag": tag,
+    # These fixtures model TMAP-coded guidance (turn_type 7/12/13). Amap
+    # IconType snapshots declare "amap_icon" (see test_amap_turn_normalization).
+    "turn_type_scheme": "tmap",
     "app_version": "test",
     "connected": bool(connected),
     "items": dict(items),

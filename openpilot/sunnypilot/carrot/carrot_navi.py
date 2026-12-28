@@ -1061,9 +1061,12 @@ class CarrotNaviReceiver:
             "received_mono_ns": record.received_mono_ns,
             "value": copy.deepcopy(record.value) if record.present else None,
           }
+      tag = primary.source_tag if primary is not None else (self._primary_source or "")
       return {
         "generation": self._state_generation,
         "session_id": primary.session_id if primary is not None and primary.session_id else "",
+        "source_tag": tag,
+        "turn_type_scheme": "amap_icon" if tag == SOURCE_TAG_AMAP else "tmap",
         "connected": self._control_connections > 0 and primary is not None and primary.session_id is not None,
         "items": items,
       }
