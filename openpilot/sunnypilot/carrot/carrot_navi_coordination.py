@@ -118,11 +118,14 @@ class CarrotNaviLaneCoordinator:
     # and the constraint goes inert until fresh data resumes.
     self._last_publish_ns = 0
     self._last_publish_mono = 0.0
-    # tc-v61 P3: route-generation revocation. A route recalculation (probe
-    # OnMainRouteChanged / OnRouteDeleted, surfaced as carrotNaviSP.generation)
-    # ends the old maneuver task: the direction armed at the flip is suppressed
-    # until atcType changes (a new maneuver is armed) or disappears.
-    self._last_generation = None
+    # tc-v61 P3: route-change revocation. A route re-plan / session change
+    # (see _route_identity) ends the old maneuver task: the direction armed at
+    # the change is suppressed until atcType changes (a new maneuver is armed)
+    # or disappears. NOTE: carrotNaviSP.generation is the receiver's state
+    # tick (bumped on every App item update), NOT a route generation — keying
+    # revocation on it revoked the constraint on every publish (≈3 Hz), which
+    # disabled the feature entirely.
+    self._last_route_identity = None
     self._revoked_direction = ""
 
   def _read_param(self) -> bool:
@@ -169,15 +172,15 @@ class CarrotNaviLaneCoordinator:
     """Exit-convergence lane constraint (v1/P3 rules, unchanged)."""
     direction = normalize_atc_direction(atc_type)
 
-    # P3 route-generation revocation: track the publisher's route generation.
-    # A flip while a direction is armed revokes that direction's constraint
-    # (route changed → old task dead) until atcType changes or disappears. This
-    # is fail-safe: revoking only ever *removes* a constraint, it never adds one.
-    generation = int(getattr(carrot_navi, "generation", 0) or 0) if carrot_navi is not None else 0
-    if self._last_generation is None:
-      self._last_generation = generation
-    elif generation != self._last_generation:
-      self._last_generation = generation
+    # P3 route-change revocation: a different route identity while a direction
+    # is armed revokes that direction's constraint (route changed → old task
+    # dead) until atcType changes or disappears. Fail-safe: revoking only ever
+    # *removes* a constraint, it never adds one.
+    route_identity = self._route_identity(carrot_navi)
+    if self._last_route_identity is None:
+      self._last_route_identity = route_identity
+    elif route_identity != self._last_route_identity:
+      self._last_route_identity = route_identity
       self._revoked_direction = direction
     if not direction:
       self._revoked_direction = ""
@@ -216,6 +219,25 @@ class CarrotNaviLaneCoordinator:
 
     # Block the side away from the exit; the exit side stays open.
     return direction == "right", direction == "left"
+
+  @staticmethod
+  def _route_identity(carrot_navi) -> tuple[str, bool, int]:
+    """Stable identity of the planned route (NOT the per-update state tick).
+
+    ``carrotNaviSP.generation`` is the receiver's state counter and bumps on
+    every App item update, so it cannot detect a route change. This identity
+    only moves when the map session restarts (``sessionId``), a route
+    appears/disappears (``route.meta.present``), or the planned total
+    distance changes (a re-plan).
+    """
+    if carrot_navi is None:
+      return "", False, 0
+    session = str(getattr(carrot_navi, "sessionId", "") or "")
+    route = getattr(carrot_navi, "route", None)
+    meta = getattr(route, "meta", None) if route is not None else None
+    present = bool(getattr(meta, "present", False)) if meta is not None else False
+    total = int(getattr(route, "totalDistanceM", 0) or 0) if route is not None else 0
+    return session, present, total
 
   @staticmethod
   def _guidance_distance(carrot_navi) -> float | None:
@@ -296,3 +318,96 @@ def is_consecutive_turns(current_turn_type: int, next_turn_type: int,
   if not navi_turn_family(next_turn_type):
     return False
   return 0 < int(next_distance_m) <= CONSECUTIVE_TURN_NEXT_RANGE_M
+
+
+# Hysteresis on the advisory range gates: a one-shot advisory re-arms only
+# once its condition clears past the range by this margin, so GNSS jitter
+# around the boundary cannot flap the alert on and off.
+EXIT_REARM_MARGIN_M = 100
+CONSECUTIVE_TURN_REARM_MARGIN_M = 100
+ARRIVAL_REARM_MARGIN_M = 100
+
+
+class NavAdvisoryLatch:
+  """Rising-edge latches for the four display-only navigation advisories.
+
+  Each ``update_*`` returns True only on the rising edge of its condition
+  (the caller adds the corresponding event). One-shot semantics are
+  level-driven: the latch re-arms when the condition clears (with a small
+  hysteresis margin on range gates).
+
+  IMPORTANT: this deliberately does NOT use ``carrotNaviSP.generation``.
+  That field is the receiver's state tick — it bumps on every App item update
+  (~3 Hz on device), so treating a flip as "route changed" re-armed every
+  advisory on every publish and made e.g. navArrivalSoon re-fire for as long
+  as the car sat at the destination.
+  """
+
+  def __init__(self):
+    self._exit_alerted = False
+    self._turns_alerted = False
+    self._arrival_alerted = False
+    self._hd_prev = False
+    self._downgrade_alerted = False
+
+  def update_exit(self, nav_direction: str, nav_distance: float | None) -> bool:
+    """Exit-convergence advisory (navExitAhead), one-shot per approach."""
+    exit_soon = bool(nav_direction) and nav_distance is not None and nav_distance <= EXIT_CONSTRAINT_RANGE_M
+    if exit_soon:
+      if self._exit_alerted:
+        return False
+      self._exit_alerted = True
+      return True
+    if not nav_direction or (nav_distance is not None and nav_distance > EXIT_CONSTRAINT_RANGE_M + EXIT_REARM_MARGIN_M):
+      self._exit_alerted = False
+    return False
+
+  def update_turns(self, cur_present: bool, nxt_present: bool,
+                   cur_turn_type: int, nxt_turn_type: int, next_distance_m: int) -> bool:
+    """Consecutive-turns advisory (navConsecutiveTurns), one-shot per pair."""
+    consecutive = (cur_present and nxt_present and is_consecutive_turns(
+      cur_turn_type, nxt_turn_type, next_distance_m))
+    if consecutive:
+      if self._turns_alerted:
+        return False
+      self._turns_alerted = True
+      return True
+    pair_clear = (
+      not (cur_present and nxt_present)
+      or next_distance_m <= 0
+      or next_distance_m > CONSECUTIVE_TURN_NEXT_RANGE_M + CONSECUTIVE_TURN_REARM_MARGIN_M
+      or not navi_turn_family(cur_turn_type)
+      or not navi_turn_family(nxt_turn_type)
+    )
+    if pair_clear:
+      self._turns_alerted = False
+    return False
+
+  def update_arrival(self, guidance_active: bool, route_present: bool, remaining_m: int) -> bool:
+    """Arrival advisory (navArrivalSoon), one-shot per approach."""
+    remaining = int(remaining_m or 0)
+    arrival_soon = bool(guidance_active) and bool(route_present) and 0 < remaining <= ARRIVAL_ADVISE_RANGE_M
+    if arrival_soon:
+      if self._arrival_alerted:
+        return False
+      self._arrival_alerted = True
+      return True
+    if (not guidance_active) or (not route_present) or remaining <= 0 \
+        or remaining > ARRIVAL_ADVISE_RANGE_M + ARRIVAL_REARM_MARGIN_M:
+      self._arrival_alerted = False
+    return False
+
+  def update_lane_hd(self, hd_available: bool, hd: bool) -> bool:
+    """HD→SD downgrade advisory (navLaneDowngrade), one-shot per HD spell."""
+    if not hd_available:
+      self._hd_prev = False
+      self._downgrade_alerted = False
+      return False
+    fired = False
+    if self._hd_prev and not hd and not self._downgrade_alerted:
+      self._downgrade_alerted = True
+      fired = True
+    elif hd:
+      self._downgrade_alerted = False
+    self._hd_prev = bool(hd)
+    return fired

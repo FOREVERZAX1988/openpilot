@@ -52,10 +52,8 @@ from openpilot.sunnypilot.carrot.radar_motion.cutin_alert import (
   promoted_cutin_candidates,
 )
 from openpilot.sunnypilot.carrot.carrot_navi_coordination import (
-  ARRIVAL_ADVISE_RANGE_M,
-  EXIT_CONSTRAINT_RANGE_M,
   CarrotNaviLaneCoordinator,
-  is_consecutive_turns,
+  NavAdvisoryLatch,
   normalize_atc_direction,
 )
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.speed_limit_resolver import SpeedLimitChangedAlertTracker
@@ -327,17 +325,15 @@ class SelfdriveD:
       self.events.add(EventName.dashcamMode, static=True)
 
     self.events_sp = EventsSP()
-    # carrot navigation exit-convergence advisory: one-shot latch, reset when
-    # guidance direction clears so a re-approach re-announces. The enable
-    # flag is refreshed by the params thread (safety review C2).
-    self._nav_exit_alerted = False
-    # tc-v61 P1/P2 one-shot advisory bookkeeping (all inert unless the
-    # CarrotNavLaneCoordination param gate below is on):
-    self._nav_route_generation = None   # carrotNaviSP.generation; a flip re-arms all advisories
-    self._nav_turns_alerted = False     # navConsecutiveTurns fired for the current turn pair
-    self._nav_arrival_alerted = False   # navArrivalSoon fired for the current route
-    self._nav_hd_prev = False           # last seen probe workMode (HD flag)
-    self._nav_downgrade_alerted = False # navLaneDowngrade fired for the current HD spell
+    # tc-v61 P1/P2 navigation advisories: rising-edge latches (exit-convergence,
+    # consecutive turns, arrival, HD downgrade). All inert unless the
+    # CarrotNavLaneCoordination param gate below is on. Re-arming is
+    # level-driven inside NavAdvisoryLatch — NOT keyed on carrotNaviSP.generation,
+    # which is the receiver's per-update state tick (~3 Hz on device) and used
+    # to re-fire navArrivalSoon continuously while sitting at the destination.
+    self._nav_latches = NavAdvisoryLatch()
+    # carrot navigation exit-convergence advisory: same latch object, one-shot
+    # per approach; re-announces after the direction clears / leaves the window.
     self.nav_lane_coordination_enabled = False
     self.engagement_events = EngagementEvents(self.events, self.events_sp)
     self.events_sp_prev = []
@@ -551,23 +547,8 @@ class SelfdriveD:
       atc_type = str(getattr(self.sm['carrotManSP'], 'atcType', '') or '')
       nav_direction = normalize_atc_direction(atc_type)
       nav_distance = CarrotNaviLaneCoordinator._guidance_distance(carrot_navi_msg)
-      if nav_direction and nav_distance is not None and nav_distance <= EXIT_CONSTRAINT_RANGE_M:
-        if not self._nav_exit_alerted:
-          self._nav_exit_alerted = True
-          self.events_sp.add(custom.OnroadEventSP.EventName.navExitAhead)
-      elif not nav_direction:
-        self._nav_exit_alerted = False
-
-      # tc-v61 P1/P2 advisories (display-only, one-shot each). A route
-      # generation flip (probe OnMainRouteChanged / OnRouteDeleted) means the
-      # old task is dead: re-arm every navigation advisory for the new route.
-      nav_generation = int(getattr(carrot_navi_msg, 'generation', 0) or 0)
-      if self._nav_route_generation is None or nav_generation != self._nav_route_generation:
-        self._nav_route_generation = nav_generation
-        self._nav_exit_alerted = False
-        self._nav_turns_alerted = False
-        self._nav_arrival_alerted = False
-        self._nav_downgrade_alerted = False
+      if self._nav_latches.update_exit(nav_direction, nav_distance):
+        self.events_sp.add(custom.OnroadEventSP.EventName.navExitAhead)
 
       if carrot_navi_msg is not None:
         # 连续转弯提前准备: active AND next maneuver are turns/rotaries with the
@@ -576,16 +557,12 @@ class SelfdriveD:
         guidance_nxt = getattr(carrot_navi_msg, 'guidanceNext', None)
         cur_present = bool(getattr(getattr(guidance_cur, 'meta', None), 'present', False))
         nxt_present = bool(getattr(getattr(guidance_nxt, 'meta', None), 'present', False))
-        consecutive = cur_present and nxt_present and is_consecutive_turns(
-          int(getattr(guidance_cur, 'turnType', -1) or -1),
-          int(getattr(guidance_nxt, 'turnType', -1) or -1),
-          int(getattr(guidance_nxt, 'distanceM', 0) or 0))
-        if consecutive:
-          if not self._nav_turns_alerted:
-            self._nav_turns_alerted = True
-            self.events_sp.add(custom.OnroadEventSP.EventName.navConsecutiveTurns)
-        elif not nxt_present:
-          self._nav_turns_alerted = False
+        if self._nav_latches.update_turns(
+            cur_present, nxt_present,
+            int(getattr(guidance_cur, 'turnType', -1) or -1),
+            int(getattr(guidance_nxt, 'turnType', -1) or -1),
+            int(getattr(guidance_nxt, 'distanceM', 0) or 0)):
+          self.events_sp.add(custom.OnroadEventSP.EventName.navConsecutiveTurns)
 
         # 终点附近到达辅助: remaining route distance first enters the arrival
         # window while guidance is active. Reminder only — no auto slowdown.
@@ -593,28 +570,16 @@ class SelfdriveD:
         route_present = bool(getattr(getattr(route, 'meta', None), 'present', False))
         remaining_m = int(getattr(route, 'remainingDistanceM', 0) or 0)
         guidance_active = bool(getattr(getattr(carrot_navi_msg, 'navigationStatus', None), 'guidanceActive', False))
-        if guidance_active and route_present and 0 < remaining_m <= ARRIVAL_ADVISE_RANGE_M:
-          if not self._nav_arrival_alerted:
-            self._nav_arrival_alerted = True
-            self.events_sp.add(custom.OnroadEventSP.EventName.navArrivalSoon)
-        elif not guidance_active:
-          self._nav_arrival_alerted = False
+        if self._nav_latches.update_arrival(guidance_active, route_present, remaining_m):
+          self.events_sp.add(custom.OnroadEventSP.EventName.navArrivalSoon)
 
         # 定位差时自动降级 (P1): the probe's workMode flipped HD→SD. One-shot
         # per HD spell; recovers silently when HD comes back.
         lane_hd = getattr(carrot_navi_msg, 'laneHD', None)
         hd_available = bool(getattr(lane_hd, 'available', False)) if lane_hd is not None else False
         hd_now = bool(getattr(lane_hd, 'hd', False)) if hd_available else False
-        if hd_available:
-          if self._nav_hd_prev and not hd_now and not self._nav_downgrade_alerted:
-            self._nav_downgrade_alerted = True
-            self.events_sp.add(custom.OnroadEventSP.EventName.navLaneDowngrade)
-          elif hd_now:
-            self._nav_downgrade_alerted = False
-          self._nav_hd_prev = hd_now
-        else:
-          self._nav_hd_prev = False
-          self._nav_downgrade_alerted = False
+        if self._nav_latches.update_lane_hd(hd_available, hd_now):
+          self.events_sp.add(custom.OnroadEventSP.EventName.navLaneDowngrade)
 
     # Handle lane change
     if self.sm['modelV2'].meta.laneChangeState == LaneChangeState.preLaneChange:
