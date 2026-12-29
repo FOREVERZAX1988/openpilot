@@ -85,7 +85,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"IsMetric", {PERSISTENT | BACKUP, BOOL}},
     {"IsOffroad", {CLEAR_ON_MANAGER_START, BOOL}},
     {"IsTakingSnapshot", {CLEAR_ON_MANAGER_START, BOOL}},  // offroad camera check (carrot vision runner)
-    {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/default_bootstrap.py)
+    {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/carry_over.py)
     {"OffroadModeRequested", {CLEAR_ON_MANAGER_START, BOOL}},
     {"Offroad_IsTakingSnapshot", {CLEAR_ON_MANAGER_START, JSON}},
     // EPS flash offroad alerts (alerts_offroad.json / epsflashd.py): the UI reads
@@ -1273,7 +1273,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LiveTorqueCarParams", {PERSISTENT, BYTES}},  // the CarParams LiveTorqueParameters was written under (torqued keys its restore on it)
     {"MazdaEpsAngleMode", {PERSISTENT | BACKUP, BOOL, "1"}},  // angle EPS: steer by angle (1) or by torque as on stock (0), read at car start
     // How longitudinal takes a Mazda, read at car start (opendbc sunnypilot/car/mazda/long_mode.py)
-    {"MazdaAlphaLong", {PERSISTENT | BACKUP, INT}},  // a radar race platform held on the alpha long interface: 1 set up so before, 2 the race failed here; unset until params_migration has looked
+    {"MazdaAlphaLong", {PERSISTENT | BACKUP, INT}},  // a radar race platform held on the alpha long interface: 1 set up so before 1.0 (no longer written), 2 the race failed here
     {"MazdaRaceTrial", {PERSISTENT, JSON}},  // the car's first drives under the radar race: distance and races lost (race_trial.py)
     {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1)
     {"MazdaAngleEpsOff", {CLEAR_ON_IGNITION_ON, BOOL}},  // the angle EPS V6 is done steering until the car is switched off (angle_eps_off.py)
@@ -1304,10 +1304,14 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // the comma's own download of the big-model pick, for the models panel, and
     // the user's say that this download may use cellular (cleared when it ends)
     {"JetlinkFetch", {CLEAR_ON_MANAGER_START, JSON}},
+    {"VehicleInfoActive", {CLEAR_ON_MANAGER_START, BOOL}},  // set while the vehicle page is on screen
+    {"VehicleTireOrder", {PERSISTENT | BACKUP, JSON}},  // which reading each corner of the vehicle page shows, by car: set there after a tire rotation
 
     // one-time markers
     {"ExperimentalAssistsDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Speed/Lead Follow Assist turned on once when they became default (params_migration_zp.py)
     {"LaneCenterAssistDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Lane Center Assist turned on once when it became default (params_migration_zp.py)
+    {"MazdaLongDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // every install moved once to openpilot longitudinal on the radar race platforms (params_migration_zp.py)
+    {"SmallModelSwitchedTo", {PERSISTENT | BACKUP, STRING}},  // built-in small model every install was last moved to (params_migration_zp.py)
 
     // sunnyconf (WiFi config daemon — vendored at sunnyconf/, pairs with the sunnyconf Android app)
     {"SunnyconfPairingCode", {PERSISTENT | DONT_LOG, STRING}},

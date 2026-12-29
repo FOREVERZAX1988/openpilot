@@ -12001,3 +12001,27 @@ msgstr ""
 msgid "Turn the ignition off, then on, and restore stock."
 msgstr ""
 
+#: sunnypilot/system/eps_flash/view.py
+msgid " You can try again."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "No V6: {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "The EPS works. {}"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "for V6, first\nrestore stock"
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "no clean install on record. Restore stock first."
+msgstr ""
+
+#: sunnypilot/system/eps_flash/view.py
+msgid "nothing changed,\n{}"
+msgstr ""
+

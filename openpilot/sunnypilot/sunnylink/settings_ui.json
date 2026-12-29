@@ -2526,7 +2526,12 @@
             {
               "key": "OffroadModeRequested",
               "widget": "toggle",
-              "title": "\u5f3a\u5236\u9a7b\u8f66\u6a21\u5f0f"
+              "title": "\u5f3a\u5236\u9a7b\u8f66\u6a21\u5f0f",
+              "enablement": [
+                {
+                  "type": "not_engaged"
+                }
+              ]
             },
             {
               "key": "DeviceBootMode",

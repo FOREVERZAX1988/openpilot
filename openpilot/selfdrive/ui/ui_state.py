@@ -29,6 +29,7 @@ BACKLIGHT_OFFROAD = 65 if HARDWARE.get_device_type() == "mici" else 50
 BACKLIGHT_MIN = 30  # the lowest backlight the display shows properly
 # auto brightness goes below the backlight's floor by dimming the UI, down to 40% black
 BRIGHTNESS_MIN = BACKLIGHT_MIN * 0.6 if HARDWARE.get_device_type() == "mici" else BACKLIGHT_MIN
+BRIGHTNESS_RC = 10.0  # s
 PARAM_UPDATE_TIME = 1 / 5.0
 
 # C3 (tici) clone panels: on some units the Samsung TSP loses touch-wake when
@@ -299,10 +300,8 @@ class UIState(UIStateSP):
     CP_bytes = self.params.get("CarParamsPersistent")
     if CP_bytes is not None:
       self.CP = messaging.log_from_bytes(CP_bytes, car.CarParams)
-      if self.CP.alphaLongitudinalAvailable:
-        self.has_longitudinal_control = self.params.get_bool("AlphaLongitudinalEnabled")
-      else:
-        self.has_longitudinal_control = self.CP.openpilotLongitudinalControl
+    # has_longitudinal_control's only write: the render thread draws any value set in between
+    self.update_long_offer()
 
     self.recording_audio = self.params.get_bool("RecordAudio") and self.started
     self.is_metric = self.params.get_bool("IsMetric")
@@ -356,7 +355,7 @@ class Device(DeviceSP):
     self._screen_brightness_offroad: int | None = None
     self._screen_brightness_offroad_offset: float = 0.0
     self._last_brightness: int = 0
-    self._brightness_filter = FirstOrderFilter(BACKLIGHT_OFFROAD, 10.00, 1 / gui_app.target_fps)
+    self._brightness_filter = FirstOrderFilter(BACKLIGHT_OFFROAD, BRIGHTNESS_RC, 1 / gui_app.target_fps)
     self._brightness_thread: threading.Thread | None = None
     self._brightness_event = threading.Event()
     self._brightness_target: int = 0
@@ -459,6 +458,8 @@ class Device(DeviceSP):
       else:
         clipped_brightness = float(self._screen_brightness_onroad)
 
+    self._brightness_filter.dt = 1 / gui_app.target_fps  # zoompilot: the frame rate changes with the screen
+    self._brightness_filter.update_alpha(BRIGHTNESS_RC)
     brightness = self._brightness_filter.update(clipped_brightness)
 
     if gui_app.sunnypilot_ui():

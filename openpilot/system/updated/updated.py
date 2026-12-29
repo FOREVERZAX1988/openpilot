@@ -601,7 +601,9 @@ class Updater:
       hash_mismatch = self.get_commit_hash(BASEDIR) != target_commit
       branch_mismatch = self.get_branch(BASEDIR) != self.target_branch
       on_target_branch = self.get_branch(FINALIZED) == self.target_branch
-      return ((hash_mismatch or branch_mismatch) and on_target_branch)
+      # A fetch stages a copy even when up to date, so a new remote commit alone doesn't mean it was downloaded
+      staged_mismatch = self.get_commit_hash(BASEDIR) != self.get_commit_hash(FINALIZED)
+      return (((hash_mismatch and staged_mismatch) or branch_mismatch) and on_target_branch)
     return False
 
   @property
@@ -998,6 +1000,9 @@ class Updater:
       ["git", *nolfs, "reset", "--hard"],
       ["git", "clean", "-xdff"],
       ["git", "submodule", "sync"],
+      # Shallow, so a switch from a prebuilt (no submodules) doesn't clone their full history
+      ["git", "submodule", "update", "--init", "--recursive", "--depth", "1"],
+      ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],
     ]
     r = [run(cmd, OVERLAY_MERGED) for cmd in cmds]
     cloudlog.info("git reset success: %s", '\n'.join(r))

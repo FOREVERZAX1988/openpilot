@@ -22,11 +22,11 @@ from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.bluetooth import Bl
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.navigation import NavigationLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.osm import OSMLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.storage import StorageLayoutMici
-from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.vehicle import VehicleLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.software import SoftwareLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.steering import SteeringLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.sunnylink import SunnylinkLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.trips import TripsLayoutMici
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.vehicle import VehicleLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.visuals import VisualsLayoutMici
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.common.swaglog import cloudlog
@@ -87,6 +87,8 @@ class SettingsLayoutSP(OP.SettingsLayout):
     for label, (panel_cls, icon) in panels.items():
       btn = SettingsBigButton(tr(label), "", icon)
       btn.set_click_callback(open_panel(panel_cls()))
+      if panel_cls is VehicleLayoutMici:   # for a car that sends something to show
+        btn.set_visible(lambda: bool(ui_state.vehicle_info))
       # key by the translated label: the base scroller buttons are built with
       # tr(...) text, and the merge below matches on btn.text, so raw-English
       # keys silently dropped every SP panel on non-English locales

@@ -73,7 +73,8 @@ class TestCameraOffset(OpenpilotTestCase):
 
   def test_a_start_is_at_the_setting(self):
     # no ramp from zero after modeld starts: 33 s of a transform that changed on every calibration message
-    self.camera_offset.set_offset(0.08)
+    params = MockStruct(get=lambda key, return_default=False: 0.08)
+    self.camera_offset.load_offset(params)
     assert self.camera_offset.actual_camera_offset == 0.08
     sm = MockStruct(
       deviceState=MockStruct(deviceType='mici'),
@@ -85,7 +86,7 @@ class TestCameraOffset(OpenpilotTestCase):
     extra_transform = get_warp_matrix(device_from_calib_euler, self.dc.wide_road.intrinsics, True).astype(np.float32)
     first = self.camera_offset.update(main_transform, extra_transform, sm, False)
     for _ in range(8):
-      self.camera_offset.set_offset(0.08)   # the params are read again every few frames
+      self.camera_offset.load_offset(params)   # the params are read again every few frames
       again = self.camera_offset.update(main_transform, extra_transform, sm, False)
       np.testing.assert_array_equal(again[0], first[0])
       np.testing.assert_array_equal(again[1], first[1])

@@ -111,6 +111,31 @@ zoompilot v2026.12.13
   * Faster and more reliable model downloads, with better progress display and a cancel button.
   * Models keep downloading while you drive, on Wi-Fi or cellular.
 
+zoompilot 1.0
+=============
+* openpilot 1.0 for Mazda
+  * openpilot now controls the gas and brakes, with your car's radar active. Updating turns this on.
+  * Stops for red lights and stop signs. It can miss them, so be ready to brake.
+  * Emergency braking (AEB) stays on, but is not validated.
+  * First drive: stay parked a few seconds while it calibrates.
+  * Prefer Mazda's cruise? Turn on Use Mazda Cruise in Cruise settings.
+  * CX-5 2017+, CX-8, CX-9 2021+, and Mazda 3 and 6 are supported with a 2022+ EPS.
+  * If the radar doesn't work on your car, the next drive is vision only, with no radar AEB.
+  * EPS firmware V6 (optional, experimental): make your Mazda steer like a Tesla with angle steering and increased torque (up to 39% more).
+  * V6 is for any Mazda with the CX-5 2022+ EPS. Flash it in Developer settings, and restore stock before you uninstall or switch forks.
+* All cars
+  * New driving model: Smoked Cheddar. You can pick another after.
+  * New Cloud menu: send me a drive's logs when you need help (they include your VIN and where you drove). sunnylink is here now.
+  * New Vehicle page: live tire pressures, temperatures and more.
+  * Steadier stops.
+  * Lane Turn Desires (Models settings, off by default) starts fewer turns too early.
+  * zoompilot now reports your version, comma's IDs, car fingerprint and drive stats to me (no VIN, video or location).
+* Fixed
+  * Mazda: camera malfunction from the TJA button, and steering faults at startup.
+  * Lane change starting on its own when you engage while pushing the wheel.
+  * Video freezing for a whole drive, and the screen staying black after a crash.
+* Everything else: zoompilot.ai/wiki/releases/changelog
+
 zoompilot v2026.12.09-24
 ========================
 * Synced with openpilot of 2026-12-04 and sunnypilot of 2026-12-03; updating installs AGNOS 20.8.

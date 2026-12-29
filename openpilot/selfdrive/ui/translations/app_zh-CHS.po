@@ -12056,3 +12056,21 @@ msgstr "关闭再打开点火，然后完成更新。"
 msgid "Turn the ignition off, then on, and restore stock."
 msgstr "关闭再打开点火，然后恢复原厂固件。"
 
+msgid " You can try again."
+msgstr " 可以重试。"
+
+msgid "No V6: {}"
+msgstr "无 V6 更新：{}"
+
+msgid "The EPS works. {}"
+msgstr "EPS 可正常运行。{}"
+
+msgid "for V6, first\nrestore stock"
+msgstr "要刷 V6，请先\n恢复原厂"
+
+msgid "no clean install on record. Restore stock first."
+msgstr "没有干净的安装记录。请先恢复原厂。"
+
+msgid "nothing changed,\n{}"
+msgstr "未做任何更改，\n{}"
+

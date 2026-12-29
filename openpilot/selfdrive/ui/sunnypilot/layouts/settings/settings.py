@@ -9,7 +9,6 @@ from enum import IntEnum
 
 import raylib_nb as rl
 from openpilot.selfdrive.ui.layouts.settings import settings as OP
-from openpilot.selfdrive.ui.layouts.settings.firehose import FirehoseLayout
 from openpilot.selfdrive.ui.layouts.settings.imu_calibration import ImuCalibrationLayout
 from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise import CruiseLayout
@@ -19,13 +18,13 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.display import DisplayLa
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.models import ModelsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.bluetooth_settings import CarrotBluetoothLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.carrot_tuning import CarrotTuningLayout
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cloud import CloudLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.navigation import NavigationLayout
-from openpilot.selfdrive.ui.sunnypilot.layouts.settings.network import NetworkUISP
+from openpilot.system.ui.widgets.network import NetworkUI
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.osm import OSMLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.software import SoftwareLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.storage import StorageLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
-from openpilot.selfdrive.ui.sunnypilot.layouts.settings.sunnylink import SunnylinkLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.trips import TripsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.vehicle import VehicleLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.visuals import VisualsLayout
@@ -39,6 +38,7 @@ from openpilot.system.ui.widgets.scroller_tici import Scroller
 
 OP.PANEL_COLOR = rl.Color(10, 10, 10, 255)
 ICON_SIZE = 70
+PANEL_FRAME = 40  # the black around the panel, past its rounded corners
 
 PanelType = IntEnum(
   "PanelType",
@@ -104,6 +104,8 @@ class NavButton(Widget):
 
 
 class SettingsLayoutSP(OP.SettingsLayout):
+  paints_background = True
+
   def __init__(self):
     OP.SettingsLayout.__init__(self)
     self._nav_items: list[Widget] = []
@@ -125,9 +127,10 @@ class SettingsLayoutSP(OP.SettingsLayout):
   def _build_panels(self):
     self._panels = {
       OP.PanelType.DEVICE: PanelInfo(tr_noop("Device"), DeviceLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_home.png"),
-      OP.PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUISP(self._wifi_manager), icon="icons/network.png"),
+      OP.PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUI(self._wifi_manager), icon="icons/network.png"),
       OP.PanelType.BLUETOOTH: PanelInfo(tr_noop("Bluetooth"), CarrotBluetoothLayout(), icon="icons/bluetooth.png"),
-      OP.PanelType.SUNNYLINK: PanelInfo(tr_noop("sunnylink"), SunnylinkLayout(), icon="icons/wifi_strength_full.png"),
+      # zoompilot: Cloud holds Send a Drive (zoomlink), sunnylink and Firehose (settings/cloud.py)
+      OP.PanelType.SUNNYLINK: PanelInfo(tr_noop("Cloud"), CloudLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_cloud.png"),
       OP.PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_toggle.png"),
       OP.PanelType.SOFTWARE: PanelInfo(tr_noop("Software"), SoftwareLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_software.png"),
       OP.PanelType.MODELS: PanelInfo(tr_noop("Models"), ModelsLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_models.png"),
@@ -144,7 +147,6 @@ class SettingsLayoutSP(OP.SettingsLayout):
       OP.PanelType.CARROT: PanelInfo(tr_noop("Carrot"), CarrotTuningLayout(None), icon="../../sunnypilot/selfdrive/assets/offroad/icon_map.png"),
       OP.PanelType.TRIPS: PanelInfo(tr_noop("Trips"), TripsLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_trips.png"),
       OP.PanelType.VEHICLE: PanelInfo(tr_noop("Vehicle"), VehicleLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_vehicle.png"),
-      OP.PanelType.FIREHOSE: PanelInfo(tr_noop("Firehose"), FirehoseLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_firehose.png"),
       OP.PanelType.IMU_CALIBRATION: PanelInfo(tr_noop("IMU Calibration"), ImuCalibrationLayout(), icon="icons/shell.png"),
       OP.PanelType.DEVELOPER: PanelInfo(tr_noop("Developer"), DeveloperLayoutSP(), icon="icons/shell.png"),
     }
@@ -170,6 +172,19 @@ class SettingsLayoutSP(OP.SettingsLayout):
       self._panels[self._current_panel].instance.show_event()
     except Exception:
       pass
+
+  def set_current_panel(self, panel_type):
+    # zoompilot: Firehose is a page inside Cloud; the home screen's Firehose prompt still opens it
+    if panel_type == PanelType.FIREHOSE or panel_type == OP.PanelType.FIREHOSE:
+      super().set_current_panel(OP.PanelType.SUNNYLINK)
+      self._panels[OP.PanelType.SUNNYLINK].instance.open_page("firehose")
+      return
+    super().set_current_panel(panel_type)
+
+  def _draw_current_panel(self, rect: rl.Rectangle):
+    # only the edges, as the panel covers the rest (MainLayout does not clear the screen for settings)
+    rl.draw_rectangle_lines_ex(rect, PANEL_FRAME, rl.BLACK)
+    super()._draw_current_panel(rect)
 
   def _draw_sidebar(self, rect: rl.Rectangle):
     rl.draw_rectangle_rec(rect, OP.SIDEBAR_COLOR)

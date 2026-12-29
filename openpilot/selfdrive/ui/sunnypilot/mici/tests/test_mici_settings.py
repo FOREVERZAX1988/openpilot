@@ -18,7 +18,7 @@ import pytest
 os.environ["BIG"] = "0"
 os.environ.setdefault("SCALE", "1")
 
-from openpilot.selfdrive.ui.sunnypilot.tests.helpers import jetlink_status, render, wait_until
+from openpilot.selfdrive.ui.sunnypilot.tests.helpers import jetlink_status, render, touch, wait_until
 SHARED_FIXTURE_MODULES = ('openpilot.selfdrive.ui.sunnypilot.tests.helpers',)
 
 from openpilot.common.parameterized import parameterized
@@ -133,6 +133,21 @@ class TestMultiParamValueMapping(OpenpilotTestCase):
     # wraps to the first option, and stores -1 (the mode) rather than 0 (the index)
     assert w.value == ALC_LABELS[AutoLaneChangeMode.OFF]
     assert params.get("AutoLaneChangeTimer") == AutoLaneChangeMode.OFF
+
+  def test_speed_limit_source_tap_stores_every_option(self, params):
+    # the options are Policy members; Params raised on them, and the UI went down with it
+    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.cruise import SL_SOURCE_LABELS
+    from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import BigMultiParamToggleSP
+    from openpilot.system.ui.lib.application import MousePos
+
+    sources = list(SL_SOURCE_LABELS)
+    params.put("SpeedLimitPolicy", int(sources[0]), block=True)
+    w = BigMultiParamToggleSP("t", "SpeedLimitPolicy", list(SL_SOURCE_LABELS.values()), values=sources)
+    w.refresh()
+    for source in sources[1:] + sources[:1]:
+      w._handle_mouse_release(MousePos(0, 0))
+      assert params.get("SpeedLimitPolicy") == source
+      assert w.value == SL_SOURCE_LABELS[source]
 
   def test_blocked_option_is_skipped(self, params):
     """Speed limit assist needs ICBM: while engaged with ICBM off a tap steps over it."""
@@ -450,17 +465,12 @@ class TestJerkAwareToggle(OpenpilotTestCase):
     assert layout._jerk_aware_toggle.enabled
 
   def test_nnlc_locked_while_jerk_aware_on(self, params):
-    from opendbc.car.structs import car
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.steering import SteeringLayoutMici
     from openpilot.selfdrive.ui.ui_state import ui_state
-
-    class _CP:
-      brand = "mazda"
-      flags = 0
-      steerControlType = car.CarParams.SteerControlType.torque
+    from openpilot.sunnypilot.selfdrive.car.tests.fakes import mazda_cp
 
     old_cp = ui_state.CP
-    ui_state.CP = _CP()
+    ui_state.CP = mazda_cp()
     try:
       params.put_bool("LateralJerkTorqueController", True, block=True)
       layout = SteeringLayoutMici()
@@ -496,20 +506,18 @@ class TestMadsLimitedCallSignature(OpenpilotTestCase):
   test provides, so a stale call site renders fine in tests and TypeErrors on the device."""
 
   def test_update_state_with_fingerprinted_car(self, params):
-    from opendbc.car.structs import car
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.steering import SteeringLayoutMici
     from openpilot.selfdrive.ui.ui_state import ui_state
+    from openpilot.sunnypilot.selfdrive.car.tests.fakes import mazda_cp
 
-    class _CP:
-      brand = "mazda"
-      steerControlType = car.CarParams.SteerControlType.torque
-      flags = MazdaFlags.HAS_BSM
+    CP = mazda_cp()
+    CP.flags = int(MazdaFlags.HAS_BSM)
 
     class _CPSP:
       flags = 0
 
     old_cp, old_cp_sp = ui_state.CP, ui_state.CP_SP
-    ui_state.CP, ui_state.CP_SP = _CP(), _CPSP()
+    ui_state.CP, ui_state.CP_SP = CP, _CPSP()
     try:
       layout = SteeringLayoutMici()
       layout._update_state()  # raises TypeError if the call site misses an argument
@@ -530,6 +538,7 @@ LAYOUT_TARGETS = [
   ("steering", "SteeringLayoutMici"),
   ("sunnylink", "SunnylinkLayoutMici"),
   ("trips", "TripsLayoutMici"),
+  ("vehicle", "VehicleLayoutMici"),
   ("visuals", "VisualsLayoutMici"),
 ]
 
@@ -823,7 +832,7 @@ class TestRowDescriptions(OpenpilotTestCase):
   """A long press opens a row's description; a row without one only shakes."""
 
   # toggles, developer and software keep upstream's rows; trips rows are read-only stats
-  @parameterized.expand([t for t in LAYOUT_TARGETS if t[0] not in ("developer", "software", "toggles", "trips")], names=('module', 'cls'))
+  @parameterized.expand([t for t in LAYOUT_TARGETS if t[0] not in ("developer", "software", "toggles", "trips", "vehicle")], names=('module', 'cls'))
   def test_every_setting_has_a_description(self, params, module, cls):
     import importlib
     from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsBigButton
@@ -952,12 +961,8 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
   @staticmethod
   def _tap(widget):
     """A press and a release through Widget.render, as a finger makes them."""
-    import time
-    from openpilot.system.ui.lib.application import MouseEvent, MousePos, gui_app
     for pressed in (True, False):
-      event = MouseEvent(MousePos(10, 10), 0, pressed, not pressed, pressed, time.monotonic())
-      with mock.patch.object(gui_app, "_mouse_events", [event]):
-        render(widget)
+      touch(lambda: render(widget), 10, 10, pressed=pressed, released=not pressed)
 
   def test_the_value_line_says_what_each_mode_is_for(self, params):
     params.remove(self.PARAM)
@@ -1179,7 +1184,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     # held on the alpha interface after the race failed here
     ({}, {"MazdaAlphaLong": 2}, False, True, True, "active\n(failed here)"),
     # an older body: alpha long, the race untested
-    ({"platform": "MAZDA_CX5"}, {}, False, True, True, "active\n(untested)"),
+    ({"platform": "MAZDA_CX5_KE"}, {}, False, True, True, "active\n(untested)"),
     # a part the race fails on: alpha long by the teardown only
     ({"pcm": b'DENY-188K2-A'}, {}, False, True, False, None),
     # a stock older EPS, and another brand: no longitudinal
@@ -1222,7 +1227,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
   def test_untested_label_keeps_the_choice(self, params, mazda_car):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
 
-    mazda_car({"MazdaRadarMode": 1}, platform="MAZDA_CX5")
+    mazda_car({"MazdaRadarMode": 1}, platform="MAZDA_CX5_KE")
     toggles = AlphaLongitudinalTogglesMici()
     toggles.update_state()
     assert toggles._radar_mode_toggle.value == "active\n(untested)" and params.get("MazdaRadarMode") == 1

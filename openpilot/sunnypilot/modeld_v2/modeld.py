@@ -62,6 +62,7 @@ from openpilot.sunnypilot.modeld_v2.helpers import load_model
 from openpilot.sunnypilot.modeld_v2.frame_fusion import fused_with_warp
 from openpilot.sunnypilot.modeld_v2.model_adapters import get_model_adapter
 from openpilot.sunnypilot.models.helpers import get_active_bundle
+from openpilot.sunnypilot.selfdrive.controls.lib.lane_turn_erase import LaneTurnErase
 from openpilot.sunnypilot.selfdrive.controls.lib.relc import RoadEdgeLaneChangeController
 
 PROCESS_NAME = "openpilot.selfdrive.modeld.modeld_tinygrad"
@@ -511,11 +512,9 @@ def main(demo=False):
   lane_width_left_est = LaneWidthEstimator()
   lane_width_right_est = LaneWidthEstimator()
   loop_timing = LoopTiming()
-  # P1 (sp a5e55a42): one-shot latch for clearing a late turn re-pulse.
-  # The fork's Blendful lives under settings.* (see settings.blendful.fill),
-  # so the upstream standalone blendful/blendful_enabled are not needed here.
-  turn_clear_pending = False
-  turn_clear_due = False
+  # upstream's clear_turn_desire latch (replaces the fork's old P1 one-shot latch);
+  # the fork's Blendful lives under settings.* (see settings.blendful.fill).
+  turn_erase = LaneTurnErase()
 
   while True:
     loop_timing.maybe_log()
@@ -626,11 +625,12 @@ def main(demo=False):
     loop_timing.mark('run')
     mt1 = time.perf_counter()
     try:
-      if turn_clear_due:
-        turn_clear_due = False
+      if turn_erase.take():
         # small model first: it takes over if the chestnut clear raises
         for turn_model in filter(None, (small_model, model)):
-          turn_model.clear_turn_desire()
+          # not Jetlink's: its history is on the accelerator, and an error here would drop the big model
+          if (clear := getattr(turn_model, 'clear_turn_desire', None)) is not None:
+            clear()
       send_chestnut = (chestnut_state is not None and
                        run_count % round(model.constants.MODEL_FREQ / SERVICE_LIST['chestnutGpuState'].frequency) == 0)
       model_output = model.run(bufs, transforms, inputs, chestnut_state.send if send_chestnut else None)
@@ -705,12 +705,8 @@ def main(demo=False):
                 left_lane_line_blocked=left_lane_line_blocked,
                 right_lane_line_blocked=right_lane_line_blocked,
                 carrot_man=carrot_man, radar_state=sm['radarState'])
-      # a re-pulse sent late in a turn outlives it and reads as another turn coming: drop it once the model has finished the turn
-      turn_active = DH.turn_frames > 0
-      turn_clear_pending = (turn_clear_pending or turn_active) and DH.turn_frames == 0
-      if turn_clear_pending and desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight] < 0.1:
-        turn_clear_pending = False
-        turn_clear_due = True
+      turn_erase.update(DH.lane_turn_direction, DH.lane_turn_controller.guard.rejected,
+                        desire_state[log.Desire.turnLeft] + desire_state[log.Desire.turnRight])
       modelv2_send.modelV2.meta.laneChangeState = DH.lane_change_state
       modelv2_send.modelV2.meta.laneChangeDirection = DH.lane_change_direction
       # carrot: adjacent-lane widths for the xiaoge BSD gate (cp parity)

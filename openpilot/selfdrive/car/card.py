@@ -295,6 +295,7 @@ class Car:
     # update_carrot runs the brand's update() and then smooths the tracks with ego
     # motion (cp L1). For brands without the layer it is identical to update().
     RD: structs.RadarDataT | None = self.RI.update_carrot(CS.vEgo, CS.aEgo, time.monotonic(), can_list)
+    self.card_ext.vehicle_info.update(can_list)
 
     self.sm.update(0)
 
@@ -535,6 +536,7 @@ class Car:
                (self.tesla_signals.session is not None and not self.tesla_signals.session.lamp_only))
         can_sends.extend(self.tesla_signals.update(CS, CC, meta, fresh, signal_now,
                                                    turn_hold_allowed=turn_hold_allowed, lamp_intent=lamp_intent))
+      can_sends += self.card_ext.can_sends()
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))
 
       self.CC_prev = CC

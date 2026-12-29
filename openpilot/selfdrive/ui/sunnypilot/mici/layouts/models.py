@@ -12,7 +12,8 @@ from collections.abc import Callable
 
 from openpilot.cereal import custom
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
-from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_selected_bundle
+from openpilot.sunnypilot.models.carry_over import clear_pick
+from openpilot.sunnypilot.models.helpers import get_selected_bundle
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.ui_state import ui_state, device
 from openpilot.selfdrive.ui.sunnypilot.accelerator_link import (big_model_note, big_model_task, cancel_target,
@@ -349,7 +350,7 @@ class ModelsLayoutMici(NavScroller):
     self._pop_to_main()
 
   def _select_default(self, source):
-    ui_state.params.remove(ACTIVE_BUNDLE_KEYS[source])
+    clear_pick(ui_state.params, source)
     self._pop_to_main()
 
   def _confirm_clear_cache(self):

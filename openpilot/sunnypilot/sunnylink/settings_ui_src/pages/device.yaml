@@ -12,6 +12,8 @@ sections:
   - key: OffroadModeRequested
     widget: toggle
     title: 强制驻车模式
+    enablement:
+    - $ref: '#/macros/not_engaged'
   - key: DeviceBootMode
     widget: option
     title: 唤醒行为

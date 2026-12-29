@@ -517,3 +517,51 @@ class TestTiziUpstreamTests(OpenpilotTestCase):
       pushed[0]._callback(DialogResult.CONFIRM)
       assert params.get_bool("DoUninstall")
       params.remove("DoUninstall")
+
+  def test_the_torque_settings_open_with_the_steer_by_angle_switch(self, params, monkeypatch):
+    # at once, not from the next car start: CarParams is the last start's
+    from opendbc.car.mazda.values import V6_EPS_FW
+    from opendbc.car.structs import car
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    CP = car.CarParams.new_message(brand="mazda", steerControlType="angle", carFw=[{'ecu': 'eps', 'fwVersion': V6_EPS_FW}])
+    monkeypatch.setattr(ui_state, "CP", CP)
+    monkeypatch.setattr(ui_state, "started", False)
+    for key in ("EnforceTorqueControl", "NeuralNetworkLateralControl", "LateralJerkTorqueController"):
+      params.put_bool(key, False, block=True)
+    layout = SteeringLayout()
+    for angle in (True, False, True):
+      params.put_bool("MazdaEpsAngleMode", angle, block=True)
+      layout._update_state()
+      assert layout._torque_control_toggle.action_item.enabled is not angle
+      assert layout._nnlc_toggle.action_item.enabled is not angle
+
+  @parameterized.expand([
+    (100, 100, True),
+    (95, 100, False),     # left of the scissor
+    (2110, 100, False),   # past the screen's right edge, inside the scissor
+    (100, 1060, False),   # past the bottom
+  ], names=('x', 'y', 'drawn'))
+  def test_unit_label_is_only_rasterized_whole(self, monkeypatch, x, y, drawn):
+    """The unit label is copied off the screen once and cached: a clipped first draw would cache it blank."""
+    from types import SimpleNamespace
+
+    import raylib_nb as rl
+    from openpilot.selfdrive.ui.sunnypilot.onroad import developer_ui
+
+    class Rasterized(Exception):
+      pass
+
+    def screen():
+      raise Rasterized
+
+    monkeypatch.setattr(developer_ui, "measure_text_cached", lambda *a: rl.Vector2(60, 30))
+    monkeypatch.setattr(developer_ui, "gui_app", SimpleNamespace(width=2160, height=1080))
+    monkeypatch.setattr(developer_ui.rl, "cpu", SimpleNamespace(screen=screen))
+    clip = rl.Rectangle(100, 20, 2200, 1060)
+    if drawn:
+      with self.assertRaises(Rasterized):
+        developer_ui.load_text_texture(None, "km/h", 28, x, y, clip)
+    else:
+      assert developer_ui.load_text_texture(None, "km/h", 28, x, y, clip) is None

@@ -1185,6 +1185,8 @@ launch() {
     # with Jetlink on, draw nothing from its USB-C port from boot (docs/porting.md in jetlink)
     sudo -n bash jetlink/comma/jetlink-root.sh boot /data/params/d/JetlinkLink &
     agnos_init
+    # after agnos_init, the AGNOS updater needs NetworkManager. systemd-cat: errors go to the journal
+    until setsid -w systemd-cat -t networkd python3 "$DIR/openpilot/system/networkd.py" < /dev/null; do sleep 1; done &
     launch_stage "agnos_init done"
 
     # PYTHONPATH must be the SAME set as PY_PATH, not just $PWD.
