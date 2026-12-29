@@ -9,7 +9,6 @@ See the LICENSE.md file in the root directory for more details.
 
 import os
 
-import pytest
 from unittest import mock
 
 from opendbc.car.mazda.values import MazdaFlags
@@ -1046,9 +1045,9 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
     with mock.patch('openpilot.selfdrive.ui.sunnypilot.mici.layouts.models.ui_state.is_offroad', return_value=True):
       assert toggle.enabled
       self._tap(toggle)
-      # this fork keeps wi-fi in MODES (off/usb/ios/wi-fi), so iOS -> wi-fi is
-      # index 3, not the 3-mode upstream cycle that wrapped back to 0.
+      # the four-mode cycle: iOS (2) steps on to Wi-Fi (3)
       assert params.get(self.PARAM) == 3
+      assert toggle.get_value() == "wi-fi"
 
   def test_layout_hides_the_toggle_until_it_means_something(self, params):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import ModelsLayoutMici
@@ -1285,7 +1284,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     toggles.refresh()
     assert toggles._radar_mode_toggle.value == "disabled (default)"
 
-  @parameterized.expand([False, True], names=("engaged",))
+  @parameterized.expand([(False,), (True,)], names=("engaged",))
   def test_radar_mode_locks_while_engaged_and_cycles_onroad(self, params, monkeypatch, engaged):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
     from openpilot.selfdrive.ui.ui_state import ui_state

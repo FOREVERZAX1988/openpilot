@@ -51,11 +51,15 @@ class _Expanded:
       method_name = f"{name}_{index}" + (f"_{_to_safe_name(label)}" if label is not None else "")
 
       def test_method(test_case, current_case=case):
-        if self.names is None:
-          self.func(test_case, *current_case)
-        else:
+        if self.names is not None:
           values = dict(zip(self.names, current_case, strict=True))
           values.update({param: test_case._fixture(param) for param in params if param not in values})
+          self.func(test_case, **values)
+        else:
+          # cases fill only the parameters that are not fixtures injected by the test harness
+          values, values_iter = {}, iter(current_case)
+          for param in params:
+            values[param] = test_case._fixture(param) if test_case._is_fixture(param) else next(values_iter)
           self.func(test_case, **values)
 
       test_method.__name__ = method_name

@@ -19,6 +19,10 @@ def gui():
   global _GUI_APP
   if _GUI_APP is None:
     import atexit
+    # UI assertions are written against the English source strings; the device
+    # defaults to Simplified Chinese, so pin the test process to English.
+    from openpilot.system.ui.lib.multilang import multilang
+    multilang.change_language("en")
     import raylib_nb as rl
     rl.set_config_flags(rl.FLAG_WINDOW_HIDDEN)
     from openpilot.system.ui.lib.application import gui_app
@@ -40,30 +44,6 @@ def params(gui):
   # layout reading one of them fails in the test for a reason the device never sees.
   ui_state.update_params()
   return p
-
-
-def mazda_car(params, monkeypatch):
-  """Put a Mazda on file as the last start left it, with the car's longitudinal settings, and have the UI read
-  them as its params pass does. The module shares one params dir, so the settings are cleared after."""
-  from openpilot.selfdrive.ui.ui_state import ui_state
-  from openpilot.sunnypilot.selfdrive.car.tests.fakes import mazda_cp
-
-  keys = ("MazdaAlphaLong", "MazdaStockCruise", "MazdaRadarMode", "AlphaLongitudinalEnabled")
-
-  def put(settings=None, **car):
-    for key in keys:
-      params.remove(key)
-    for key, value in (settings or {}).items():
-      params.put(key, value, block=True)
-    # through monkeypatch, so what the params pass derives from the car is put back with it
-    for name in ("CP", "long_offer", "has_longitudinal_control"):
-      monkeypatch.setattr(ui_state, name, mazda_cp(**car) if name == "CP" else getattr(ui_state, name))
-    ui_state.update_long_offer()
-    return ui_state.CP
-
-  yield put
-  for key in keys:
-    params.remove(key)
 
 
 def wait_until(condition, timeout: float = 2.0):
@@ -146,3 +126,28 @@ def jetlink_status(**fields):
   base = {'enabled': False, 'mode': 'usb' if fields.get('enabled') else 'off', 'transport': 'USB', 'present': False,
           'port': None, 'ready': False, 'reason': None, 'progress': None, 'model': None, 'default_model': None}
   return Status(**{**base, **fields})
+
+
+def mazda_car(params, monkeypatch):
+  """Put a Mazda on file as the last start left it, with the car's longitudinal settings, and have
+  the UI read them as its params pass does. The module shares one params dir, so the settings are
+  cleared afterwards."""
+  from openpilot.selfdrive.ui.ui_state import ui_state
+  from openpilot.sunnypilot.selfdrive.car.tests.fakes import mazda_cp
+
+  keys = ("MazdaAlphaLong", "MazdaStockCruise", "MazdaRadarMode", "AlphaLongitudinalEnabled")
+
+  def put(settings=None, **car):
+    for key in keys:
+      params.remove(key)
+    for key, value in (settings or {}).items():
+      params.put(key, value, block=True)
+    # through monkeypatch, so what the params pass derives from the car is put back with it
+    for name in ("CP", "long_offer", "has_longitudinal_control"):
+      monkeypatch.setattr(ui_state, name, mazda_cp(**car) if name == "CP" else getattr(ui_state, name))
+    ui_state.update_long_offer()
+    return ui_state.CP
+
+  yield put
+  for key in keys:
+    params.remove(key)

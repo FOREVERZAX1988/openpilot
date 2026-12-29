@@ -63,6 +63,17 @@ class OpenpilotTestCase(unittest.TestCase):
     cache[name] = value
     return value
 
+  def _is_fixture(self, name):
+    """Would ``_fixture(name)`` resolve? Lets parameterized bind values around fixtures."""
+    if name in ("mocker", "monkeypatch", "subtests", "tmp_path", "capsys"):
+      return True
+    module = inspect.getmodule(type(self))
+    shared = getattr(type(self), "SHARED_FIXTURE_MODULES", None) or getattr(module, "SHARED_FIXTURE_MODULES", ())
+    candidates = [module, *(importlib.import_module(mod_name) for mod_name in shared)] if module or shared else []
+    # a fixture is a provider function; a plain module-level import or value with the
+    # same name as a test parameter is data, not a fixture
+    return any(inspect.isfunction(getattr(mod, name, None)) for mod in candidates)
+
   def _make_fixture(self, name):
     if name == "mocker":
       return Mocker(self.addCleanup)
