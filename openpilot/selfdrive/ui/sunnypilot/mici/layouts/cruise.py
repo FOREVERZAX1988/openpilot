@@ -54,22 +54,33 @@ FOLLOWING_PERSONALITY_LABELS = {
 FOLLOWING_PROFILE_DESCRIPTION = tr("Replaces the single following distance per personality with a speed-dependent profile.\n" +
                                    "The follow time is interpolated over speed, so the gap can be shorter in town and longer on the highway.")
 
-# Longitudinal MPC Tuning: (title, param, min, max, step, digits), values stored scaled x100.
+# Longitudinal MPC Tuning: (title, param, min, max, step, digits, description), values stored scaled x100.
 MPC_TUNING_PARAMS = [
-  (tr("comfort brake"), "LongitudinalMpcTuningComfortBrake", 150, 450, 5, 2),
-  (tr("stop distance"), "LongitudinalMpcTuningStopDistance", 200, 1200, 50, 1),
-  (tr("follow time - relaxed"), "LongitudinalMpcTuningTFollowRelaxed", 100, 250, 5, 2),
-  (tr("follow time - standard"), "LongitudinalMpcTuningTFollowStandard", 100, 220, 5, 2),
-  (tr("follow time - aggressive"), "LongitudinalMpcTuningTFollowAggressive", 80, 180, 5, 2),
-  (tr("distance cost"), "LongitudinalMpcTuningXEgoObstacleCost", 50, 600, 25, 2),
-  (tr("jerk cost"), "LongitudinalMpcTuningJEgoCost", 100, 1500, 50, 2),
-  (tr("acceleration change cost"), "LongitudinalMpcTuningAChangeCost", 5000, 60000, 500, 0),
-  (tr("danger zone cost"), "LongitudinalMpcTuningDangerZoneCost", 0, 50000, 500, 0),
-  (tr("lead danger factor"), "LongitudinalMpcTuningLeadDangerFactor", 25, 150, 5, 2),
+  (tr("comfort brake"), "LongitudinalMpcTuningComfortBrake", 150, 450, 5, 2,
+   tr("Braking deceleration treated as the comfort limit (m/s²).")),
+  (tr("stop distance"), "LongitudinalMpcTuningStopDistance", 200, 1200, 50, 1,
+   tr("Distance kept when stopping behind a lead (m).")),
+  (tr("follow time - relaxed"), "LongitudinalMpcTuningTFollowRelaxed", 100, 250, 5, 2,
+   tr("Time headway used by the relaxed personality (s).")),
+  (tr("follow time - standard"), "LongitudinalMpcTuningTFollowStandard", 100, 220, 5, 2,
+   tr("Time headway used by the standard personality (s).")),
+  (tr("follow time - aggressive"), "LongitudinalMpcTuningTFollowAggressive", 80, 180, 5, 2,
+   tr("Time headway used by the aggressive personality (s).")),
+  (tr("distance cost"), "LongitudinalMpcTuningXEgoObstacleCost", 50, 600, 25, 2,
+   tr("Cost on the distance between ego and the obstacle reference.")),
+  (tr("jerk cost"), "LongitudinalMpcTuningJEgoCost", 100, 1500, 50, 2,
+   tr("Cost on jerk, the rate of acceleration change.")),
+  (tr("acceleration change cost"), "LongitudinalMpcTuningAChangeCost", 5000, 60000, 500, 0,
+   tr("Cost on changing acceleration.")),
+  (tr("danger zone cost"), "LongitudinalMpcTuningDangerZoneCost", 0, 50000, 500, 0,
+   tr("Cost inside the danger zone around the lead.")),
+  (tr("lead danger factor"), "LongitudinalMpcTuningLeadDangerFactor", 25, 150, 5, 2,
+   tr("How strongly the lead's danger zone shapes the plan.")),
 ]
 # Three-channel jerk scaling per personality. 1.00 means "unchanged".
 MPC_TUNING_JERK_PARAMS = [
-  (tr("{} - {}").format(channel, tr(personality)), f"LongitudinalMpcTuning{personality}{key}", 25, 200, 5, 2)
+  (tr("{} - {}").format(channel, tr(personality)), f"LongitudinalMpcTuning{personality}{key}", 25, 200, 5, 2,
+   tr("Scales {} for the {} personality.\n100 leaves it unchanged.").format(tr(channel), tr(personality)))
   for personality in ("Aggressive", "Standard", "Relaxed")
   for key, channel in (("JerkAccel", tr("accel smoothness")), ("JerkSpeed", tr("speed smoothness")),
                        ("DangerBias", tr("safety gap bias")), ("JerkDanger", tr("danger smoothness")))
@@ -262,8 +273,9 @@ class CruiseLayoutMici(NavScroller):
     # Longitudinal MPC tuning: values are stored scaled x100, like the TICI panel.
     self._mpc_options = [
       BigParamOption(title, param, min_value=mn, max_value=mx, value_change_step=step,
-                     label_callback=_mpc_label(digits), picker_label_callback=lambda v, d=digits: f"{v / 100.0:.{d}f}")
-      for title, param, mn, mx, step, digits in MPC_TUNING_PARAMS + MPC_TUNING_JERK_PARAMS
+                     label_callback=_mpc_label(digits), picker_label_callback=lambda v, d=digits: f"{v / 100.0:.{d}f}",
+                     description=description)
+      for title, param, mn, mx, step, digits, description in MPC_TUNING_PARAMS + MPC_TUNING_JERK_PARAMS
     ]
     self._mpc_reset_btn = BigButtonSP(tr("reset to defaults"))
 

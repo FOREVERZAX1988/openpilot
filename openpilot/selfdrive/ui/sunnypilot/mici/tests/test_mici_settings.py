@@ -13,8 +13,6 @@ from unittest import mock
 
 from opendbc.car.mazda.values import MazdaFlags
 
-import pytest
-
 os.environ["BIG"] = "0"
 os.environ.setdefault("SCALE", "1")
 
@@ -1016,7 +1014,9 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
     with mock.patch('openpilot.selfdrive.ui.sunnypilot.mici.layouts.models.ui_state.is_offroad', return_value=True):
       assert toggle.enabled
       self._tap(toggle)
-      assert params.get(self.PARAM) == 0
+      # the four-mode cycle: iOS (2) steps on to Wi-Fi (3)
+      assert params.get(self.PARAM) == 3
+      assert toggle.get_value() == "wi-fi"
 
   def test_layout_hides_the_toggle_until_it_means_something(self, params):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import ModelsLayoutMici
@@ -1178,7 +1178,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     assert cruise._alpha_long._alpha_long_toggle.is_visible == alpha_visible
     assert cruise._alpha_long._set_speed_toggle.is_visible == assist_visible
 
-  @pytest.mark.parametrize(("car", "settings", "stock_cruise", "alpha", "radar", "active"), [
+  @parameterized.expand([
     # a radar race platform: longitudinal with no alpha switch, and the way back to the car's own cruise
     ({}, {}, True, False, False, None),
     # held on the alpha interface after the race failed here
@@ -1190,7 +1190,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     # a stock older EPS, and another brand: no longitudinal
     ({"long_capable": False}, {}, False, False, False, None),
     ({"brand": "toyota", "long_capable": False}, {}, False, False, False, None),
-  ])
+  ], names=("car", "settings", "stock_cruise", "alpha", "radar", "active"))
   def test_mazda_rows_follow_how_longitudinal_is_offered(self, params, mazda_car, monkeypatch, car, settings, stock_cruise, alpha, radar,
                                                          active):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
@@ -1253,7 +1253,7 @@ class TestAlphaLongitudinalPanelMici(OpenpilotTestCase):
     toggles.refresh()
     assert toggles._radar_mode_toggle.value == "disabled (default)"
 
-  @pytest.mark.parametrize("engaged", [False, True])
+  @parameterized.expand([(False,), (True,)], names=("engaged",))
   def test_radar_mode_locks_while_engaged_and_cycles_onroad(self, params, monkeypatch, engaged):
     from openpilot.selfdrive.ui.sunnypilot.mici.layouts.alpha_longitudinal import AlphaLongitudinalTogglesMici
     from openpilot.selfdrive.ui.ui_state import ui_state

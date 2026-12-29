@@ -63,6 +63,19 @@ class OpenpilotTestCase(unittest.TestCase):
     cache[name] = value
     return value
 
+  def _is_fixture(self, name):
+    """Would ``_fixture(name)`` resolve? Lets parameterized bind values around fixtures."""
+    if name in ("mocker", "monkeypatch", "subtests", "tmp_path", "capsys"):
+      return True
+    module = inspect.getmodule(type(self))
+    if module is not None and hasattr(module, name):
+      return True
+    shared = getattr(type(self), "SHARED_FIXTURE_MODULES", None) or getattr(module, "SHARED_FIXTURE_MODULES", ())
+    for mod_name in shared:
+      if hasattr(importlib.import_module(mod_name), name):
+        return True
+    return False
+
   def _make_fixture(self, name):
     if name == "mocker":
       return Mocker(self.addCleanup)
@@ -270,6 +283,10 @@ class MonkeyPatch:
     original = getattr(target, name, _MISSING)
     if original is _MISSING and raising:
       raise AttributeError(f"{target!r} has no attribute {name!r}")
+    # avoid class descriptors like staticmethod/classmethod being unwrapped by getattr and
+    # restored as plain functions (pytest does the same in its monkeypatch fixture)
+    if inspect.isclass(target):
+      original = target.__dict__.get(name, _MISSING)
     setattr(target, name, value)
     self._undo_stack.append(lambda: _restore_attr(target, name, original))
     self._add_cleanup(self.undo)

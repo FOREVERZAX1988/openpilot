@@ -313,19 +313,8 @@ class UIStateSP(UIStateZP):
     # ICBM has no toggle: the features that act through it can, wherever the car has it
     self.has_icbm = self.CP is not None and self.CP_SP is not None and icbm_applicable(self.CP, self.CP_SP)
 
-  def _enforce_usb_port(self) -> None:
-    """ADB and Jetlink both need the comma's USB port: the link on turns ADB off,
-    and the developer panels grey its toggle out. Here, not in the panels, so a
-    link set from sunnylink or the web panel counts too.
-
-    AGNOS's ADB gadget (g1) holds the device controller while AdbEnabled is set,
-    and jetlink-root.sh refuses to take the controller from it, so the link stays
-    "unavailable" until this lands. jetlink's owner retries the port every few
-    seconds, so clearing the param is enough. Over Wi-Fi the link leaves the port
-    alone, and ADB with it."""
-    self.adb_blocked = self.jetlink is not None and self.jetlink.enabled and self.jetlink.mode != "wifi"
-    if self.adb_blocked and self.params.get_bool("AdbEnabled"):
-      self.params.put_bool("AdbEnabled", False, block=True)
+  # _enforce_usb_port lives in UIStateZP: the link holds the port only when it is on
+  # and not over Wi-Fi (Status.holds_port), which the older enabled/mode check missed.
 
 
 def set_always_offroad(params: Params, enable: bool) -> None:
