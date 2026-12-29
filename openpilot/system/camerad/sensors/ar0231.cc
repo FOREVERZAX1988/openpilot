@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "system/camerad/sensors/sensor.h"
+#include <media/msm_camsensor_sdk.h>
 
 namespace {
 
@@ -26,7 +27,6 @@ AR0231::AR0231() {
   frame_height = 1208;
   frame_stride = (frame_width * 12 / 8) + 4;
   extra_height = AR0231_REGISTERS_HEIGHT + AR0231_STATS_HEIGHT;
-
   frame_offset = AR0231_REGISTERS_HEIGHT;
 
   start_reg_array.assign(std::begin(start_reg_array_ar0231), std::end(start_reg_array_ar0231));

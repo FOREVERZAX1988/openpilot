@@ -613,6 +613,11 @@ agnos_init() {
 
   local agnos_py="$DIR/openpilot/common/hardware/comma/agnos.py"
   local manifest="$DIR/openpilot/system/hardware/comma/agnos.json"
+  # comma three has its own bootloaders and AGNOS image; never flash the
+  # comma 3X/four manifest on it (upstream [TICI] Restore comma three support)
+  if grep -q "comma tici" /sys/firmware/devicetree/base/model 2>/dev/null; then
+    manifest="$DIR/openpilot/common/hardware/comma/agnos_tici.json"
+  fi
   if $agnos_py --verify $manifest; then
     sudo reboot
   fi

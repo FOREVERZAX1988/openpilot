@@ -4,13 +4,10 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
-
 import subprocess
 
 from openpilot.selfdrive.ui.layouts.settings.software import SoftwareLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
-from openpilot.common.hardware import HARDWARE
-from openpilot.sunnypilot.system.eps_flash.session import needs_its_backup
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.widgets import DialogResult
@@ -52,29 +49,12 @@ class SoftwareLayoutSP(SoftwareLayout):
     dialog = ConfirmDialog(tr("System reboot required for changes to take effect. Reboot now?"), tr("Reboot"), callback=self._handle_reboot)
     gui_app.push_widget(dialog)
 
-  def _on_uninstall(self):
-    # zoompilot: an uninstall wipes the comma, and with it the only stock backup of an EPS that runs our firmware
-    if not needs_its_backup():
-      super()._on_uninstall()
-      return
-
-    def confirmed(result):
-      if result == DialogResult.CONFIRM:
-        ui_state.params.put_bool("DoUninstall", True, block=True)
-    gui_app.push_widget(ConfirmDialog(tr("Restore the stock EPS firmware first, in Developer, EPS Firmware. Uninstalling deletes your EPS backup, "
-                                         + "and the EPS cannot go back to stock without it. Uninstall anyway?"),
-                                      tr("Uninstall"), callback=confirmed))
-
   def _on_select_branch(self):
     current_git_branch = ui_state.params.get("GitBranch") or ""
     branches_str = ui_state.params.get("UpdaterAvailableBranches") or ""
     branches = [b for b in branches_str.split(",") if b]
     current_target = ui_state.params.get("UpdaterTargetBranch") or ""
     top_level_branches = [current_git_branch, "release-mici", "release-tizi", "staging", "dev", "master"]
-
-    if HARDWARE.get_device_type() == "tici":
-      top_level_branches = ["release-tici", "staging-tici"]
-      branches = [b for b in branches if b.endswith("-tici")]
 
     top_level_nodes = [TreeNode(b, {'display_name': b}) for b in top_level_branches if b in branches]
     remaining_branches = [b for b in branches if b not in top_level_branches]
@@ -83,8 +63,8 @@ class SoftwareLayoutSP(SoftwareLayout):
 
     folders = [
       TreeFolder("", top_level_nodes),
-      TreeFolder(tr("Prebuilt Branches"), prebuilt_nodes),
-      TreeFolder(tr("Non-Prebuilt Branches"), non_prebuilt_nodes),
+      TreeFolder("Prebuilt Branches", prebuilt_nodes),
+      TreeFolder("Non-Prebuilt Branches", non_prebuilt_nodes),
     ]
 
     def _on_branch_selected(result):

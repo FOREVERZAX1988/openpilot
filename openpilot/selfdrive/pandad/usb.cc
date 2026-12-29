@@ -7,6 +7,11 @@
 
 #include "common/swaglog.h"
 
+// ms, TIMEOUT is 0 and libusb waits forever on 0. a hung panda has to end pandad, so pandad.py can reset it
+#define USB_CONTROL_TIMEOUT 5000
+#define USB_BULK_READ_TIMEOUT 100
+#define USB_BULK_WRITE_TIMEOUT 5
+
 static libusb_context *init_usb_ctx() {
   libusb_context *context = nullptr;
   int err = libusb_init(&context);
@@ -37,7 +42,7 @@ PandaUsbHandle::PandaUsbHandle(std::string serial) : PandaCommsHandle(serial) {
   for (size_t i = 0; i < num_devices; ++i) {
     libusb_device_descriptor desc;
     libusb_get_device_descriptor(dev_list[i], &desc);
-    if (desc.idVendor == 0x3801 && desc.idProduct == 0xddcc) {
+    if ((desc.idVendor == 0x3801 || desc.idVendor == 0xbbaa) && desc.idProduct == 0xddcc) {
       int ret = libusb_open(dev_list[i], &dev_handle);
       if (dev_handle == NULL || ret < 0) { goto fail; }
 
@@ -87,10 +92,12 @@ void PandaUsbHandle::cleanup() {
   if (dev_handle) {
     libusb_release_interface(dev_handle, 0);
     libusb_close(dev_handle);
+    dev_handle = NULL;
   }
 
   if (ctx) {
     libusb_exit(ctx);
+    ctx = NULL;
   }
 }
 
@@ -111,7 +118,7 @@ std::vector<std::string> PandaUsbHandle::list() {
     libusb_device *device = dev_list[i];
     libusb_device_descriptor desc;
     libusb_get_device_descriptor(device, &desc);
-    if (desc.idVendor == 0x3801 && desc.idProduct == 0xddcc) {
+    if ((desc.idVendor == 0x3801 || desc.idVendor == 0xbbaa) && desc.idProduct == 0xddcc) {
       libusb_device_handle *handle = NULL;
       int ret = libusb_open(device, &handle);
       if (ret < 0) { goto finish; }
@@ -134,7 +141,7 @@ finish:
 
 void PandaUsbHandle::handle_usb_issue(int err, const char func[]) {
   LOGE_100("usb error %d \"%s\" in %s", err, libusb_strerror((enum libusb_error)err), func);
-  if (err == LIBUSB_ERROR_NO_DEVICE) {
+  if (err == LIBUSB_ERROR_NO_DEVICE || err == LIBUSB_ERROR_TIMEOUT) {
     LOGE("lost connection");
     connected = false;
   }
@@ -151,7 +158,7 @@ int PandaUsbHandle::control_write(uint8_t bRequest, uint16_t wValue, uint16_t wI
 
   std::lock_guard lk(hw_lock);
   do {
-    err = libusb_control_transfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, NULL, 0, timeout);
+    err = libusb_control_transfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, NULL, 0, timeout ? timeout : USB_CONTROL_TIMEOUT);
     if (err < 0) handle_usb_issue(err, __func__);
   } while (err < 0 && connected);
 
@@ -168,7 +175,7 @@ int PandaUsbHandle::control_read(uint8_t bRequest, uint16_t wValue, uint16_t wIn
 
   std::lock_guard lk(hw_lock);
   do {
-    err = libusb_control_transfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, data, wLength, timeout);
+    err = libusb_control_transfer(dev_handle, bmRequestType, bRequest, wValue, wIndex, data, wLength, timeout ? timeout : USB_CONTROL_TIMEOUT);
     if (err < 0) handle_usb_issue(err, __func__);
   } while (err < 0 && connected);
 
@@ -187,7 +194,7 @@ int PandaUsbHandle::bulk_write(unsigned char endpoint, unsigned char* data, int 
   do {
     // Try sending can messages. If the receive buffer on the panda is full it will NAK
     // and libusb will try again. After 5ms, it will time out. We will drop the messages.
-    err = libusb_bulk_transfer(dev_handle, endpoint, data, length, &transferred, timeout);
+    err = libusb_bulk_transfer(dev_handle, endpoint, data, length, &transferred, timeout ? timeout : USB_BULK_WRITE_TIMEOUT);
 
     if (err == LIBUSB_ERROR_TIMEOUT) {
       LOGW("Transmit buffer full");
@@ -211,7 +218,7 @@ int PandaUsbHandle::bulk_read(unsigned char endpoint, unsigned char* data, int l
   std::lock_guard lk(hw_lock);
 
   do {
-    err = libusb_bulk_transfer(dev_handle, endpoint, data, length, &transferred, timeout);
+    err = libusb_bulk_transfer(dev_handle, endpoint, data, length, &transferred, timeout ? timeout : USB_BULK_READ_TIMEOUT);
 
     if (err == LIBUSB_ERROR_TIMEOUT) {
       break; // timeout is okay to exit, recv still happened

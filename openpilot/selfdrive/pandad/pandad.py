@@ -9,11 +9,13 @@ import itertools
 import subprocess
 from pathlib import Path
 
-from panda import Panda, PandaDFU, PandaProtocolMismatch, FW_PATH
+from panda import Panda, PandaDFU, PandaProtocolMismatch, McuType, FW_PATH
 from panda.python.spi import STBootloaderSPIHandle, PandaSpiException
 from openpilot.common.basedir import BASEDIR
+from openpilot.common.gpio import gpio_set
 from openpilot.common.params import Params
 from openpilot.common.hardware import HARDWARE
+from openpilot.common.hardware.comma.pins import GPIO
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.pandad.rivian_long_flasher import flash_rivian_long
@@ -241,8 +243,30 @@ def recover_panda_via_dfu(panda_serial: str) -> None:
     finally:
       dfu.close()
 
+def is_untyped_tici_bootstub(panda: Panda) -> bool:
+  # the first comma three bootstubs don't report a type
+  return HARDWARE.get_device_type() == "tici" and panda.get_type() not in Panda.SUPPORTED_DEVICES and panda.get_mcu_type() == McuType.F4
+
+
+def reset_tici_usb_hub_if_missing() -> bool:
+  """Upstream [TICI] pandad fix: the comma three's panda and modem sit behind
+  the USB hub at 1-1. If the hub disappears, toggle HUB_RST_N so the internal
+  panda can enumerate again. Returns True when a reset was performed."""
+  if HARDWARE.get_device_type() != "tici" or os.path.exists("/sys/bus/usb/devices/1-1"):
+    return False
+  cloudlog.warning("USB hub not found, resetting it")
+  gpio_set(GPIO.HUB_RST_N, False)
+  time.sleep(0.2)
+  gpio_set(GPIO.HUB_RST_N, True)
+  return True
+
+
 def flash_panda(panda_serial: str):
   panda = Panda(panda_serial)
+
+  if is_untyped_tici_bootstub(panda):
+    HARDWARE.recover_internal_panda()
+    panda.recover(reset=False)
 
   # skip flashing if the detected panda is not supported
   if panda.get_type() not in Panda.SUPPORTED_DEVICES:
@@ -259,7 +283,7 @@ def flash_panda(panda_serial: str):
     panda.close()
     return
 
-  internal_panda = panda.is_internal() or _panda_hub_is_internal(panda_serial) is True
+  internal_panda = panda.is_internal() or _panda_hub_is_internal(panda_serial) is True or is_untyped_tici_bootstub(panda)
 
   panda_version = "bootstub" if panda.bootstub else panda.get_version()
   panda_signature = b"" if panda.bootstub else panda.get_signature()
@@ -367,7 +391,7 @@ def check_panda_support(panda_serials: list[str], use_red_panda: bool = False) -
           external_serial = serial
       if red_serial is None and hw_type == Panda.HW_TYPE_RED_PANDA:
         red_serial = serial
-      if internal_serial is None and (panda.is_internal() or topology_internal is True):
+      if internal_serial is None and (panda.is_internal() or topology_internal is True or is_untyped_tici_bootstub(panda)):
         internal_serial = serial
       if fallback_serial is None and is_can_panda:
         fallback_serial = serial
@@ -495,6 +519,7 @@ def main() -> None:
                 break
         if not panda_serials:
           cloudlog.info("No pandas found, resetting internal panda")
+          reset_tici_usb_hub_if_missing()
           HARDWARE.reset_internal_panda()
           # the internal panda takes a few seconds to boot its app after a
           # reset; wait for it to come back in normal (non-bootstub) mode

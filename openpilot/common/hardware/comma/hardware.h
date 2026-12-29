@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdlib>
 #include <cassert>
 #include <map>
 #include <string>
@@ -14,13 +13,6 @@ public:
   static std::string get_name() {
     static const std::string name = []() {
       std::string model = util::read_file("/sys/firmware/devicetree/base/model");
-      // fajita/OnePlus 6T: the devicetree model is the Qualcomm board string,
-      // not "comma <name>". Map non-comma AGNOS boards to tici so the
-      // device_map lookup succeeds instead of tripping the assert and
-      // aborting loggerd at init.
-      if (model.find("comma ") != 0) {
-        return std::string("tici");
-      }
       return util::strip(model.substr(std::string("comma ").size()));
     }();
     return name;
@@ -37,31 +29,9 @@ public:
     return it->second;
   }
 
-  static int get_voltage() { return std::atoi(util::read_file("/sys/class/hwmon/hwmon1/in1_input").c_str()); }
-  static int get_current() { return std::atoi(util::read_file("/sys/class/hwmon/hwmon1/curr1_input").c_str()); }
-
-  static std::string get_serial() {
-    static std::string serial("");
-    if (serial.empty()) {
-      std::ifstream stream("/proc/cmdline");
-      std::string cmdline;
-      std::getline(stream, cmdline);
-
-      auto start = cmdline.find("serialno=");
-      if (start == std::string::npos) {
-        serial = "cccccc";
-      } else {
-        auto end = cmdline.find(" ", start + 9);
-        serial = cmdline.substr(start + 9, end - start - 9);
-      }
-    }
-    return serial;
-  }
-
   static void set_ir_power(int percent) {
     auto device = get_device_type();
-    if (device == cereal::InitData::DeviceType::TICI ||
-        device == cereal::InitData::DeviceType::TIZI) {
+    if (device == cereal::InitData::DeviceType::TICI || device == cereal::InitData::DeviceType::TIZI) {
       return;
     }
 

@@ -1,3 +1,8 @@
+sunnypilot Version 2027.001.000 (2027-xx-xx)
+========================
+* What's Changed (sunnypilot/sunnypilot)
+  * [TICI] Restore comma three support by @nyaasen in https://github.com/sunnypilot/sunnypilot/pull/2222
+
 zoompilot v2026.12.24
 =====================
 * Mazda longitudinal is now the default

@@ -12,10 +12,14 @@ from openpilot.system.updated.updated import Updater
 
 
 MIGRATION_CASES = [
-    ("tici", "staging-c3-new", "staging-tici"),
-    ("tici", "dev-c3-new", "staging-tici"),
-    ("tici", "master", "master-tici"),
-    ("tici", "master-dev-c3-new", "master-tici"),
+    ("tici", "staging-tici", "staging"),
+    ("tici", "staging-c3-new", "staging"),
+    ("tici", "staging-c3", "staging"),
+    ("tici", "dev-c3-new", "dev"),
+    ("tici", "dev-c3", "dev"),
+    ("tici", "master-tici", "master"),
+    ("tici", "master-dev-c3-new", "master-dev"),
+    ("tici", "master-dev-c3", "master-dev"),
     ("tizi", "staging-c3-new", "staging"),
     ("tizi", "dev-c3-new", "dev"),
     ("tizi", "master-dev-c3-new", "master-dev"),
@@ -96,12 +100,12 @@ class TestBranchMigrationWithoutTheMigratedBranch(OpenpilotTestCase):
     params.remove("UpdaterTargetBranch")
 
     mocker.patch("openpilot.system.updated.updated.HARDWARE.get_device_type", return_value="tici")
-    mocker.patch.object(Updater, "get_branch", return_value="master")
+    mocker.patch.object(Updater, "get_branch", return_value="staging-c3-new")
 
     updater = Updater()
-    updater.branches["master"] = "b" * 40
-    updater.branches["master-tici"] = "a" * 40
-    assert updater.target_branch == "master-tici"
+    updater.branches["staging-c3-new"] = "b" * 40
+    updater.branches["staging"] = "a" * 40
+    assert updater.target_branch == "staging"
 
   def test_the_requested_branch_is_kept_in_the_param(self, mocker):
     """The param records what was asked for, not the migrated name.
@@ -110,13 +114,13 @@ class TestBranchMigrationWithoutTheMigratedBranch(OpenpilotTestCase):
     remote may not have, and it could never recover on its own.
     """
     params = Params()
-    params.put("UpdaterTargetBranch", "master", block=True)
+    params.put("UpdaterTargetBranch", "master-tici", block=True)
 
     mocker.patch("openpilot.system.updated.updated.HARDWARE.get_device_type", return_value="tici")
 
     try:
       updater = Updater()
       updater.branches["master"] = "b" * 40
-      assert updater.requested_branch == "master"
+      assert updater.requested_branch == "master-tici"
     finally:
       params.remove("UpdaterTargetBranch")

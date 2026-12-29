@@ -495,7 +495,10 @@ def finalize_update() -> None:
 
 
 def handle_agnos_update() -> None:
-  from openpilot.common.hardware.comma.agnos import default_agnos_manifest_path, flash_agnos_update, get_target_slot_number
+  from openpilot.common.hardware.comma.agnos import (
+    AGNOS_TICI_MANIFEST_FILE, default_agnos_manifest_path,
+    flash_agnos_update, get_target_slot_number,
+  )
 
   cur_version = HARDWARE.get_os_version()
   updated_version = run(["bash", "-c", r"unset AGNOS_VERSION && source launch_env.sh && \
@@ -510,7 +513,12 @@ def handle_agnos_update() -> None:
 
   cloudlog.info(f"Beginning background installation for AGNOS {updated_version}")
 
-  manifest_path = default_agnos_manifest_path(OVERLAY_MERGED)
+  if HARDWARE.get_device_type() == "tici":
+    manifest_path = os.path.join(OVERLAY_MERGED, AGNOS_TICI_MANIFEST_FILE)
+    if not os.path.isfile(manifest_path):  # releases before the openpilot/ move
+      manifest_path = os.path.join(OVERLAY_MERGED, "system/hardware/tici/agnos.json")
+  else:
+    manifest_path = default_agnos_manifest_path(OVERLAY_MERGED)
   target_slot_number = get_target_slot_number()
   flash_agnos_update(manifest_path, target_slot_number, cloudlog)
 

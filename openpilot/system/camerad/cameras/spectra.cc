@@ -13,6 +13,7 @@
 #include "media/cam_isp_ife.h"
 #include "media/cam_sync.h"
 
+#include "common/hardware/hw.h"
 #include "common/params.h"
 #include "common/util.h"
 #include "common/swaglog.h"
@@ -1068,6 +1069,8 @@ bool SpectraCamera::openSensor() {
     return (sensors_init() == 0);
   };
 
+  const bool is_tici = Hardware::get_device_type() == cereal::InitData::DeviceType::TICI;
+
   // Figure out which sensor we have.
   //
   // A sensor that survives a failed probe of another driver (the kernel CAM
@@ -1088,10 +1091,10 @@ bool SpectraCamera::openSensor() {
   bool used_cache = false;
   bool probe_poisoned = false;
 
-  auto sensor_from_name = [](const std::string &name) -> SensorInfo * {
+  auto sensor_from_name = [is_tici](const std::string &name) -> SensorInfo * {
     if (name == "OX03C10") return new OX03C10;
     if (name == "OS04C10") return new OS04C10;
-    if (name == "AR0231") return new AR0231;
+    if (is_tici && name == "AR0231") return new AR0231;
     return nullptr;
   };
 
@@ -1136,7 +1139,8 @@ bool SpectraCamera::openSensor() {
     std::string found;
     for (SensorInfo *s : {static_cast<SensorInfo *>(new OS04C10),
                           static_cast<SensorInfo *>(new OX03C10),
-                          static_cast<SensorInfo *>(new AR0231)}) {
+                          is_tici ? static_cast<SensorInfo *>(new AR0231) : nullptr}) {
+      if (s == nullptr) continue;
       // name comes from the enum the driver stamped on itself -- no RTTI needed
       auto actual = [](SensorInfo *s2) -> std::string {
         switch (s2->image_sensor) {
