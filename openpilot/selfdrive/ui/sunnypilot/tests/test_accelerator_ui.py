@@ -366,7 +366,7 @@ class TestTiciModelsPanel(UITest):
     # a kernel without the CC pin in sysfs claims nothing rather than an empty port
     with jetlink(port=None):
       layout._refresh_accelerator_items()
-      assert layout.accelerator_link_item.description.endswith("Turns off ADB.")
+      assert "Turns off ADB on USB and iOS." in layout.accelerator_link_item.description
 
   def test_the_status_names_the_transport(self):
     # the setting names the host: USB for a Jetson, a Linux PC or a Mac, iOS for
@@ -391,7 +391,7 @@ class TestTiciModelsPanel(UITest):
         assert link_mode() == mode
       assert len(action.buttons) == 4
       # Wi-Fi is a button of its own, not an SSH-only setting
-      assert action.buttons[3] == "Wi-Fi"
+      assert action.buttons[3]() == "Wi-Fi"
 
   def test_wifi_names_the_hotspot_or_asks_for_it(self):
     from openpilot.selfdrive.ui.sunnypilot.accelerator_link import link_mode, link_status

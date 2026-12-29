@@ -79,7 +79,10 @@ class OpenpilotTestCase(unittest.TestCase):
     if fixture is None:
       # ported conftest fixtures: a test module may declare SHARED_FIXTURE_MODULES
       # naming the helper modules that carry fixtures it uses across files
-      for mod_name in type(self).SHARED_FIXTURE_MODULES:
+      shared = getattr(type(self), "SHARED_FIXTURE_MODULES", None) or getattr(
+        inspect.getmodule(type(self)), "SHARED_FIXTURE_MODULES", ()
+      )
+      for mod_name in shared:
         import importlib
         fixture = getattr(importlib.import_module(mod_name), name, None)
         if fixture is not None:

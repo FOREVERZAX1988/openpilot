@@ -324,10 +324,13 @@ class TestManagerStartsADeadOwnerAgain(OpenpilotTestCase):
     def make(**kwargs):
       made.append(FakeProc(**kwargs))
       return made[-1]
-    patches = [mock.patch.object(process, 'Process', side_effect=make), mock.patch.object(proc, 'proc', None),
+    patches = [mock.patch.object(process, 'Process', side_effect=make),
+               mock.patch.object(proc, 'process_factory', side_effect=make),
+               mock.patch.object(proc, 'proc', None),
                mock.patch.object(proc, 'shutting_down', False),
                mock.patch.object(proc, 'should_run', lambda started, params, CP: should_run),
                mock.patch.object(proc, 'now', lambda: self.clock), mock.patch.object(proc, 'started_at', 0.0),
+               mock.patch.object(process, 'time', mock.Mock(monotonic=lambda: self.clock)),
                mock.patch.object(proc, 'backoff', 0.0), mock.patch.object(proc, 'next_start', 0.0)]
     for patch in patches:
       patch.start()
