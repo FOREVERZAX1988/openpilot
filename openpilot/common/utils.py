@@ -240,7 +240,7 @@ def retry(attempts=3, delay=1.0, ignore_failure=False):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
       last_exc: Exception | None = None
-      for _ in range(attempts):
+      for i in range(attempts):
         try:
           return func(*args, **kwargs)
         except Exception as e:
