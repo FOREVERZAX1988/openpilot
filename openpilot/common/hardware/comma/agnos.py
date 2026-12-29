@@ -309,22 +309,34 @@ def flash_partition(target_slot_number: int, partition: dict, cloudlog, standalo
 
 
 def is_tici() -> bool:
-  with open("/sys/firmware/devicetree/base/model") as f:
-    return "comma tici" in f.read()
+  try:
+    with open("/sys/firmware/devicetree/base/model") as f:
+      return "comma tici" in f.read()
+  except OSError:
+    return False
 
 
-def _allowed_tici_bootloaders() -> dict[str, set[str]]:
+def _allowed_tici_bootloaders(manifest_path=None) -> dict[str, set[str]]:
   allowed = {name: {digest.lower()} for name, digest in TICI_BOOTLOADERS.items()}
   # Our fork builds its own comma three AGNOS images on cnb.cool with a slightly
   # different xbl/xbl_config pair; accept those from agnos_tici.json as well,
   # while still rejecting comma 3X/four bootloaders from the stock agnos.json.
-  try:
-    with open(agnos_tici_manifest_path()) as f:
-      for p in json.load(f):
-        if p.get('name') in allowed and p.get('hash_raw'):
-          allowed[p['name']].add(p['hash_raw'].lower())
-  except (OSError, json.JSONDecodeError, KeyError):
-    pass
+  # Prefer the manifest next to the one being verified (the pending overlay when
+  # OTA installs a new AGNOS), so a future image with new bootloaders is not
+  # rejected by the currently running tree's allowlist.
+  candidates = []
+  if manifest_path:
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(manifest_path)), "agnos_tici.json"))
+  candidates.append(agnos_tici_manifest_path())
+  for path in candidates:
+    try:
+      with open(path) as f:
+        for p in json.load(f):
+          if p.get('name') in allowed and p.get('hash_raw'):
+            allowed[p['name']].add(p['hash_raw'].lower())
+      break
+    except (OSError, json.JSONDecodeError, KeyError):
+      continue
   return allowed
 
 
@@ -334,7 +346,7 @@ def load_manifest(manifest_path: str) -> list[dict]:
 
   # the comma three has different bootloaders, the ones for the comma 3X and four brick it
   if is_tici():
-    allowed = _allowed_tici_bootloaders()
+    allowed = _allowed_tici_bootloaders(manifest_path)
     extra = {p['name'] for p in update
              if p['name'] not in TICI_PARTITIONS and p['hash_raw'].lower() not in allowed.get(p['name'], set())}
     if extra:

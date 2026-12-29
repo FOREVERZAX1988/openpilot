@@ -50,9 +50,6 @@ OFFROAD_ALERT_TEMPLATES = {
   "Offroad_ExcessiveActuation": tr_noop(
     "Excessive %1 actuation detected on your last drive. Please contact support at https://comma.ai/support and share your device's Dongle ID for troubleshooting."  # noqa: E501
   ),
-  "Offroad_TiciSupport": tr_noop(
-    "<b>Unsupported branch detected</b> - The current version of <b><u>%1</u></b> branch is no longer supported on the comma three. Please go to <b>[Device > Software]</b> and install a supported branch with <b><u>-tici</u></b> in the branch name for the comma three."  # noqa: E501
-  ),
 }
 
 _OFFROAD_EXTRA_LONGITUDINAL = tr_noop("longitudinal")

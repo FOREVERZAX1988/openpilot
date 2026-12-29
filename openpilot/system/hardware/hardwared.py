@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import fcntl
+import glob
 import os
 import queue
 import struct
@@ -8,14 +9,17 @@ import sys
 import threading
 import time
 from collections import OrderedDict, namedtuple
+from pathlib import Path
 
 import openpilot.cereal.messaging as messaging
 from openpilot.cereal import log
 from openpilot.cereal.services import SERVICE_LIST
 from openpilot.common.utils import strip_deprecated_keys
 from openpilot.common.filter_simple import FirstOrderFilter
+from openpilot.sunnypilot.common.ignition import get_ignition_state
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_HW
+from openpilot.sunnypilot.system.eps_flash.page import eps_page_holds as eps_page_holds, offroad_page_holds
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
 from openpilot.common.hardware import HARDWARE, COMMA_HARDWARE
 from openpilot.common.basedir import BASEDIR
@@ -26,6 +30,7 @@ from openpilot.system.loggerd.config import get_available_percent
 from openpilot.common.swaglog import cloudlog
 from openpilot.sunnypilot.system.statsd import statlog
 from openpilot.system.hardware.power_monitoring import PowerMonitoring
+from openpilot.sunnypilot.system.hardware.hardwared_ext import HardwaredExt
 from openpilot.system.hardware.fan_controller import FanController
 from openpilot.system.hardware.chestnut.monitoring import chestnut_state_thread
 from openpilot.system.hardware.chestnut.status import ChestnutStatus
@@ -119,6 +124,24 @@ def set_offroad_alert_if_changed(offroad_alert: str, show_alert: bool, extra_tex
   prev_offroad_states[offroad_alert] = (show_alert, extra_text)
   set_offroad_alert(offroad_alert, show_alert, extra_text)
 
+def _find_touch_event() -> str | None:
+  # C3 exposes fts_ts through a by-path symlink; fajita has no by-path links at
+  # all and names its Synaptics panel "synaptics,s3320". Resolve by sysfs name
+  # instead of hardcoding the C3 i2c address.
+  candidates = sorted(glob.glob("/dev/input/event*"))
+  for path in candidates:
+    name_file = Path("/sys/class/input") / Path(path).name / "device" / "name"
+    try:
+      name = name_file.read_text().strip().lower()
+    except OSError:
+      continue
+    if any(token in name for token in ("touch", "fts_ts", "synaptics", "s3320")):
+      return path
+  # Fallback for C3, where the by-path symlink may be the only stable handle.
+  c3_path = "/dev/input/by-path/platform-894000.i2c-event"
+  return c3_path if os.path.exists(c3_path) else None
+
+
 def touch_thread(end_event):
   count = 0
 
@@ -128,7 +151,26 @@ def touch_thread(end_event):
   event_size = struct.calcsize(event_format)
   event_frame = []
 
-  with open("/dev/input/by-path/platform-894000.i2c-event", "rb") as event_file:
+  # a comma three without a display has no fts_ts event node, and the boot.sh
+  # symlink may not exist yet when this thread starts. Retrying keeps this
+  # thread alive - a dead thread makes main() exit, manager restart-loops
+  # hardwared every ~2 s, and the constant sm.frame reset pins
+  # not_onroad_cycle to false, permanently blocking entering onroad.
+  event_file = None
+  while event_file is None and not end_event.is_set():
+    try:
+      touch_path = _find_touch_event()
+      if touch_path is None:
+        time.sleep(1)
+        continue
+      event_file = open(touch_path, "rb")
+    except OSError:
+      cloudlog.exception("touch event node unavailable, retrying")
+      time.sleep(1)
+  if event_file is None:
+    return
+
+  with event_file:
     fcntl.fcntl(event_file, fcntl.F_SETFL, os.O_NONBLOCK)
     while not end_event.is_set():
       if (count % int(1. / DT_HW)) == 0:
@@ -235,10 +277,12 @@ def hardware_thread(end_event, hw_queue) -> None:
   in_car = False
   engaged_prev = False
   pwrsave = False
+  runner_voltage_prev: bool | None = None
   network_metered_prev: bool | None = None
   offroad_cycle_count = 0
 
   params = Params()
+  ext = HardwaredExt(params)
   power_monitor = PowerMonitoring()
 
   uptime_offroad: float = params.get("UptimeOffroad", return_default=True)
@@ -253,8 +297,11 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
 
+  # upstream [TICI] Restore comma three support: warn on NVMe-less C3
   if COMMA_HARDWARE and HARDWARE.get_device_type() == "tici" and not os.path.isfile("/persist/comma/living-in-the-moment"):
-    set_offroad_alert_if_changed("Offroad_StorageMissing", not os.path.ismount("/data/media"))
+    # fork mounts the NVMe at /data/media/0/realdata; also accept upstream's /data/media mount
+    nvme_mounted = any(os.path.ismount(p) for p in ("/data/media", "/data/media/0/realdata"))
+    set_offroad_alert_if_changed("Offroad_StorageMissing", not nvme_mounted)
 
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)
@@ -262,16 +309,16 @@ def hardware_thread(end_event, hw_queue) -> None:
     pandaStates = sm['pandaStates']
     peripheralState = sm['peripheralState']
 
-    # handle requests to cycle system started state
-    if params.get_bool("OnroadCycleRequested"):
-      params.put_bool("OnroadCycleRequested", False, block=True)
+    # handle requests to cycle system started state; the EPS firmware page holds offroad once its hand-back is done
+    eps_page = offroad_page_holds(params, time.monotonic())
+    if ext.update(started_ts is not None, onroad_conditions["ignition"], eps_page):
       offroad_cycle_count = sm.frame
     onroad_conditions["not_onroad_cycle"] = (sm.frame - offroad_cycle_count) >= ONROAD_CYCLE_TIME * SERVICE_LIST['pandaStates'].frequency
 
     if sm.updated['pandaStates'] and len(pandaStates) > 0:
 
       # Set ignition based on any panda connected
-      onroad_conditions["ignition"] = any(ps.ignitionLine or ps.ignitionCan for ps in pandaStates if ps.pandaType != log.PandaState.PandaType.unknown)
+      onroad_conditions["ignition"] = get_ignition_state(pandaStates)
 
       pandaState = pandaStates[0]
 
@@ -317,6 +364,21 @@ def hardware_thread(end_event, hw_queue) -> None:
 
     msg.deviceState.screenBrightnessPercent = HARDWARE.get_screen_brightness()
 
+    # fajita (OnePlus 6T): the device runs on a real battery the UI should
+    # reflect; C3/C3X are externally powered and have no battery node, so
+    # leave the fields at defaults there. Units follow the upstream tici
+    # thermald convention: voltage mV, current mA, temp in Celsius. The
+    # fields live in the deprecated group (deviceState.deprecated.*).
+    if os.path.isdir("/sys/class/power_supply/battery"):
+      try:
+        ps_base = "/sys/class/power_supply/battery"
+        msg.deviceState.deprecated.batteryPercent = int(Path(f"{ps_base}/capacity").read_text().strip())
+        msg.deviceState.deprecated.batteryVoltage = int(float(Path(f"{ps_base}/voltage_now").read_text().strip()) / 1e3)  # uV -> mV
+        msg.deviceState.deprecated.batteryCurrent = int(float(Path(f"{ps_base}/current_now").read_text().strip()) / 1e3)  # uA -> mA
+        msg.deviceState.deprecated.batteryTempC = float(Path(f"{ps_base}/temp").read_text().strip()) / 10.                # tenths -> C
+      except (OSError, ValueError):
+        cloudlog.exception("hardwared: failed to read battery state")
+
     set_usb_state(msg.deviceState, last_hw_state.usb_state)
     chestnut.update(started_ts is None, last_hw_state.usb_state)
     chestnut_state = sm["chestnutState"]
@@ -324,6 +386,7 @@ def hardware_thread(end_event, hw_queue) -> None:
     chestnut_status.update(started_ts is None or not onroad_conditions["ignition"], branch, last_hw_state.usb_state, chestnut.failed,
                            params.get_bool("ChestnutLoading"), params.get("ChestnutActive"),
                            chestnut_state if chestnut_valid else None, set_offroad_alert_if_changed)
+    ext.alerts(set_offroad_alert_if_changed, msg.deviceState)
     # this subset is only used for offroad
     temp_sources = [
       msg.deviceState.memoryTempC,
@@ -357,6 +420,7 @@ def hardware_thread(end_event, hw_queue) -> None:
     startup_conditions["up_to_date"] = params.get("Offroad_ConnectivityNeeded") is None or params.get_bool("DisableUpdates") or params.get_bool("SnoozeUpdate")
     startup_conditions["no_excessive_actuation"] = params.get("Offroad_ExcessiveActuation") is None
     startup_conditions["not_uninstalling"] = not params.get_bool("DoUninstall")
+    startup_conditions["not_powering_off"] = not ext.powering_off
     startup_conditions["accepted_terms"] = params.get("HasAcceptedTerms") == terms_version
     startup_conditions["accepted_terms_sp"] = params.get("HasAcceptedTermsSP") == terms_version_sp
 
@@ -370,6 +434,14 @@ def hardware_thread(end_event, hw_queue) -> None:
     startup_conditions["device_temp_engageable"] = thermal_status < ThermalStatus.overheated
 
     startup_conditions["not_flashing_chestnut"] = not chestnut.flashing
+    startup_conditions["not_flashing_eps"] = not params.get_bool("EpsFlashSession")
+    # the parked radar race test has the panda in Mazda's probe mode (pandad.cc, RaceProbeSession)
+    startup_conditions["not_probing_race"] = not params.get_bool("RaceProbeSession")
+    # the EPS firmware page holds the device offroad while it is on screen (its heartbeat, at most 3 s old)
+    # also an onroad condition: opened while parked onroad, the page takes the device offroad like Force Offroad
+    # (startup conditions are only read before the start)
+    startup_conditions["not_on_eps_page"] = not ext.eps_page_held
+    onroad_conditions["not_on_eps_page"] = not ext.eps_page_held
 
     # user-forced status
     offroad_mode = params.get_bool("OffroadMode")
@@ -434,6 +506,13 @@ def hardware_thread(end_event, hw_queue) -> None:
     # Offroad power monitoring
     voltage = None if peripheralState.pandaType == log.PandaState.PandaType.unknown else peripheralState.voltage
 
+    # zoompilot: the GitHub runner takes jobs only on desk power. 9V is the buffer between desk use, which
+    # rarely exceeds 5V, and car use. Written on change only, so the 2 Hz loop holds no params lock
+    runner_voltage = bool(voltage is not None and voltage > 9000)
+    if runner_voltage != runner_voltage_prev:
+      params.put_bool("GithubRunnerSufficientVoltage", runner_voltage)
+      runner_voltage_prev = runner_voltage
+
     power_monitor.calculate(voltage, onroad_conditions["ignition"])
     msg.deviceState.offroadPowerUsageUwh = power_monitor.get_power_used()
     msg.deviceState.carBatteryCapacityUwh = max(0, power_monitor.get_car_battery_capacity())
@@ -446,8 +525,7 @@ def hardware_thread(end_event, hw_queue) -> None:
     msg.deviceState.somPowerDrawW = som_power_draw
 
     # Check if we need to shut down
-    if power_monitor.should_shutdown(onroad_conditions["ignition"], in_car, off_ts, started_seen):
-      cloudlog.warning(f"shutting device down, offroad since {off_ts}")
+    if ext.shutdown_ready(power_monitor.should_shutdown(onroad_conditions["ignition"], in_car, off_ts, started_seen), off_ts):
       params.put_bool("DoShutdown", True, block=True)
 
     msg.deviceState.started = started_ts is not None and not offroad_mode
@@ -512,6 +590,17 @@ def hardware_thread(end_event, hw_queue) -> None:
     if (count % int(60. / DT_HW)) == 0:
       params.put("UptimeOffroad", uptime_offroad, block=True)
       params.put("UptimeOnroad", uptime_onroad, block=True)
+
+    # Headless (WebuiHeadlessMode="on"): manager stops the native ui, which is
+    # otherwise the only writer of panel brightness, so the panel would sit at
+    # its last brightness showing a dead frame. Blank the backlight instead —
+    # brightness only, never bl_power=4 (powering the DSI panel controller off
+    # breaks touch on some C3 units until reboot; see comma set_display_power).
+    # Re-check every second so a ui killed just after its last brightness
+    # write, or racing a mode switch, still ends up blanked.
+    if (count % int(1. / DT_HW)) == 0:
+      if (params.get("WebuiHeadlessMode") or "auto") == "on" and HARDWARE.get_screen_brightness() != 0:
+        HARDWARE.set_screen_brightness(0)
 
     count += 1
     should_start_prev = should_start

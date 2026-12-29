@@ -3208,6 +3208,10 @@ msgstr "东北"
 msgid "NO"
 msgstr "无"
 
+#: openpilot\selfdrive\ui\widgets\offroad_alerts.py
+msgid "NVMe drive not mounted."
+msgstr "NVMe 固态硬盘未挂载。"
+
 #: openpilot\selfdrive\ui\sunnypilot\onroad\developer_ui\elements.py
 msgid "NW"
 msgstr "西北"

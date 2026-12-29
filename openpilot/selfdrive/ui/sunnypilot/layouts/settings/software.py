@@ -8,6 +8,7 @@ import subprocess
 
 from openpilot.selfdrive.ui.layouts.settings.software import SoftwareLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.sunnypilot.system.eps_flash.session import needs_its_backup
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.widgets import DialogResult
@@ -49,6 +50,19 @@ class SoftwareLayoutSP(SoftwareLayout):
     dialog = ConfirmDialog(tr("System reboot required for changes to take effect. Reboot now?"), tr("Reboot"), callback=self._handle_reboot)
     gui_app.push_widget(dialog)
 
+  def _on_uninstall(self):
+    # zoompilot: an uninstall wipes the comma, and with it the only stock backup of an EPS that runs our firmware
+    if not needs_its_backup():
+      super()._on_uninstall()
+      return
+
+    def confirmed(result):
+      if result == DialogResult.CONFIRM:
+        ui_state.params.put_bool("DoUninstall", True, block=True)
+    gui_app.push_widget(ConfirmDialog(tr("Restore the stock EPS firmware first, in Developer, EPS Firmware. Uninstalling deletes your EPS backup, "
+                                         + "and the EPS cannot go back to stock without it. Uninstall anyway?"),
+                                      tr("Uninstall"), callback=confirmed))
+
   def _on_select_branch(self):
     current_git_branch = ui_state.params.get("GitBranch") or ""
     branches_str = ui_state.params.get("UpdaterAvailableBranches") or ""
@@ -63,8 +77,8 @@ class SoftwareLayoutSP(SoftwareLayout):
 
     folders = [
       TreeFolder("", top_level_nodes),
-      TreeFolder("Prebuilt Branches", prebuilt_nodes),
-      TreeFolder("Non-Prebuilt Branches", non_prebuilt_nodes),
+      TreeFolder(tr("Prebuilt Branches"), prebuilt_nodes),
+      TreeFolder(tr("Non-Prebuilt Branches"), non_prebuilt_nodes),
     ]
 
     def _on_branch_selected(result):
