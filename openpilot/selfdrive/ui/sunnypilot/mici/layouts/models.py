@@ -24,7 +24,7 @@ from openpilot.selfdrive.ui.sunnypilot.model_info import (active_source, big_mod
 from openpilot.selfdrive.ui.sunnypilot.home_model import carrying_short_name
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models_zp import ModelOptions
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import BigMultiParamToggleSP
-from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES
+from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES, PANEL_MODES
 
 from openpilot.system.ui.lib.application import FontWeight, gui_app, MousePos
 from openpilot.system.ui.lib.multilang import tr
@@ -233,13 +233,14 @@ class ModelsLayoutMici(NavScroller):
     self.cancel_install_btn.set_click_callback(self._cancel_install)
 
     # the pills follow the param; locked onroad like the model buttons beside it: jetlink switches the link only parked.
-    # the small display exposes only USB/iOS (no Wi-Fi), and a tap cycles off -> USB -> iOS -> off.
-    mici_modes = [m for m in MODES if m != "wifi"]
+    # a tap cycles off -> USB -> iOS -> Wi-Fi -> off.
+    mici_modes = list(PANEL_MODES)
     self.link_toggle = BigMultiParamToggleSP(tr("jetlink"), KEYS.link, [tr(LINK_MODE_LABELS[m]) for m in mici_modes],
                                              values=[MODES.index(m) for m in mici_modes], off_index=0,
-                                             description=tr("Runs big models on a computer or phone plugged into the comma.\n" +
+                                             description=tr("Runs big models on a computer or phone plugged into the comma, or over Wi-Fi.\n" +
                                                             "USB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\n" +
-                                                            "Turns off ADB. The small model drives until the big model is ready."))
+                                                            "Wi-Fi for a phone hotspot the comma joined. Turns off ADB on USB and iOS.\n" +
+                                                            "The small model drives until the big model is ready."))
     self.link_toggle.set_enabled(lambda: ui_state.is_offroad())
     self.link_toggle.set_visible(link_toggle_meaningful())
 

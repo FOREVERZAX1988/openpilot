@@ -55,8 +55,11 @@ def link_status() -> str:
   """
   jetlink = ui_state.jetlink
   if link_mode() == "wifi":
-    # set over SSH, with no button of its own: the one place the panels say it
-    return tr("Jetlink over {}, set over SSH.").format(jetlink.transport if jetlink is not None else "Wi-Fi")
+    # over Wi-Fi the port is untouched: until modeld dials the phone's hotspot
+    # the panel says where to go, and once dialed it names the peer
+    if jetlink is not None and jetlink.present:
+      return f"{tr('Jetlink connected:')} {jetlink.transport}."
+    return tr("Join the device's hotspot and open Jetlink there.")
   port = jetlink.port_state if jetlink is not None else None
   if port == "connected":
     return f"{tr('Jetlink connected:')} {jetlink.transport}."
@@ -228,6 +231,10 @@ def big_model_task() -> BigModelTask | None:
     return BigModelTask(tr("waiting"), name, tr("turn on the device"), None, 'warn')
   if code == 'offline':
     return _paused(name, None)
+  if code == 'wifi_not_connected':
+    return BigModelTask(tr("waiting"), name, tr("join a Wi-Fi network on the comma"), None, 'warn')
+  if code == 'wifi_no_answer':
+    return BigModelTask(tr("waiting"), name, tr("open Jetlink and Wi-Fi Link on the phone"), None, 'warn')
   if code == 'reconnecting' or drops:
     # on iOS the phone app is the other suspect
     hint = tr("check cable or app") if jetlink.mode == 'ios' else tr("check cable")

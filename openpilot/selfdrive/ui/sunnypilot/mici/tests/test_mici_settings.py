@@ -968,7 +968,7 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
     params.remove(self.PARAM)
     toggle = self._toggle()
     assert toggle.get_value() == "off"
-    for index, value in enumerate(("off", "usb", "iOS")):
+    for index, value in enumerate(("off", "usb", "iOS", "wi-fi")):
       params.put(self.PARAM, index, block=True)
       toggle.refresh()
       assert toggle.get_value() == value
@@ -978,7 +978,7 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
 
     params.remove(self.PARAM)
     assert link_mode() == "off"
-    for index, mode in enumerate(("off", "usb", "ios")):
+    for index, mode in enumerate(("off", "usb", "ios", "wifi")):
       params.put(self.PARAM, index, block=True)
       assert link_mode() == mode
 
@@ -991,7 +991,7 @@ class TestAcceleratorLinkToggle(OpenpilotTestCase):
     # the small model is the model manager's: the toggle never touches the runner cache
     with mock.patch.object(params, "remove", wraps=params.remove) as remove, \
          mock.patch('openpilot.selfdrive.ui.sunnypilot.mici.layouts.models.ui_state.is_offroad', return_value=True):
-      for index in (1, 2, 0):
+      for index in (1, 2, 3, 0):
         toggle._handle_mouse_release(MousePos(0, 0))
         assert params.get(self.PARAM) == index
     assert "ModelRunnerTypeCache" not in {c.args[0] for c in remove.call_args_list}

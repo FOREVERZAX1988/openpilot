@@ -4192,8 +4192,8 @@ msgid "Routes auto-delete when free space is below 10% or 5 GB (oldest first). U
 msgstr "可用空间低于 10% 或 5 GB 时，系统会自动删除最旧路线（与是否上传无关），收藏路线会保留。"
 
 #: openpilot\selfdrive\ui\sunnypilot\layouts\settings\models.py
-msgid "Run big models over a connected device running Jetlink. Turns off ADB."
-msgstr "通过一台运行 Jetlink 的外接设备运行大模型。会关闭 ADB。"
+msgid "Run big models over a connected device running Jetlink, or over Wi-Fi. Turns off ADB on USB and iOS."
+msgstr "通过一台运行 Jetlink 的外接设备运行大模型，也可通过 Wi-Fi 连接。USB 和 iOS 会关闭 ADB。"
 
 #: openpilot\selfdrive\ui\mici\layouts\settings\developer.py
 msgid "Run lateral maneuvers for testing steering control."
@@ -4213,13 +4213,15 @@ msgstr "在行车画面上运行 YOLOv8 红绿灯检测器，为每个检测到�
 
 #: openpilot\selfdrive\ui\sunnypilot\mici\layouts\models.py
 msgid ""
-"Runs big models on a computer or phone plugged into the comma.\n"
+"Runs big models on a computer or phone plugged into the comma, or over Wi-Fi.\n"
 "USB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\n"
-"Turns off ADB. The small model drives until the big model is ready."
+"Wi-Fi for a phone hotspot the comma joined. Turns off ADB on USB and iOS.\n"
+"The small model drives until the big model is ready."
 msgstr ""
-"在接入 comma 的电脑或手机上运行大模型。\n"
+"在接入 comma 的电脑或手机上运行大模型，也可通过 Wi-Fi 连接。\n"
 "Mac、Jetson、Linux 电脑或安卓用 USB；iPhone 或 iPad 用 iOS。\n"
-"会关闭 ADB。大模型就绪前由小模型驾驶。"
+"Wi-Fi 用于 Comma 已接入的手机热点。USB 和 iOS 会关闭 ADB。\n"
+"大模型就绪前由小模型驾驶。"
 
 #: openpilot\selfdrive\ui\sunnypilot\onroad\developer_ui\elements.py
 msgid "S"
@@ -9518,8 +9520,8 @@ msgid "Restores your settings from your last sunnylink backup.\nRestart to apply
 msgstr "从最近的 sunnylink 备份恢复您的设置。\n重启后生效。"
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/models.py
-msgid "Runs big models on a computer or phone plugged into the comma.\nUSB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\nTurns off ADB. The small model drives until the big model is ready."
-msgstr "在连接 comma 的电脑或手机上运行大模型。\nMac、Jetson、Linux PC 或 Android 用 USB；iPhone 或 iPad 用 iOS。\n会关闭 ADB。大模型就绪前由小模型驾驶。"
+msgid "Runs big models on a computer or phone plugged into the comma, or over Wi-Fi.\nUSB for a Mac, Jetson, Linux PC or Android. iOS for an iPhone or iPad.\nWi-Fi for a phone hotspot the comma joined. Turns off ADB on USB and iOS.\nThe small model drives until the big model is ready."
+msgstr "在连接 comma 的电脑或手机上运行大模型，也可通过 Wi-Fi 连接。\nMac、Jetson、Linux PC 或 Android 用 USB；iPhone 或 iPad 用 iOS。\nWi-Fi 用于 Comma 已接入的手机热点。USB 和 iOS 会关闭 ADB。\n大模型就绪前由小模型驾驶。"
 
 #: openpilot/selfdrive/ui/sunnypilot/mici/layouts/display.py
 msgid "Screen brightness while driving, after the brightness delay.\nAuto (dark) lets auto brightness go dimmer.\nAlerts brighten the screen again."
@@ -12074,3 +12076,11 @@ msgstr "没有干净的安装记录。请先恢复原厂。"
 msgid "nothing changed,\n{}"
 msgstr "未做任何更改，\n{}"
 
+
+#: openpilot\selfdrive\ui\sunnypilot\accelerator_link.py
+msgid "join a Wi-Fi network on the comma"
+msgstr "请在 Comma 上连接 Wi-Fi 网络"
+
+#: openpilot\selfdrive\ui\sunnypilot\accelerator_link.py
+msgid "open Jetlink and Wi-Fi Link on the phone"
+msgstr "请在手机上打开 Jetlink 并开启 Wi-Fi 链路"

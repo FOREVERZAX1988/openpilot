@@ -136,7 +136,7 @@ class ModelsLayout(Widget):
 
   @staticmethod
   def _link_description(status: str) -> str:
-    what = tr("Run big models over a connected device running Jetlink. Turns off ADB.")
+    what = tr("Run big models over a connected device running Jetlink, or over Wi-Fi. Turns off ADB on USB and iOS.")
     return f"{what} {status}".strip()
 
   def _refresh_accelerator_items(self):

@@ -92,7 +92,7 @@ class TestParams(OpenpilotTestCase):
       self.assertEqual(jetlink_adapter.link_on(), mode != 'off', mode)
       self.assertEqual(jetlink_adapter.link_holds_port(), mode in PORT_MODES, mode)
     self.assertEqual(jetlink_adapter.PORT_MODES, PORT_MODES)
-    self.assertEqual(jetlink_adapter.PANEL_MODES, ('off', 'usb', 'ios'))
+    self.assertEqual(jetlink_adapter.PANEL_MODES, ('off', 'usb', 'ios', 'wifi'))
 
   def test_the_owner_reads_what_params_wrote(self):
     # jetlink reads the two hot settings as files, by params.cc's format
