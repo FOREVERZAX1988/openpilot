@@ -1061,18 +1061,25 @@ void SpectraCamera::camera_map_bufs() {
 
 // CameraSensorLayout stores "cam<N>:<model|MISSING>" pairs separated by commas.
 // Older builds only appended entries, so a stale "cam<N>:MISSING" could shadow a
-// later successful probe. Always resolve and replace per-camera entries in place.
+// later successful probe. Resolve the last known model for a camera (falling
+// back to MISSING when no model was ever identified), then replace all of that
+// camera's entries in place when caching a probe result.
 static std::string cached_sensor_for(const std::string &cached, int camera_num) {
   const std::string prefix = "cam" + std::to_string(camera_num) + ":";
-  std::string value;
+  std::string value, missing;
   size_t pos = cached.find(prefix);
   while (pos != std::string::npos) {
     size_t start = pos + prefix.size();
     size_t end = cached.find(',', start);
-    value = cached.substr(start, end == std::string::npos ? end : end - start);
+    std::string entry = cached.substr(start, end == std::string::npos ? end : end - start);
+    if (entry == "MISSING") {
+      missing = entry;
+    } else if (!entry.empty()) {
+      value = entry;
+    }
     pos = cached.find(prefix, pos + prefix.size());
   }
-  return value;
+  return !value.empty() ? value : missing;
 }
 
 static void put_cached_sensor(Params &params, int camera_num, const std::string &value) {
@@ -1156,6 +1163,9 @@ bool SpectraCamera::openSensor() {
     SensorInfo *s = sensor_from_name(name);
     if (s != nullptr && init_sensor_lambda(s)) {
       used_cache = true;
+      // Normalize any legacy duplicate entries for this camera so an old
+      // MISSING line cannot linger in the cache.
+      put_cached_sensor(params, cc.camera_num, name);
       LOGD("-- sensor %d from cached layout: %s", cc.camera_num, name.c_str());
     } else {
       // cached model doesn't probe (hardware changed?): fall through to discovery
