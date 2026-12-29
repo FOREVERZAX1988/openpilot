@@ -118,3 +118,22 @@ class TestParamsCheckTests(OpenpilotTestCase):
     subprocess.run([bash, '-c', script], capture_output=True, text=True, check=True)
     # both branches must consult params_check before deciding
     assert 'python3' in function
+
+
+class TestOffroadAlertParamContract(unittest.TestCase):
+  """Every OFFROAD_ALERTS key must be registered in params_keys.h.
+
+  OffroadAlert.refresh() calls params.get(key) for each entry of
+  alerts_offroad.json on the first UI frame. A key dropped by an upstream merge
+  raises UnknownKeyName and crashes the UI in a boot-logo loop.
+  """
+
+  def test_all_offroad_alert_keys_are_registered(self):
+    import json
+    import re
+    root = Path(__file__).resolve().parents[4]
+    alerts = json.loads((root / "openpilot/selfdrive/selfdrived/alerts_offroad.json").read_text(encoding="utf-8"))
+    header = (root / "openpilot/common/params_keys.h").read_text(encoding="utf-8")
+    registered = set(re.findall(r'\{"([^"]+)",\s*\{', header))
+    missing = sorted(set(alerts) - registered)
+    self.assertEqual(missing, [], f"unregistered OFFROAD_ALERTS keys: {missing}")

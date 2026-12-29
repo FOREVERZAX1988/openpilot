@@ -145,9 +145,9 @@ class NavigationLayout(Widget):
       message = tr("No navigation event received yet.")
     else:
       lines = [
-        f"Type: {debug.get('type', '')}",
-        f"Event Time: {debug.get('eventTimeMs', 0)} ms",
-        f"Received At: {debug.get('receivedAt', '')}",
+        tr("Type: {}").format(debug.get('type', '')),
+        tr("Event Time: {} ms").format(debug.get('eventTimeMs', 0)),
+        tr("Received At: {}").format(debug.get('receivedAt', '')),
         "",
       ]
       summary = debug.get('summary')

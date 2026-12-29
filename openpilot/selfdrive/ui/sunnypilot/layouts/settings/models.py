@@ -11,6 +11,7 @@ import raylib_nb as rl
 
 from openpilot.cereal import custom
 from openpilot.sunnypilot.models.default_model import DEFAULT_MODEL
+from openpilot.sunnypilot.models.carry_over import clear_pick
 from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_selected_bundle, resolve_bundle_by_ref
 from openpilot.common.constants import CV
 from openpilot.selfdrive.ui.ui_state import device, ui_state
@@ -161,7 +162,7 @@ class ModelsLayout(Widget):
 
   @staticmethod
   def _link_description(status: str) -> str:
-    what = tr("Run big models over a connected device running Jetlink. Turns off ADB.")
+    what = tr("Run big models over a connected device running Jetlink, or over Wi-Fi. Turns off ADB on USB and iOS.")
     return f"{what} {status}".strip()
 
   def _refresh_accelerator_items(self):
@@ -407,7 +408,7 @@ class ModelsLayout(Widget):
     source = self._selection_source or active_source()
     if selected_ref == "Default":
       if source in ACTIVE_BUNDLE_KEYS:
-        ui_state.params.remove(ACTIVE_BUNDLE_KEYS[source])
+        clear_pick(ui_state.params, source)
       self._show_reset_params_dialog()
     elif selected_bundle := self._resolve_selected_bundle(selected_ref):
       ui_state.params.put("ModelManager_DownloadRef", selected_bundle.ref)

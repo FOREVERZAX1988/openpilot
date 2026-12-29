@@ -56,12 +56,33 @@ class LongitudinalMpcTuningLayout(Widget):
     # these are the knobs that let a personality be smoothed on one axis
     # without moving the other two. Range 0.25 - 2.00.
     self._jerk_items = []
+    jerk_titles = {
+      "Aggressive": (
+        tr_noop("Accel Smoothness - Aggressive"),
+        tr_noop("Speed Smoothness - Aggressive"),
+        tr_noop("Safety Gap Bias - Aggressive"),
+        tr_noop("Danger Smoothness - Aggressive"),
+      ),
+      "Standard": (
+        tr_noop("Accel Smoothness - Standard"),
+        tr_noop("Speed Smoothness - Standard"),
+        tr_noop("Safety Gap Bias - Standard"),
+        tr_noop("Danger Smoothness - Standard"),
+      ),
+      "Relaxed": (
+        tr_noop("Accel Smoothness - Relaxed"),
+        tr_noop("Speed Smoothness - Relaxed"),
+        tr_noop("Safety Gap Bias - Relaxed"),
+        tr_noop("Danger Smoothness - Relaxed"),
+      ),
+    }
     for personality in ("Aggressive", "Standard", "Relaxed"):
+      accel_title, speed_title, gap_title, danger_title = jerk_titles[personality]
       self._jerk_items += [
-        self._opt(tr_noop(f"Accel Smoothness - {personality}"), f"LongitudinalMpcTuning{personality}JerkAccel", 25, 200, 5, 2),
-        self._opt(tr_noop(f"Speed Smoothness - {personality}"), f"LongitudinalMpcTuning{personality}JerkSpeed", 25, 200, 5, 2),
-        self._opt(tr_noop(f"Safety Gap Bias - {personality}"), f"LongitudinalMpcTuning{personality}DangerBias", 25, 200, 5, 2),
-        self._opt(tr_noop(f"Danger Smoothness - {personality}"), f"LongitudinalMpcTuning{personality}JerkDanger", 25, 200, 5, 2),
+        self._opt(accel_title, f"LongitudinalMpcTuning{personality}JerkAccel", 25, 200, 5, 2),
+        self._opt(speed_title, f"LongitudinalMpcTuning{personality}JerkSpeed", 25, 200, 5, 2),
+        self._opt(gap_title, f"LongitudinalMpcTuning{personality}DangerBias", 25, 200, 5, 2),
+        self._opt(danger_title, f"LongitudinalMpcTuning{personality}JerkDanger", 25, 200, 5, 2),
       ]
 
     self._reset_button = simple_button_item_sp(

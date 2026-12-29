@@ -52,6 +52,12 @@ class DesireHelper:
     self.alc = AutoLaneChangeController(self)
     self.lane_turn_controller = LaneTurnController(self)
     self.lane_turn_direction = TurnDirection.none
+    # Upstream modeld_v2's "clear stale turn desire" hook reads DH.turn_frames to
+    # detect a turn that just ended. Our zp-derived turn controller replaced the
+    # pulse counter with guard.renew(), but kept the modeld_v2 consumer, so keep
+    # this frame counter mirroring active turn desire without changing desire
+    # selection (which still uses lane_turn_controller.renew()).
+    self.turn_frames = 0
     self.turn_repulse = 98
 
     # CarrotPilot ATC state (cp desire_lib semantics).
@@ -374,7 +380,7 @@ class DesireHelper:
       self.lane_turn_direction = atc_turn_desire
 
     if self.lane_turn_direction != TurnDirection.none:
-      renew = self.lane_turn_controller.guard.renew(self.turn_repulse)
+      renew = self.lane_turn_controller.renew(self.turn_repulse)
       self.desire = log.Desire.none if renew else TURN_DESIRES[self.lane_turn_direction]
     else:
       self.desire = log.Desire.none
@@ -404,6 +410,7 @@ class DesireHelper:
         log_desire=log.Desire,
       )
 
+    self.turn_frames = self.turn_frames + 1 if self.lane_turn_direction != TurnDirection.none else 0
     self.alc.update_state()
 
   def _update_params_periodic(self) -> None:

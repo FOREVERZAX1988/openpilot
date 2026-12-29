@@ -14,7 +14,7 @@ from openpilot.common.params import Params
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.locationd.helpers import rotate_std
 from openpilot.selfdrive.locationd.chassis_yaw import chassis_yaw_to_device, chassis_yaw_R
-from openpilot.selfdrive.locationd.gyro_crosscheck import gyro_yawrate_crosscheck_valid
+from openpilot.selfdrive.locationd.gyro_crosscheck import GyroYawrateCrosscheck
 from openpilot.selfdrive.locationd.models.pose_kf import PoseKalman, States
 from openpilot.selfdrive.locationd.models.constants import ObservationKind, GENERATED_DIR
 
@@ -152,6 +152,28 @@ def update_camodo_drop(drop_run: int, observation_input_invalid, input_invalid_l
   return drop_run
 
 
+def device_motion_inputs_valid(filter_initialized: bool, critical_service_inputs_valid: bool,
+                               car_state_valid: bool, extrinsics_calibration_valid: bool) -> bool:
+  """The inputsOK flag published on deviceMotion.
+
+  Before the filter initializes, only the critical observation budgets
+  (accelerometer / gyroscope / cameraOdometry) may pull inputsOK down.
+  Requiring sm.all_valid() over every subscription instead made inputsOK read
+  false on the first cameraOdometry frames of a cold start, simply because
+  carState and extrinsicsCalibration had not turned valid yet:
+  route 0000001d (2026-10-12) published 6 false frames over 0.23 s
+  (t=5.29-5.51 s), 0000001e 3 frames (t=5.59-5.66 s) and 00000015 2 frames
+  (t=6.83-6.88 s) -- all with deviceMotion.valid=false. selfdrived's 1 s hold
+  absorbed them, but a slower bring-up (panda/CAN late, PoseCalibrator still
+  starting) stretches the same window past that hold and raises
+  locationdTemporaryError at drive start. Once the filter is running both
+  feeding services must still be valid, as before.
+  """
+  if not filter_initialized:
+    return critical_service_inputs_valid
+  return critical_service_inputs_valid and car_state_valid and extrinsics_calibration_valid
+
+
 class LocationEstimator:
   def __init__(self, debug: bool, params: Params | None = None):
     self.kf = PoseKalman(GENERATED_DIR, MAX_FILTER_REWIND_TIME)
@@ -171,6 +193,7 @@ class LocationEstimator:
     # last raw gyro sample in device axes, kept even when it is rejected, so the
     # inputsOK transition log can say what the sample looked like
     self.last_gyro_meas = np.zeros(3, dtype=np.float64)
+    self.gyro_yawrate_crosscheck = GyroYawrateCrosscheck()
     self.device_from_calib = np.eye(3)
     params = params or Params()
     self.imu_calib_matrix = load_imu_calibration_matrix(params)
@@ -201,6 +224,7 @@ class LocationEstimator:
 
   def reset(self, t: float | None, x_initial: np.ndarray = PoseKalman.initial_x, P_initial: np.ndarray = PoseKalman.initial_P):
     self.kf.init_state(x_initial, covs=P_initial, filter_time=t)
+    self.gyro_yawrate_crosscheck.reset()
 
   def _validate_sensor_source(self, source: log.SensorEventData.SensorSource):
     # some segments have two IMUs, ignore the second one
@@ -276,8 +300,12 @@ class LocationEstimator:
       # honestly reports it) while the model reports yaw=0 with tiny std, so
       # every such frame counted INPUT_INVALID and latched inputsOK=false
       # (route 00000003: repeated locationdTemporaryError in a parking lot).
-      # See gyro_crosscheck.py for the route evidence and rationale.
-      gyro_valid = gyro_yawrate_crosscheck_valid(
+      # See gyro_crosscheck.py for the route evidence and rationale. The live
+      # check median-filters the yaw rate and widens the tolerance with the
+      # window's own jitter so road/body vibration does not trip it (route
+      # 00000015: +-0.3 rad/s vibration on a straight at 10 m/s sat exactly
+      # on the 30*std threshold and latched inputsOK=false mid-drive).
+      gyro_valid = self.gyro_yawrate_crosscheck.valid(
         float(meas[2]), float(gyro_bias[2]),
         float(self.camodo_yawrate_distribution[0]), float(self.camodo_yawrate_distribution[1]),
         self.car_speed)
@@ -567,9 +595,11 @@ def main():
 
     if sm.updated["cameraOdometry"]:
       critical_service_inputs_valid = all(observation_input_invalid[s] < input_invalid_threshold[s] for s in critical_services)
-      # once the filter runs, cameraOdometry validity is judged by the budget above, not message by message
-      sm_inputs_valid = sm.all_valid(["carState", "extrinsicsCalibration"]) if filter_initialized else sm.all_valid()
-      inputs_valid = sm_inputs_valid and critical_service_inputs_valid
+      # once the filter runs, cameraOdometry validity is judged by the budget above, not message by message;
+      # before it initializes, carState / extrinsicsCalibration may still be coming up (see device_motion_inputs_valid)
+      inputs_valid = device_motion_inputs_valid(
+        filter_initialized, critical_service_inputs_valid,
+        sm.valid["carState"], sm.valid["extrinsicsCalibration"])
       sensors_valid = sensor_all_checks(acc_msgs, gyro_msgs, sensor_valid, sensor_recv_time, sensor_alive, SIMULATION)
 
       msg = estimator.get_msg(sensors_valid, inputs_valid, filter_initialized)
@@ -581,6 +611,7 @@ def main():
       # a copy of this file just to learn which service had spent its budget.
       if filter_initialized and inputs_valid != last_inputs_valid:
         last_inputs_valid = inputs_valid
+        sm_inputs_valid = sm.all_valid(["carState", "extrinsicsCalibration"]) if filter_initialized else sm.all_valid()
         # A single WARNING line rather than a structured event: it lands in the
         # swaglog that diag_watchd already snapshots, and grep is enough to read
         # it. Order: acc/gyro/camodo for both budget and threshold.

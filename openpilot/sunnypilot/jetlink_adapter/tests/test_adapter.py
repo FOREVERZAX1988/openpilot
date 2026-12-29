@@ -92,7 +92,7 @@ class TestParams(OpenpilotTestCase):
       self.assertEqual(jetlink_adapter.link_on(), mode != 'off', mode)
       self.assertEqual(jetlink_adapter.link_holds_port(), mode in PORT_MODES, mode)
     self.assertEqual(jetlink_adapter.PORT_MODES, PORT_MODES)
-    # fork: all four modes, including Wi-Fi, are offered in the panels
+    # all four modes, including Wi-Fi, are offered in the panels
     self.assertEqual(jetlink_adapter.PANEL_MODES, ('off', 'usb', 'ios', 'wifi'))
 
   def test_the_owner_reads_what_params_wrote(self):
@@ -164,16 +164,16 @@ class TestTheDevice(OpenpilotTestCase):
         self.assertEqual(Adapter().camera(), (camera.width, camera.height, *MEDMODEL_INPUT_SIZE))
 
   def test_the_warp_is_stock_modelds(self):
-    # jetlink's stock default: a plain TinyJit pickle scons builds for every camera, on every
-    # build (modeld_v2's copy is sunnypilot's own SPTGPLN1 container, which jetlink cannot read)
+    # the one scons builds for every camera, on every build, which jetlink reads as modeld does
+    # (modeld_v2's copy is sunnypilot's own SPTGPLN1 container, which jetlink cannot read)
     from openpilot.common.transformations.camera import _ar_ox_fisheye, _os_fisheye
     from openpilot.common.transformations.model import MEDMODEL_INPUT_SIZE
     for camera in (_ar_ox_fisheye, _os_fisheye):
       path = Adapter().warp_path(camera.width, camera.height, *MEDMODEL_INPUT_SIZE)
       self.assertEqual(path, Path(BASEDIR) / 'openpilot/selfdrive/modeld/models' /
-                       f'driving_warp_{camera.width}x{camera.height}_tinygrad.pkl')
+                       f'driving_warp_{camera.width}x{camera.height}_tinygrad.safetensors')
     sconscript = (Path(BASEDIR) / 'openpilot/selfdrive/modeld/SConscript').read_text()
-    self.assertIn('File(f"models/driving_warp_{cam_w}x{cam_h}_tinygrad.pkl")', sconscript)
+    self.assertIn('File(f"models/driving_warp_{cam_w}x{cam_h}_tinygrad.safetensors")', sconscript)
 
 
 class TestModeld(OpenpilotTestCase):

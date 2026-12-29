@@ -24,6 +24,8 @@ from dataclasses import dataclass
 import math
 from typing import Any
 
+from openpilot.sunnypilot.common.param_read import read_bool
+
 
 MAX_ROUTE_POINTS = 256
 MAX_ROAD_LIMIT_KPH = 200
@@ -110,6 +112,67 @@ class CarrotNaviControl:
   off_route: bool = False
   guidance_active: bool = False
   road_category: int | None = None
+
+
+# P3 information layer: big-crossroad image + toll fee, carried by the fusion
+# state (CarrotNaviFusionStateSP). `CarrotNaviCrossroad` / `CarrotNaviImage`
+# (carrot_man.py) are the existing HUD exits, so this slice is shaped to feed
+# them without a new process or a second gate at the consumer.
+CROSS_IMAGE_GATE_PARAM = "CarrotNavCrossImageEnabled"
+CROSS_IMAGE_URL_MAX_CHARS = 512
+TOLL_FEE_TEXT_MAX_CHARS = 64
+
+
+@dataclass(frozen=True)
+class NaviCrossImageControl:
+  """Gate-resolved P3 crossroad-image / toll-fee hint.
+
+  ``enabled`` mirrors the ``CarrotNavCrossImageEnabled`` switch (default off).
+  While it is off every field stays empty, so a consumer can forward the
+  builders below without re-checking the gate.
+  """
+  enabled: bool = False
+  cross_image_code: int = 0
+  cross_image_url: str = ""
+  toll_fee_text: str = ""
+
+  @property
+  def available(self) -> bool:
+    return self.enabled and (
+      self.cross_image_code != 0 or bool(self.cross_image_url) or bool(self.toll_fee_text)
+    )
+
+  def as_crossroad_payload(self) -> dict[str, Any] | None:
+    """Payload shaped like the existing ``CarrotNaviCrossroad`` JSON param.
+
+    Keys follow what carrot_man already writes from the 7714 v2 stream
+    (``imageCode`` / ``imageUrl``) plus ``tollFeeText``; ``None`` while the gate
+    is off or nothing is present, so an empty hint can never be mistaken for a
+    live one. ``distanceM`` is not carried by the fusion struct and is
+    deliberately absent rather than invented: a consumer that needs it keeps
+    using the 7714 ``crossroad`` block for the distance.
+    """
+    if not self.available:
+      return None
+    payload: dict[str, Any] = {
+      "imageCode": self.cross_image_code,
+      "imageUrl": self.cross_image_url,
+    }
+    if self.toll_fee_text:
+      payload["tollFeeText"] = self.toll_fee_text
+    return payload
+
+  def as_navi_image_patch(self) -> dict[str, str] | None:
+    """Field subset for the existing ``CarrotNaviImage`` JSON payload.
+
+    The ``CarrotNaviImage`` payload written by ``_handle_complex_crossroad``
+    already carries an ``imageUrl`` key; the image *bytes* path
+    (``imageBase64`` / ``imageHash``) is untouched here because the fusion
+    state only carries the URL, never the encoded image.
+    """
+    if not self.available or not self.cross_image_url:
+      return None
+    return {"imageUrl": self.cross_image_url}
 
 
 def _get(obj: Any, name: str, default: Any = None) -> Any:
@@ -314,3 +377,39 @@ def parse_carrot_navi_control(data: Any) -> CarrotNaviControl | None:
     guidance_active=guidance_active,
     road_category=road_category,
   )
+
+
+def parse_navi_cross_image_control(data: Any, enabled: bool = False) -> NaviCrossImageControl:
+  """Extract the P3 crossroad image / toll fee hint from a fusion state.
+
+  ``data`` is a ``CarrotNaviFusionStateSP`` reader (or a plain dict carrying the
+  same keys); ``enabled`` is the already-resolved ``CarrotNavCrossImageEnabled``
+  gate. Nothing is derived that the struct does not carry: a missing or
+  malformed field reads as 0 / "" (same tolerance as the rest of this module),
+  and while the gate is off every field stays empty.
+  """
+  if not bool(enabled) or data is None:
+    return NaviCrossImageControl()
+  code = max(0, _int(data, "crossImageCode"))
+  url = _text(data, "crossImageUrl").strip()[:CROSS_IMAGE_URL_MAX_CHARS]
+  fee = _text(data, "tollFeeText").strip()[:TOLL_FEE_TEXT_MAX_CHARS]
+  return NaviCrossImageControl(
+    enabled=True,
+    cross_image_code=code,
+    cross_image_url=url,
+    toll_fee_text=fee,
+  )
+
+
+def cross_image_control_from_fusion(data: Any, params: Any = None,
+                                    enabled: bool | None = None) -> NaviCrossImageControl:
+  """Resolve the gate and extract the P3 hint in one call (HUD owner entry).
+
+  When ``enabled`` is not supplied the registered ``CarrotNavCrossImageEnabled``
+  switch is read through ``read_bool``; a missing / unregistered key or an unset
+  value reads as off, so the default is no exposure at all. Passing no
+  ``params`` handle is treated the same way rather than assuming enabled.
+  """
+  if enabled is None:
+    enabled = False if params is None else read_bool(params, CROSS_IMAGE_GATE_PARAM)
+  return parse_navi_cross_image_control(data, enabled)

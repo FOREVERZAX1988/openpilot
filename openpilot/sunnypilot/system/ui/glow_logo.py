@@ -8,7 +8,8 @@ import raylib_nb as rl
 
 from openpilot.system.ui.lib.application import gui_app
 
-# a glow travelling around the zoompilot logo, prebuilt as a square sprite-sheet atlas
+# the boot spinner's logo: the Toyota emblem pulsing, prebuilt from the boot animation
+# as a square 9x9 sprite-sheet atlas (75 frames)
 ASSET = "../../sunnypilot/selfdrive/assets/images/spinner_zoompilot_glow.png"
 FRAMES = 75
 GRID = 9
@@ -19,11 +20,13 @@ class GlowLogo:
   """The boot spinner's logo. The frame comes from the global clock, so the loop keeps no
   per-frame state and skips frames rather than slowing when the UI drops one."""
 
-  def __init__(self):
+  def __init__(self, size: float = 0):
+    self._size = size
     self._atlas = gui_app.texture(ASSET)
     self._cell = self._atlas.width // GRID
 
-  def draw(self, center: rl.Vector2, size: float) -> None:
+  def draw(self, center: rl.Vector2, size: float | None = None) -> None:
+    size = self._size if size is None else size
     frame = int(rl.get_time() * FPS) % FRAMES
     src = rl.Rectangle((frame % GRID) * self._cell, (frame // GRID) * self._cell, self._cell, self._cell)
     dst = rl.Rectangle(center.x - size / 2.0, center.y - size / 2.0, size, size)

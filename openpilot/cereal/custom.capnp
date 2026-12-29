@@ -804,6 +804,40 @@ struct CarStateSP @0xb86e6369214c01c8 {
   yoloVruBlockLeft @14 :Bool;
   yoloVruBlockRight @15 :Bool;
   yoloVruMonoTimeNanos @16 :Int64;
+
+  # Stock vNAVI curve/junction/turn CAN horizon (cp CarState @120-@141 names,
+  # appended here at this struct's own next free ordinals). Mirrors the
+  # opendbc CarState additions so main-repo consumers (carrot decel chain,
+  # navd route geometry) read one schema; card.py copies them across.
+  vehicleNaviCurveDistance @17 :Float32 = 0.0; # distance to controlling stock-navi curvature spot, m
+  vehicleNaviCurveSpeed @18 :Float32 = 0.0; # 100% reference speed from radius-decoded curvature, kph
+  vehicleNaviCurveCurvature @19 :Float32 = 0.0; # decoded signed curvature (+left / -right), 1/m
+  vehicleNaviCurveRouteActive @20 :Bool = false; # 0x099/0x4B9/0x4B5 CalculatedRoute == 1
+  vehicleNaviCurveRouteState @21 :UInt8 = 3; # 0 MPP, 1 calculated route, 2 recalculating, 3 invalid
+  vehicleNaviCurveTargetSpeed @22 :Float32 = 0.0; # factor-adjusted apex target speed, kph
+  vehicleNaviCurveIsRamp @23 :Bool = false; # true when controlling spot comes from a branch ramp profile
+  vehicleNaviCurveRoadAllowed @24 :Bool = false; # fresh 0x364/0x4A3 LinkClass is freeway/IC/JC
+  vehicleNaviJunctionType @25 :UInt8 = 0; # 0 none, 1 diverge/exit fork, 2 merge/on-ramp
+  vehicleNaviJunctionSide @26 :UInt8 = 0; # 0 unknown, 1 left, 2 right
+  vehicleNaviJunctionDistance @27 :Float32 = 0.0; # meters to upcoming junction/taper
+  vehicleNaviJunctionLane @28 :UInt8 = 0; # 1-indexed lane number (0 unknown)
+  vehicleNaviFrwInfo @29 :UInt8 = 0; # fresh 0x364/0x4A3 Frwinfo (0 none, 1..4 fork within ~500 m)
+  vehicleNaviTurnInfo @30 :Int8 = -1; # -1 inactive, 1..8 Carrot xTurnInfo, 9 straight, 10 roundabout
+  vehicleNaviTurnDistance @31 :Float32 = 0.0; # dead-reckoned stock turn distance, m
+  vehicleNaviTurnNextDistance @32 :Float32 = 0.0; # distance to 2nd upcoming turn point, m
+  vehicleNaviTurnDisplayType @33 :UInt8 = 0; # raw 0x2A3 TBT_DISPLAY_TYPE byte 8 (0 when inactive)
+  vehicleNaviControlledAccessRoad @34 :Bool = false;
+  vehicleNaviCurrentLane @35 :UInt8 = 0; # camera lane estimate from left; 0 unknown
+  vehicleNaviLaneCount @36 :UInt8 = 0; # estimated lane count; 0 unknown
+  vehicleNaviExitPoints @37 :List(VehicleNaviExitPointSP); # raw exit stubs and exit tapers ahead
+  vehicleNaviTurnSource @38 :UInt8 = 0; # 0 unavailable, 1 explicit TBT, 2 ADASIS receiver
+}
+
+struct VehicleNaviExitPointSP @0x8f2c4a5b6d7e8f90 {
+  source @0 :UInt8; # 1 stub (branch point), 2 taper (lane zone start)
+  side @1 :UInt8; # stubs: 0 unknown, 1 left, 2 right; tapers: 0
+  distance @2 :Float32; # meters from the car (negative once passed)
+  length @3 :Float32; # taper length, m (0 for stubs)
 }
 
 # CarStateZP (the fork's CarState nest, including the Mazda stock-ECU fields) is
@@ -1093,6 +1127,17 @@ struct CarrotManSP @0xcd96dafb67a082d0 {
   # free ordinal (@83; @75 is already curveDist). Consumers: navd.py route
   # suppression and cruise.py's road-limit live gate.
   externalRouteActive @83 :Bool = false;
+
+  # Stock vNAVI curve/junction CAN source outputs (cp CarrotMan @37-@43; this
+  # branch appends at its own next free ordinals, matching the opendbc CarState
+  # additions). Filled by the carrot side from carState.vehicleNaviCurve* so the
+  # decel chain can consume them from the CarrotManSP subscription.
+  vehicleNaviCurveCurrentSpeed @84 :Float32 = 0.0; # distance-adjusted 0x094/0x4BA/0x4B0 curve candidate at current position, kph; 0 when unavailable
+  vehicleNaviCurveIsRamp @85 :Bool = false; # true when the active curve candidate comes from a 0x4B0 branch ramp
+  vehicleNaviJunctionType @86 :UInt8 = 0; # 0 none, 1 diverge/fork, 2 merge
+  vehicleNaviJunctionSide @87 :UInt8 = 0; # 0 unknown, 1 left, 2 right
+  vehicleNaviJunctionDistance @88 :Int32 = 0; # meters to junction (0 while inside taper zone)
+  vehicleNaviAtcActive @89 :Bool = false; # current ATC guidance comes from stock navigation
 }
 
 struct ImuCalibrationSP @0xb057204d7deadf3f {
@@ -1227,6 +1272,11 @@ struct CarrotNaviStateSP @0xbd443b539493bc68 {
     secondarySdiBlockType @27 :Int32;
     secondarySdiBlockSpeedKph @28 :Int16;
     secondarySdiBlockDistanceM @29 :Int32;
+    # Optional green-wave band from the nav bridge (`speed.green_wave` JSON);
+    # absent/False means the app does not publish it yet.
+    greenWaveValid @30 :Bool;
+    greenWaveTargetKph @31 :Float32;
+    greenWaveRemainM @32 :Float32;
   }
 
   struct TrafficSignal {
@@ -1336,7 +1386,16 @@ struct CarrotNaviMediaSP @0xfc6241ed8877b611 {
 struct CustomReserved17 @0xa30662f84033036c {
 }
 
+# zoompilot: the vehicle page's live readings (sunnypilot/selfdrive/car/vehicle_info), on a reserved slot like
+# CustomReserved19 below. The service is customReserved18. Display only: nothing here goes back into control.
 struct CustomReserved18 @0xc86a3d38d13eb3ef {
+  values @0 :List(Value);
+
+  struct Value {
+    key @0 :Text;      # opendbc VehicleInfoItem.key
+    value @1 :Float32; # in the item's unit
+    valid @2 :Bool;    # read recently
+  }
 }
 
 # zoompilot: the liveTorqueParametersSP message (torqued_ext), on the last of sunnypilot's
@@ -1356,16 +1415,19 @@ struct CustomReserved19 @0xa4f1eb3323f5f582 {
   # cache-only, empty on the published message and in a cache from before 2026-10-21
   speedBinDecays @7 :List(Float32);  # per-bin filter decay
   speedBinLearned @8 :List(Bool);    # the bin has been fit since its last reseed, whatever its points now
+  # cache-only: what speedBinPoints held until 2026-12-26, one little-endian Float32 [steer, lateral accel] array per bin.
+  # As lists of lists a full cache took a quarter of a second to write. speedBinPoints is still read, never written
+  speedBinPointsPacked @9 :List(Data);
   # Seam A shadow (flm.automatic.evaluate_linear_factor) verdict telemetry from
   # sunnypilot/flm/shadow_producer.py. Shadow only: nothing in the learn path
   # reads these and no acceptance is gated on them; they exist so routes carry
   # the verdict for the offline replay calibration. Empty until torqued runs
-  # with FlmShadowEnabled.
-  flmShadowStatus @9 :Text;              # collecting/rejected/qualified_fit/unavailable + reason below
-  flmShadowReason @10 :Text;             # last split/eval reason, e.g. disabled, collecting_independent_response
-  flmShadowLatAccelFactor @11 :Float32;  # candidate latAccelFactor when qualified_fit, else 0
-  flmShadowTrainWindows @12 :Int32;      # windows in the fit's train partition, 0 without a verdict
-  flmShadowHeldoutWindows @13 :Int32;    # windows in the fit's heldout partition, 0 without a verdict
+  # with FlmShadowEnabled. (Fork fields, renumbered after upstream took @9.)
+  flmShadowStatus @10 :Text;              # collecting/rejected/qualified_fit/unavailable + reason below
+  flmShadowReason @11 :Text;             # last split/eval reason, e.g. disabled, collecting_independent_response
+  flmShadowLatAccelFactor @12 :Float32;  # candidate latAccelFactor when qualified_fit, else 0
+  flmShadowTrainWindows @13 :Int32;      # windows in the fit's train partition, 0 without a verdict
+  flmShadowHeldoutWindows @14 :Int32;    # windows in the fit's heldout partition, 0 without a verdict
 }
 
 # ---- zoompilot -----------------------------------------------------------------------------
@@ -1481,6 +1543,17 @@ struct OnroadEventZP @0xeff60a9f4d5cb12f {
     angleEpsFlashLocked @22;
     angleEpsAtLimit @23;
     raceReadReady @24;
+    raceOff @25;
+    raceLost @26;
+    angleEpsLawSuspect @27;
+    angleEpsLawSuspectHeld @28;
+    angleEpsLawSuspectHolding @29;
+    angleEpsLawSuspectRestart @30;
+    angleEpsUnaskedTorque @31;
+    angleEpsUnaskedTorqueRestart @32;
+    angleEpsAngleModeOff @33;   # retired 2026-12-28, older logs only
+    angleEpsEnded @34;
+    angleEpsEndedRestart @35;
   }
 }
 
@@ -1546,11 +1619,85 @@ struct CarStateZP @0xc879af11c43cb400 {
     hands @14 :UInt8;
     driverAssist @15 :Bool;
     driverOppose @16 :Bool;
-    # The THETA trim the EPS learned (0x6B3 page TRIM, build 0x14; opendbc AngleFeedback.trim_deg), deg, sign of 0x082:
+    # The THETA trim the EPS learned (0x6B3 page TRIM; opendbc AngleFeedback.trim_deg), deg, sign of 0x082:
     # 0x082 minus the EPS's raw angle, at most 1 deg either way; 0 before the first TRIM page of the ignition. Learn: that
-    # page came from a learning tick (>= 55 km/h, AngleFeedback.trim_learn), false once it is older than two of its periods.
+    # page came from a learning tick (>= 20 km/h, AngleFeedback.trim_learn), false once it is older than two of its periods.
     thetaTrim @17 :Float32;
     thetaTrimLearn @18 :Bool;
+    # The EPS's measurement pages (opendbc AngleFeedback, measurement pages on page TRIM's slot, SET 11-14), raw as
+    # sent, latest value of each, for logs (zoomlink's angle report). hasMeasurement: at least one measurement page this
+    # ignition; until then the others are untouched (zero). coarseOffset: the coarse latch's offset (M_OFFSET, 1/16 deg,
+    # motor sign: M_REL minus it is the coarse-only absolute angle). coarseConf: its confidence word (ABS_OK_W).
+    # lagSample: SAS minus the coarse angle on the page's own tick, 1/16 deg, saturated at +-127, -128 while the SAS was
+    # invalid (and before the first sample). absOkB / fineBad: the flag bytes the lag pages carry (ABS_OK_B on LAG_A,
+    # FINE_BAD on LAG_F). passTimer: the cave's pass timer (SET 15, EPS rc4 on), TCNT_1 counts of 0.8 us from the main
+    # tick's start to the page's build (a 4 ms tick is 5000), 0 before the first such page. An EPS may send it alone: hasMeasurement
+    # stays false then.
+    hasMeasurement @19 :Bool;
+    coarseOffset @20 :Int16;
+    coarseConf @21 :UInt16;
+    lagSample @22 :Int8;
+    absOkB @23 :UInt8;
+    fineBad @24 :UInt8;
+    passTimer @25 :UInt16;
+    # The largest pass timer this ignition (AngleFeedback.pass_timer_max, counts as passTimer; D05 M10), 0 before the first.
+    passTimerMax @26 :UInt16;
+    # EPS build 0x16 (V6; opendbc AngleFeedback.limit and angle_v6.LimitWatch), for logs only (zoomlink's angle report):
+    # nothing on the car side acts on any of it. hasLimit: at least one LIMIT page (0x6B3 page 6, on the TRIM slot's
+    # sub-pages 3 and 5) this ignition; until then the four after it are untouched (zero). limitSetId: the assist set the EPS
+    # decoded; limitEnvK: its envelope gain env_k (sent >> 2, so 273 reads 272; 0 envelope off); limitFlags: the page's byte 6
+    # as sent (bit 0 RAISED, 1 C6_OK, 2 ZONE, 3 TWIN, 5:4 REL_X, 6 RATE). limitPages: LIMIT pages this ignition; zonePages,
+    # twinPages, ratePages: those with each flag; flagPagesHandsOff: those with any of the three while no hand was on the wheel.
+    hasLimit @27 :Bool;
+    limitSetId @28 :UInt8;
+    limitEnvK @29 :UInt16;
+    limitFlags @30 :UInt8;
+    limitPages @31 :UInt32;
+    zonePages @32 :UInt32;
+    twinPages @33 :UInt32;
+    ratePages @34 :UInt32;
+    flagPagesHandsOff @35 :UInt32;
+    # The ceiling (u, the EPS table's unit) and slew (0x241 counts/s) a V6 image applies at the SPEED page's speed, from its
+    # CAL_ID's D03 rows and RAISED (angle_v6.applied_limit, applied_slew); 0 while unknown (no SPEED page, not a V6 image).
+    appliedLimit @36 :UInt16;
+    appliedSlew @37 :UInt16;
+    # The EPS's speed (SPEED page SPD_USED) minus carState vEgoRaw, km/h, at the latest SPEED page, and the largest |value| this
+    # ignition: a cross-check, any build; hasSpeedCheck false (both zero) before the first SPEED page.
+    hasSpeedCheck @38 :Bool;
+    epsSpeedDiff @39 :Float32;
+    epsSpeedDiffMax @40 :Float32;
+    # The wheel rate (0x082 over 50 ms) while the EPS steers, against 1.5 x rate_row(v) + 5 deg/s (D02 section 5): excursions
+    # above it this ignition, those with no hand on the wheel, and the largest rate as a share of that line (1.0 = on it).
+    wheelRateExcursions @41 :UInt32;
+    wheelRateExcursionsHandsOff @42 :UInt32;
+    wheelRateRatioMax @43 :Float32;
+    # 0x241's applied command against the ceiling, frame by frame (D11 H2): frames whose step (LKAS_EFFECTIVE / 4) is beyond
+    # the applied limit as the EPS quantizes it ((L + 1) x 5912 >> 15), at the lower of the last two SPEED pages' speeds,
+    # while the EPS steers and in the 0.9 s release tail; and the largest excess in raw steps. V6 images only.
+    ceilingOverFrames @44 :UInt32;
+    ceilingOverMax @45 :Int16;
+    # The wheel-rate excursions above D02 section 10's stop line, 1.5 x rate_row(v) with no offset, with no hand on the wheel
+    # (D11 H3); same window and excursion logic as wheelRateExcursions.
+    wheelRateStopExcursionsHandsOff @46 :UInt32;
+    # EPS build 0x16: the EPS said that its own steering law is suspect while it goes on steering (0x6B3 page SPEED, LAW_SUSPECT;
+    # opendbc AngleFeedback.law_suspect). lawFault: it ended steering on its own tracking check (TRACK_FAULT). Both stay for the
+    # rest of the drive, and either refuses a new engagement and keeps steering off once it has ended by itself at a stop. lawWarning: what the driver gets while openpilot steers
+    # (angle_v6.LawWatch): takeControl with the sound, takeControlHeld without it while he holds against the law, holding the
+    # calm text because he already was when it came.
+    lawSuspect @47 :Bool;
+    lawFault @48 :Bool;
+    lawWarning @49 :LawWarning;
+    # any build: 0x241 shows steering torque though for 0.9 s nobody asked for any, neither openpilot nor the car's own lane keeping (opendbc
+    # unasked_torque.py). Until it is gone; Seen: for the rest of the drive, and refuses a new engagement.
+    unaskedTorque @50 :Bool;
+    unaskedTorqueSeen @51 :Bool;
+
+    enum LawWarning {
+      off @0;
+      takeControl @1;
+      takeControlHeld @2;
+      holding @3;
+    }
 
     # opendbc angle.Cause, mapped by name (card_ext.py); a cause this schema does not name yet
     # (a later EPS revision) is logged as other; the EPS's own code is in epsReason either way
@@ -1580,6 +1727,12 @@ struct CarStateZP @0xc879af11c43cb400 {
       plausibility @22;
       yawCheck @23;
       senderCheck @24;
+      # why the EPS handed steering back (page TRIM / MOTOR flags)
+      authLost @25;
+      motorMode @26;
+      service @27;
+      setInvalid @28;
+      angleModeOff @29;   # retired 2026-12-28 (V6 with "steer by angle" off steers by torque again), older logs only
     }
   }
 
@@ -1597,6 +1750,16 @@ struct CarStateZP @0xc879af11c43cb400 {
   # Why the radar race's monitor (Mazda carstate update_race) says the race is lost, while it does: the PCM's
   # radar-cruise inhibit, its echo showing the radar's command, or a frozen echo. none otherwise and on other cars.
   raceLost @9 :RaceLost;
+  # The car's own front camera, on the brands whose carstate reads it (Mazda 0x440, opendbc CAM_LANEINFO), from its
+  # latest frame and logged only (zoomlink's lateral report). cameraFaultClass: 0 none, 1 a vehicle or EPS frame fault
+  # (follows the EPS's LKAS_FAULT), 2 a passing condition, 3 sun, glare or fog, 4 internal, 5 blocked, dark, blurred or
+  # out of focus, 7 any other.
+  # cameraViewMonitor: the camera's view monitor has tripped, which class 5 follows. Both 0 on every other car.
+  cameraFaultClass @10 :UInt8;
+  cameraViewMonitor @11 :Bool;
+  # The car has reported key-off (Mazda: 0x9E left the run state). Nothing raised from then until the device is
+  # offroad is a fault: selfdrived drops it.
+  keyOff @12 :Bool;
 
   struct CoastModel {
     # a known gear: the line below means something
@@ -1643,6 +1806,7 @@ struct CarStateZP @0xc879af11c43cb400 {
     restoring @5;
     restored @6;
     failed @7;
+    handedBack @8;
   }
 
   # The card-side cruise arbiter's session, published at carState rate. On non-pcm
@@ -1794,4 +1958,50 @@ struct LongitudinalPlanZP @0xc3b0556e1118c2db {
       lowSpeed @17;     # retired 2026-10, older logs only
     }
   }
+}
+
+# Single-publisher output of the dual-source navigation fusion arbiter (P0-P4).
+# Consumed by controls/lateral/longitudinal/UI/soundd; never raises the speed
+# target and never initiates a lane change. Every speed field is a *lower* cap
+# (0 = absent), and every lane field is additive blocking only.
+struct CarrotNaviFusionStateSP @0xd4e51a7b9c0f3e21 {
+  publishMonoTimeNanos @0 :UInt64;
+  arbiterMode @1 :UInt8;              # 0=single, 1=dual-source TBT vote, 2=dual-source conservative
+  activeSources @2 :UInt8;            # bitmask: 1=tencent, 2=amap
+  chosenSource @3 :Text;              # "tencent" / "amap" / "none"
+  consensus @4 :Bool;                 # TBT vote agreement across sources
+  conflict @5 :Bool;
+  conflictReason @6 :Text;
+  effectiveRoadLimitKph @7 :Int16;    # conservative min(road_limit) across active sources, 0=absent
+  effectiveTurnDistanceM @8 :Int32;   # chosen TBT distance
+  effectiveTurnType @9 :Int32;
+  # P1 HD lane confidence merge + ETC lane guidance (blocking only)
+  hdMergeConfidence @10 :Float32;
+  hdMerged @11 :Bool;
+  etcLaneGuideSide @12 :UInt8;        # 0 none, 1 left blocked, 2 right blocked (constraint only)
+  etcLaneTypes @13 :List(Int16);
+  # P2 longitudinal scenario family (speed caps only, plus guarded start trigger)
+  greenWaveTargetKph @14 :Float32;    # 0=absent; used only to lower target speed
+  greenWaveActive @15 :Bool;
+  greenStartTrigger @16 :Bool;        # one-shot green-light start trigger candidate
+  exitSignPreDecelKph @17 :Float32;   # 0=absent; 200 m exit-sign advisory cap
+  exitSignDistanceM @18 :Int32;
+  # P3 information layer
+  voiceText @19 :Text;
+  voiceSeq @20 :UInt32;
+  crossImageCode @21 :Int32;
+  crossImageUrl @22 :Text;
+  tollFeeText @23 :Text;
+  # P4 curve learning feed
+  curveFeedSamples @24 :UInt32;
+  curveFeedDistM @25 :Float32;
+  curveFeedCurvature @26 :Float32;
+  # P1 cross-source merged HD lane state (computed by the arbiter from all
+  # negotiated sources; additive blocking only). Usable only when hdMerged is
+  # true; consumers may feed it as an extra hd_states entry.
+  hdUsable @27 :Bool;
+  hdLeftBlocked @28 :Bool;
+  hdRightBlocked @29 :Bool;
+  hdLaneCount @30 :Int16;
+  hdCurLaneIdx0 @31 :Int16;
 }

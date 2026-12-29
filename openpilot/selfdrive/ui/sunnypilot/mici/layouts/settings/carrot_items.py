@@ -397,11 +397,98 @@ def build_dev_items() -> list[dict]:
     # behaviour, so they are grouped here and opt-in. The traffic-light master
     # switch used to live here but moved to the Navigation page
     # ("Stop / Speed Camera" section) where users actually look for it.
+    _h(tr_noop('Longitudinal Control (advanced)')),
+    _v('CarrotSourceTimeoutMs', tr_noop('Carrot Source Timeout'), 500, 5000, 100,
+       desc=tr_noop('How old a phone packet may be before the carrot source counts as gone; ' +
+                    'past this the source goes inactive instead of holding its last request. ' +
+                    'Only read while Carrot Longitudinal Source is on.')),
+    _t('CarrotLeadPreviewEnabled', tr_noop('Lead Preview'),
+       desc=tr_noop("Ease off from the lead vehicle's own deceleration, before the gap " +
+                    'starts closing. Read once when plannerd starts - restart to apply.')),
+    _t('SlcLeadDropRelaxationEnabled', tr_noop('Comfort Speed Limit Drop'),
+       desc=tr_noop('When the speed limit drops sharply under a stable lead, ease the target down ' +
+                    'at a comfort rate instead of stepping it. Vetoed by a closing gap, lead ' +
+                    'braking, a driver override or a low speed. Applies within about five seconds.')),
+    _t('SpeedLimitVisionEnabled', tr_noop('Vision Sign Reader'),
+       desc=tr_noop('Run the vision speed-limit reader: three ONNX models look at the road camera ' +
+                    'and publish the sign they read into shared memory. Started by the process ' +
+                    'manager, so restart to apply. Off by default.')),
+    _t('VisionSpeedLimitEnabled', tr_noop('Feed Vision Limit'),
+       desc=tr_noop('Let the speed-limit resolver use the detected limit. It is folded into the ' +
+                    'map source, so a map limit stays authoritative and vision can only tighten ' +
+                    'it. Applies within about five seconds.')),
+    _t('VisionSpeedLimitLowLimitFilter', tr_noop('Drop Impossible Vision Limits'),
+       desc=tr_noop('Discard detected limits at or below the threshold below - usually a misread ' +
+                    'sign. Off means every reading the reader accepts is used.')),
+    _v('VisionSpeedLimitLowLimitThreshold', tr_noop('Impossible Limit Threshold'), 0, 1000, 50,
+       fmt=lambda v: f'{v / 100.0:.1f} m/s ({v * 0.036:.0f} km/h)',
+       desc=tr_noop('A detected limit at or below this value is dropped as an impossible ' +
+                    'reading. Stored in m/s, shown in both; only read while the filter ' +
+                    'above is on. Applies within about five seconds.')),
+    _t('CarrotTrafficLightFusionEnabled', tr_noop('Traffic Light Fusion'),
+       desc=tr_noop("Fold the phone app's traffic-light state into the longitudinal plan. " +
+                    'Applies within about five seconds, no restart needed.')),
+    _t('CarrotTurnAccelEnabled', tr_noop('Curve Accel Limit'),
+       desc=tr_noop('Cap the longitudinal acceleration allowed while the car is inside a ' +
+                    'curve. Read once when plannerd starts - restart to apply.')),
+    _t('CarrotGapRecoveryEnabled', tr_noop('Gap Recovery'),
+       desc=tr_noop('Creep the follow distance back out after something (a cut-in, a hard ' +
+                    'slowdown) squeezed it short. Read once when plannerd starts - restart ' +
+                    'to apply.')),
+    _t('CarrotCutinPredecelEnabled', tr_noop('Cut-in Pre-decel'),
+       desc=tr_noop('Start slowing early for a vehicle cutting in from a neighbouring lane, ' +
+                    'instead of waiting for the gap to close. Read once when plannerd ' +
+                    'starts - restart to apply.')),
+    _t('CarrotCutoutReliefEnabled', tr_noop('Cut-out Relief'),
+       desc=tr_noop('Release the follow suppression once the lead leaves the lane, so the ' +
+                    'car does not keep hanging back. Read once when plannerd starts - ' +
+                    'restart to apply.')),
+    _t('CarrotBrakingGapEnabled', tr_noop('Comfort Decel Bound'),
+       desc=tr_noop("Let the lead vehicle's comfort-deceleration limit enter the MPC as a " +
+                    'soft bound, which softens closing speed. Read once when plannerd ' +
+                    'starts - restart to apply.')),
+    _t('CarrotCruiseCoastingEnabled', tr_noop('Cruise Coasting'),
+       desc=tr_noop('Ease off inside the overspeed band while cruising on the set speed. It ' +
+                    'can only ever reduce deceleration, never add acceleration. Read once ' +
+                    'when the longitudinal control process starts - restart to apply.')),
+    _v('CarrotCruiseCoastingPercent', tr_noop('Coasting Band'), 0, 10, 1,
+       desc=tr_noop('Width of the coasting band, in percent. Only read while Cruise Coasting ' +
+                    'is on; 0 disables the relief without touching the toggle.')),
+    _t('CarrotStoppingLeadEnabled', tr_noop('Stopped Lead Evidence'),
+       desc=tr_noop('Require range evidence before a stopped lead counts as departed, so a ' +
+                    'stationary lead is not mistaken for an open gap. Read once when ' +
+                    'plannerd starts - restart to apply.')),
+    _t('CarrotLateralReadinessEnabled', tr_noop('Lateral Readiness'),
+       desc=tr_noop('Hold lateral actuation back from a standstill until lateral input and CAN ' +
+                    'are both ready. One-way latch per drive. Read once when the control ' +
+                    'process starts - restart to apply.')),
+    _t('CarrotMapDecelEnabled', tr_noop('Map Speed Slowdown'),
+       desc=tr_noop('Let map speed limits slow the car; one of the three conditions Smart ' +
+                    'Cruise Control - Map needs. Read once when plannerd starts - restart ' +
+                    'to apply.')),
+    _t('CarrotFastRadarEnabled', tr_noop('Fast Radar Refresh'),
+       desc=tr_noop('Refresh an already-locked lead from a newer radar ' +
+                    'frame instead of promoting a new track.')),
+    _v('CustomKp', tr_noop('Steering Kp Scale'), 50, 200, 5,
+       fmt=lambda v: f'{v / 100.0:.2f}',
+       desc=tr_noop('Multiplies the lateral torque controller proportional gain. ' +
+                    '1.00 is stock behaviour; the value only takes effect while it differs ' +
+                    'from 1.00. Applies within a few seconds, no restart needed.')),
+    _t('AdvancedLateralTune', tr_noop('Advanced Lateral Tune (FLM)'),
+       desc=tr_noop('Let the FLM analyzer use the Steer Delay / Friction / Kp / Lat Accel / ' +
+                    'Ratio knobs instead of the values carParams already carries. Off keeps the ' +
+                    'analyzer reporting stock values, which is what the shipped tune compares against. ' +
+                    'Affects the analyzer only; nothing reaches the controller until runtime ' +
+                    'overrides are on and a profile is applied.')),
     _h(tr_noop('Navigation Control (advanced)')),
     _t('CarrotTrafficCongestionEnabled', tr_noop('Traffic Congestion Slowdown'),
        desc=tr_noop('Fold the phone app traffic congestion report into map-based cruise ' +
                     'control. Only ever lowers the target speed. Needs Smart Cruise ' +
                     'Control - Map to be on as well.')),
+    _t('CarrotTrafficStopProfileEnabled', tr_noop('Traffic Stop Profile'),
+       desc=tr_noop('Envelope the traffic-light stop point with a smooth, jerk-limited ' +
+                    'braking profile. It can only brake earlier or harder - it never ' +
+                    'raises the target speed.')),
     _t('CarrotNavLaneGuideBlockEnabled', tr_noop('Lane Guide Blocking'),
        desc=tr_noop('Let the phone app guided-lane arrows block lane changes toward ' +
                     'non-guided lanes. Only ever adds blocking.')),

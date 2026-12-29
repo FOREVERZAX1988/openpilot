@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <stdint.h>
 #include <cassert>
+#include <string>
+#include <vector>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -13,6 +15,7 @@
 #include "media/cam_isp_ife.h"
 #include "media/cam_sync.h"
 
+#include "common/hardware/hw.h"
 #include "common/params.h"
 #include "common/util.h"
 #include "common/swaglog.h"
@@ -1056,6 +1059,51 @@ void SpectraCamera::camera_map_bufs() {
   }
 }
 
+// CameraSensorLayout stores "cam<N>:<model|MISSING>" pairs separated by commas.
+// Older builds only appended entries, so a stale "cam<N>:MISSING" could shadow a
+// later successful probe. Resolve the last known model for a camera (falling
+// back to MISSING when no model was ever identified), then replace all of that
+// camera's entries in place when caching a probe result.
+static std::string cached_sensor_for(const std::string &cached, int camera_num) {
+  const std::string prefix = "cam" + std::to_string(camera_num) + ":";
+  std::string value, missing;
+  size_t pos = cached.find(prefix);
+  while (pos != std::string::npos) {
+    size_t start = pos + prefix.size();
+    size_t end = cached.find(',', start);
+    std::string entry = cached.substr(start, end == std::string::npos ? end : end - start);
+    if (entry == "MISSING") {
+      missing = entry;
+    } else if (!entry.empty()) {
+      value = entry;
+    }
+    pos = cached.find(prefix, pos + prefix.size());
+  }
+  return !value.empty() ? value : missing;
+}
+
+static void put_cached_sensor(Params &params, int camera_num, const std::string &value) {
+  const std::string prefix = "cam" + std::to_string(camera_num) + ":";
+  std::string stored = params.get("CameraSensorLayout");
+  std::vector<std::string> entries;
+  size_t pos = 0;
+  while (pos < stored.size()) {
+    size_t end = stored.find(',', pos);
+    std::string entry = stored.substr(pos, end == std::string::npos ? end : end - pos);
+    if (!entry.empty() && entry.compare(0, prefix.size(), prefix) != 0) {
+      entries.push_back(entry);
+    }
+    if (end == std::string::npos) break;
+    pos = end + 1;
+  }
+  std::string out;
+  for (const auto &entry : entries) {
+    out += (out.empty() ? "" : ",") + entry;
+  }
+  out += (out.empty() ? "" : ",") + prefix + value;
+  params.put("CameraSensorLayout", out.c_str());
+}
+
 bool SpectraCamera::openSensor() {
   sensor_fd = open_v4l_by_name_and_index("cam-sensor-driver", cc.camera_num);
   assert(sensor_fd >= 0);
@@ -1067,6 +1115,8 @@ bool SpectraCamera::openSensor() {
     sensor.reset(s);
     return (sensors_init() == 0);
   };
+
+  const bool is_tici = Hardware::get_device_type() == cereal::InitData::DeviceType::TICI;
 
   // Figure out which sensor we have.
   //
@@ -1085,41 +1135,37 @@ bool SpectraCamera::openSensor() {
   // manager relaunch camerad, which now boots clean from the cache.
   Params params;
   std::string cached = params.get("CameraSensorLayout");
+  std::string cached_name = cached_sensor_for(cached, cc.camera_num);
   bool used_cache = false;
   bool probe_poisoned = false;
 
-  auto sensor_from_name = [](const std::string &name) -> SensorInfo * {
+  auto sensor_from_name = [is_tici](const std::string &name) -> SensorInfo * {
     if (name == "OX03C10") return new OX03C10;
     if (name == "OS04C10") return new OS04C10;
-    if (name == "AR0231") return new AR0231;
+    if (is_tici && name == "AR0231") return new AR0231;
     return nullptr;
   };
 
-  // expected layout key for this camera: "num:model" pairs joined by commas
-  std::string want_key = "cam" + std::to_string(cc.camera_num) + ":";
-  size_t pos = cached.find(want_key);
   // A previously-recorded MISSING sensor is skipped entirely: probing it
   // again burns ~5 s of toxic-power-cycle attempts on hardware that could not
   // even answer an I2C read, and its entry already tells downstream consumers
   // the camera is absent.
-  {
-    size_t mpos = cached.find(want_key + "MISSING");
-    if (mpos != std::string::npos) {
-      LOGE("-- camera %d is MISSING per layout cache, skipping probe", cc.camera_num);
-      enabled = false;
-      sensor_missing = true;
-      disabled_cameras.insert(cc.camera_num);
-      disabled_at_ns = nanos_since_boot();
-      return false;
-    }
+  if (cached_name == "MISSING") {
+    LOGE("-- camera %d is MISSING per layout cache, skipping probe", cc.camera_num);
+    enabled = false;
+    sensor_missing = true;
+    disabled_cameras.insert(cc.camera_num);
+    disabled_at_ns = nanos_since_boot();
+    return false;
   }
-  if (!cached.empty() && pos != std::string::npos) {
-    size_t start = pos + want_key.size();
-    size_t end = cached.find(',', start);
-    std::string name = cached.substr(start, end == std::string::npos ? end : end - start);
+  if (!cached_name.empty()) {
+    const std::string name = cached_name;
     SensorInfo *s = sensor_from_name(name);
     if (s != nullptr && init_sensor_lambda(s)) {
       used_cache = true;
+      // Normalize any legacy duplicate entries for this camera so an old
+      // MISSING line cannot linger in the cache.
+      put_cached_sensor(params, cc.camera_num, name);
       LOGD("-- sensor %d from cached layout: %s", cc.camera_num, name.c_str());
     } else {
       // cached model doesn't probe (hardware changed?): fall through to discovery
@@ -1136,7 +1182,8 @@ bool SpectraCamera::openSensor() {
     std::string found;
     for (SensorInfo *s : {static_cast<SensorInfo *>(new OS04C10),
                           static_cast<SensorInfo *>(new OX03C10),
-                          static_cast<SensorInfo *>(new AR0231)}) {
+                          is_tici ? static_cast<SensorInfo *>(new AR0231) : nullptr}) {
+      if (s == nullptr) continue;
       // name comes from the enum the driver stamped on itself -- no RTTI needed
       auto actual = [](SensorInfo *s2) -> std::string {
         switch (s2->image_sensor) {
@@ -1169,20 +1216,14 @@ bool SpectraCamera::openSensor() {
       // (selfdrived ignore list, dm_process gating) treat "cam<N>:MISSING" as
       // "cabin hardware absent" and drop the DM chain instead of crash-looping
       // against a camera that cannot even answer an I2C read.
-      std::string stored = params.get("CameraSensorLayout");
-      std::string miss_entry = (stored.empty() ? "" : stored + ",") + want_key + "MISSING";
-      params.put("CameraSensorLayout", miss_entry.c_str());
+      put_cached_sensor(params, cc.camera_num, "MISSING");
       LOGE("-- camera %d recorded MISSING in layout cache", cc.camera_num);
       return false;
     }
 
-    // cache for every boot after this one. Re-read the stored layout instead
-    // of reusing the boot-time snapshot: several cameras probe in sequence and
-    // each put() replaces the whole string, so appending to the snapshot would
-    // drop the entries the earlier cameras just wrote.
-    std::string stored = params.get("CameraSensorLayout");
-    std::string entry = (stored.empty() ? "" : stored + ",") + want_key + found;
-    params.put("CameraSensorLayout", entry.c_str());
+    // Cache the identified model for every boot after this one, replacing any
+    // prior entry (including a stale MISSING) for this camera.
+    put_cached_sensor(params, cc.camera_num, found);
     LOGD("-- Probing sensor %d success (%s), layout cached", cc.camera_num, found.c_str());
 
     if (probe_poisoned) {

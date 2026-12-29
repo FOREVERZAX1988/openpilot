@@ -355,7 +355,7 @@ class MiciOffroadAlerts(NavScroller):
 
   def _confirm_uninstall(self):
     icon = gui_app.texture("icons_mici/settings/device/uninstall.png", 64, 64)
-    gui_app.push_widget(BigConfirmationDialog("slide to\nuninstall", icon, lambda: self.params.put_bool("DoUninstall", True, block=True),
+    gui_app.push_widget(BigConfirmationDialog(tr("slide to\nuninstall"), icon, lambda: self.params.put_bool("DoUninstall", True, block=True),
                                               exit_on_confirm=False))
 
   def _params_worker(self):

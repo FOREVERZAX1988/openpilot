@@ -523,3 +523,167 @@ class TestLaneHdParsing(unittest.TestCase):
 
 if __name__ == "__main__":
   unittest.main()
+
+
+# ----------------------------------------------------------------------------------
+# tc-v61 t6-fusion closing: laneAhead availability fallback + HD matchedPos
+# cross-check vs the 7714 vehicle GPS fix.
+# ----------------------------------------------------------------------------------
+
+PUBLISH_NS = 1_000_000_000 * 10
+
+
+class _FakeItemMeta:
+  def __init__(self, present: bool = True, received_age_s: float = 0.1):
+    self.present = present
+    self.receivedMonoTimeNanos = PUBLISH_NS - int(received_age_s * 1e9)
+
+
+class _FakeVehicle:
+  def __init__(self, lat: float, lon: float, present: bool = True, received_age_s: float = 0.1):
+    self.meta = _FakeItemMeta(present=present, received_age_s=received_age_s)
+    self.latitude = lat
+    self.longitude = lon
+    self.headingDeg = 0.0
+    self.speedKph = 0.0
+
+
+class _FakeLaneHDWithPos(_FakeLaneHD):
+  def __init__(self, **kw):
+    super().__init__(**kw)
+    self.matchedPosValid = kw.get("matchedPosValid", False)
+    self.matchedLatitude = kw.get("matchedLatitude", 0.0)
+    self.matchedLongitude = kw.get("matchedLongitude", 0.0)
+    self.matchedHeadingDeg = kw.get("matchedHeadingDeg", 0.0)
+
+
+def _make_navi_with_publish(lane=None, ahead_lanes=None, vehicle=None):
+  navi = _make_carrot_navi(lane)
+  navi.laneHD = _FakeLaneHDWithPos(available=True)
+  navi.publishMonoTimeNanos = PUBLISH_NS
+  navi.laneAhead = ahead_lanes or []
+  navi.vehicle = vehicle
+  if navi.laneCurrent is not None and getattr(navi.laneCurrent, "meta", None) is not None:
+    navi.laneCurrent.meta.receivedMonoTimeNanos = PUBLISH_NS - int(0.1 * 1e9)
+  for ahead_lane in navi.laneAhead:
+    meta = getattr(ahead_lane, "meta", None)
+    if meta is not None and not getattr(meta, "receivedMonoTimeNanos", 0):
+      meta.receivedMonoTimeNanos = PUBLISH_NS - int(0.1 * 1e9)
+  return navi
+
+
+class TestLaneAheadFallback(unittest.TestCase):
+  """laneAhead stands in when laneCurrent is absent/malformed (same freshness gate)."""
+
+  def _merge(self, navi):
+    cs_sp = _FakeCarStateSP()
+    carrot_navi_fusion.merge_carrot_navi_lanes(cs_sp, navi)
+    return cs_sp
+
+  def test_lane_current_valid_ignores_lane_ahead(self):
+    current = _make_lane(count=3, current_lane=2, available=[1, 1, 1])
+    # ahead says the right side is unavailable; current is authoritative -> open
+    ahead = _make_lane(count=3, current_lane=2, available=[1, 1, 0])
+    navi = _make_navi_with_publish(lane=current, ahead_lanes=[ahead])
+    cs_sp = self._merge(navi)
+    self.assertFalse(cs_sp.carrotRightLineBlocked)
+
+  def test_missing_lane_current_uses_lane_ahead(self):
+    ahead = _make_lane(count=3, current_lane=1, available=[1, 1, 0])
+    navi = _make_navi_with_publish(lane=None, ahead_lanes=[ahead])
+    cs_sp = self._merge(navi)
+    self.assertTrue(cs_sp.carrotLaneValid)
+    self.assertTrue(cs_sp.carrotLeftLineBlocked)
+    self.assertFalse(cs_sp.carrotRightLineBlocked)
+
+  def test_malformed_lane_current_falls_back_to_lane_ahead(self):
+    current = _make_lane(count=0, current_lane=0, available=[], present=True)
+    ahead = _make_lane(count=3, current_lane=3, available=[0, 1, 1])
+    navi = _make_navi_with_publish(lane=current, ahead_lanes=[ahead])
+    cs_sp = self._merge(navi)
+    self.assertTrue(cs_sp.carrotLaneValid)
+    self.assertTrue(cs_sp.carrotRightLineBlocked)
+
+  def test_stale_lane_ahead_is_inert(self):
+    ahead = _make_lane(count=3, current_lane=1, available=[1, 1, 0])
+    ahead.meta.receivedMonoTimeNanos = PUBLISH_NS - int((carrot_navi_fusion.HD_LANE_MAX_AGE_S + 0.5) * 1e9)
+    navi = _make_navi_with_publish(lane=None, ahead_lanes=[ahead])
+    cs_sp = self._merge(navi)
+    self.assertFalse(cs_sp.carrotLaneValid)
+    self.assertFalse(cs_sp.carrotLeftLineBlocked)
+    self.assertFalse(cs_sp.carrotRightLineBlocked)
+
+  def test_first_usable_ahead_entry_wins(self):
+    bad = _make_lane(count=0, current_lane=0, available=[], present=True)
+    good = _make_lane(count=3, current_lane=2, available=[1, 1, 1])
+    navi = _make_navi_with_publish(lane=None, ahead_lanes=[bad, good])
+    cs_sp = self._merge(navi)
+    self.assertTrue(cs_sp.carrotLaneValid)
+    self.assertFalse(cs_sp.carrotLeftLineBlocked)
+    self.assertFalse(cs_sp.carrotRightLineBlocked)
+
+
+class TestHdMatchedPosCrossCheck(unittest.TestCase):
+  """HD matched position must agree with the fresh vehicle GPS fix."""
+
+  # ~0.00045 deg of latitude is ~50 m; use 30 m (match) and 300 m (mismatch).
+  _CLOSE_LAT, _CLOSE_LON = 37.3000, 127.0000
+  _MATCHED_OK = (_CLOSE_LAT + 30.0 / 111_320.0, _CLOSE_LON)
+  _MATCHED_FAR = (_CLOSE_LAT + 300.0 / 111_320.0, _CLOSE_LON)
+
+  def _hd(self, matched_latlon=None, vehicle=None, matched_valid=True):
+    # hd_lane_state judges HD freshness off the laneCurrent receipt, so the
+    # HD fixtures carry a valid fresh current-position item too.
+    navi = _make_navi_with_publish(
+      lane=_make_lane(count=3, current_lane=2, available=[1, 1, 1]), vehicle=vehicle)
+    hd = navi.laneHD
+    hd.available = True
+    hd.hd = True
+    hd.laneCount = 3
+    hd.curLaneIdx0 = 1
+    hd.curLaneNumConf = 0.9
+    hd.totalLaneCntConf = 0.9
+    if matched_latlon is not None:
+      hd.matchedPosValid = matched_valid
+      hd.matchedLatitude, hd.matchedLongitude = matched_latlon
+    return carrot_navi_fusion.hd_lane_state(navi)
+
+  def test_matching_position_keeps_hd_usable(self):
+    vehicle = _FakeVehicle(self._CLOSE_LAT, self._CLOSE_LON)
+    state = self._hd(self._MATCHED_OK, vehicle=vehicle)
+    self.assertTrue(state["usable"])
+    self.assertFalse(state["matchMismatch"])
+    self.assertLess(state["matchDistM"], carrot_navi_fusion.HD_MATCH_MAX_DIST_M)
+
+  def test_far_matched_position_drops_hd(self):
+    vehicle = _FakeVehicle(self._CLOSE_LAT, self._CLOSE_LON)
+    state = self._hd(self._MATCHED_FAR, vehicle=vehicle)
+    self.assertFalse(state["usable"])
+    self.assertTrue(state["matchMismatch"])
+    self.assertGreater(state["matchDistM"], carrot_navi_fusion.HD_MATCH_MAX_DIST_M)
+
+  def test_mismatched_hd_never_blocks(self):
+    cs_sp = _FakeCarStateSP()
+    vehicle = _FakeVehicle(self._CLOSE_LAT, self._CLOSE_LON)
+    navi = _make_navi_with_publish(vehicle=vehicle)
+    navi.laneHD = _FakeLaneHDWithPos(
+      available=True, hd=True, laneCount=3, curLaneIdx0=1,
+      curLaneNumConf=0.9, totalLaneCntConf=0.9,
+      leftBlocked=True, rightBlocked=True,
+      matchedPosValid=True,
+      matchedLatitude=self._MATCHED_FAR[0], matchedLongitude=self._MATCHED_FAR[1])
+    carrot_navi_fusion.merge_carrot_navi_lanes(cs_sp, navi)
+    self.assertFalse(cs_sp.carrotLeftLineBlocked)
+    self.assertFalse(cs_sp.carrotRightLineBlocked)
+
+  def test_stale_vehicle_fix_skips_the_check(self):
+    vehicle = _FakeVehicle(self._CLOSE_LAT, self._CLOSE_LON,
+                           received_age_s=carrot_navi_fusion.HD_MATCH_MAX_AGE_S + 1.0)
+    state = self._hd(self._MATCHED_FAR, vehicle=vehicle)
+    self.assertTrue(state["usable"])  # no fresh fix -> check skipped, no drop
+
+  def test_missing_matched_pos_skips_the_check(self):
+    vehicle = _FakeVehicle(self._CLOSE_LAT, self._CLOSE_LON)
+    state = self._hd(None, vehicle=vehicle)
+    self.assertTrue(state["usable"])
+    self.assertFalse(state["matchMismatch"])

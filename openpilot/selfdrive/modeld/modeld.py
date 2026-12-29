@@ -11,8 +11,7 @@ os.environ.setdefault('AM_POWER_LIMIT', '100')
 os.environ.setdefault('AM_PERF_LEVEL', 'high')
 from tinygrad.device import Buffer, Device
 from tinygrad.dtype import DType, dtypes
-from tinygrad.engine.jit import CapturedJit
-from tinygrad.codegen.compile import lower_and_compile
+from tinygrad.engine.realize import run_linear
 from tinygrad.tensor import Tensor
 from tinygrad.helpers import round_up
 from tinygrad.uop.ops import UOp
@@ -33,7 +32,7 @@ from msgq.visionipc import VisionIpcClient, VisionBuf
 from opendbc.car.car_helpers import get_demo_car_params
 from openpilot.common.swaglog import cloudlog
 from openpilot.common.params import Params
-from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man
+from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man, get_carrot_navi_fusion
 from openpilot.sunnypilot.carrot.carrot_navi_coordination import CarrotNaviLaneCoordinator
 from openpilot.common.dm import is_dm_disabled
 from openpilot.common.filter_simple import FirstOrderFilter
@@ -48,8 +47,8 @@ from openpilot.selfdrive.modeld.fill_model_msg import fill_model_msg, fill_drivi
 from openpilot.selfdrive.modeld.lane_width import LaneWidthEstimator
 from openpilot.selfdrive.modeld.constants import ModelConstants, Plan
 from openpilot.selfdrive.modeld.signal_shadow import ShadowClient
-from openpilot.selfdrive.modeld.helpers import (MODELS_DIR, chestnut_present, chestnut_compiled, modeld_pkl_path,
-                                                load_oob, wait_for_chestnut, validate_navigation_contract)
+from openpilot.selfdrive.modeld.helpers import (MODELS_DIR, chestnut_present, chestnut_compiled, load_model, model_path,
+                                                wait_for_chestnut, validate_navigation_contract)
 from openpilot.selfdrive.navigation.map_client import MapInput
 from openpilot.sunnypilot import jetlink_adapter
 from openpilot.sunnypilot.modeld_v2.model_settings import ModelSettings, with_blendful
@@ -166,8 +165,12 @@ DTYPES_FROM_NUMPY = {np.dtype(np.float32): dtypes.float32, np.dtype(np.uint8): d
 
 def compile_copy(tensor: Tensor) -> Callable[[], Tensor]:
   fn, externs = Tensor.export(tensor)
-  jit = CapturedJit(tensor, Tensor.compile(fn), externs, [], [], {})
-  return lambda: jit([], {})
+  linked = Tensor.link(Tensor.compile(fn), externs)
+
+  def copy():
+    run_linear(linked, input_uops=externs, jit=True)
+    return tensor
+  return copy
 
 
 class ModelState(ModelStateBase):
@@ -175,7 +178,7 @@ class ModelState(ModelStateBase):
 
   def __init__(self, cam_w: int, cam_h: int, chestnut: bool):
     ModelStateBase.__init__(self)
-    jits = load_oob(modeld_pkl_path(chestnut), chestnut)
+    jits = load_model('driving', chestnut)
     self.model_device = jits['input_specs']['new_img'][2]
     self.input_shapes = {name: (shape, np.dtype(dtype)) for name, (shape, dtype, _) in jits['input_specs'].items()}
     self.state_pairs = {name: f'next_{name}' for name in self.input_shapes if f'next_{name}' in jits['metadata']['output_shapes']}
@@ -185,16 +188,13 @@ class ModelState(ModelStateBase):
 
     self.prev_desire = np.zeros(ModelConstants.DESIRE_LEN, dtype=np.float32)
     self.chestnut = chestnut
-    self.signal_shadow = ShadowClient.optional(modeld_pkl_path(False).parent / 'driving_supercombo.onnx') if not chestnut else None
+    self.signal_shadow = ShadowClient.optional(MODELS_DIR / 'driving_supercombo.onnx') if not chestnut else None
 
     stride, y_height, uv_height, _ = get_nv12_info(cam_w, cam_h)
     self.frame_copy_size = stride * (y_height + uv_height)
     self.pack_inputs()
-    with open(MODELS_DIR / f'{"big_" if chestnut else ""}driving_warp_{cam_w}x{cam_h}_tinygrad.pkl', 'rb') as f:
-      self.run_warp = pickle.load(f)['run']
-    self.run_warp.captured._linear = lower_and_compile(self.run_warp.captured._linear)
+    self.run_warp = load_model(f'driving_warp_{cam_w}x{cam_h}', chestnut)['run']
     self.run_model = jits['run']
-    self.run_model.captured._linear = lower_and_compile(self.run_model.captured._linear)
     self.outputs = {name: Tensor(np.zeros(shape, dtype=dtype), device=device).realize() for name, (shape, dtype, device) in jits['output_specs'].items()}
     self.copy_outputs = compile_copy(self.outputs['outputs'].to('CPU'))
     self.parser = Parser()
@@ -299,7 +299,9 @@ class ModelState(ModelStateBase):
     self.run(dummy_frames, dict.fromkeys(self.vision_input_names, eye), {k: np.zeros(v, dtype=np.float32) for k, v in dims.items()})
     self.packed_input[:] = 0
     for key in self.state_pairs:
-      self.input_queues[key].assign(0).realize()
+      # assign(0) would compile a kernel
+      buf = self.input_queues[key]._buffer()
+      buf.copy_from(Tensor(np.zeros(buf.nbytes, dtype=np.uint8), device='NPY')._buffer())
     self.prev_desire[:] = 0
 
 
@@ -406,7 +408,7 @@ def main(demo=False):
   model_receipt = ModelReceiptOwner(report=lambda reason: cloudlog.warning("modeld load identity unavailable: %s", reason))
   model_receipt.start()
   if isinstance(model, ModelState):
-    artifact_path = modeld_pkl_path(model.chestnut)
+    artifact_path = model_path('driving', model.chestnut)
     artifact_identity = model_receipt.capture(artifact_path)
     prepared = model_receipt.prepare(artifact_path, artifact_identity)
     variant = ModelVariant.CHESTNUT if model.chestnut else ModelVariant.SMALL
@@ -420,7 +422,7 @@ def main(demo=False):
   pm = PubMaster(pub_socks)
   sm = SubMaster(["deviceState", "carState", "narrowRoadCameraState", "extrinsicsCalibration",
                   "driverMonitoringState", "carControl", "carControlSP", "controlsState",
-                  "lateralDelay", "carStateSP", "carrotManSP", "carrotNaviSP", "radarState",
+                  "lateralDelay", "carStateSP", "carrotManSP", "carrotNaviSP", "carrotNaviFusionSP", "radarState",
                   "navInstructionCarrotSP", "navRoute"])
 
   publish_state = PublishState()
@@ -615,8 +617,10 @@ def main(demo=False):
       # Additive-only: these flags may block, never unblock; DH treats them
       # together with the BSM hard blocks (nudges cannot override).
       carrot_navi_msg = sm['carrotNaviSP'] if sm.valid.get('carrotNaviSP', False) else None
+      fusion_msg = get_carrot_navi_fusion(sm)
+      etc_block_side = int(getattr(fusion_msg, 'etcLaneGuideSide', 0) or 0) if fusion_msg is not None else 0
       coord_block_left, coord_block_right = carrot_lane_coord.update(
-        carrot_navi_msg, str(getattr(carrot_man, 'atcType', "") or ""), DT_MDL)
+        carrot_navi_msg, str(getattr(carrot_man, 'atcType', "") or ""), DT_MDL, etc_block_side=etc_block_side)
       left_lane_line_blocked = left_lane_line_blocked or coord_block_left
       right_lane_line_blocked = right_lane_line_blocked or coord_block_right
 
@@ -648,9 +652,11 @@ def main(demo=False):
       pm.send('cameraOdometry', posenet_send)
       pm.send('modelDataV2SP', mdv2sp_send)
       # Re-publish the actual load identity every 5s (owner self-throttles) so
-      # routes started after warm-up retain it; without the cereal
-      # modelIdentity service this reports publication-failed and no-ops.
-      model_receipt.publish(pm, time.monotonic_ns())
+      # routes started after warm-up retain it. The optional modelIdentity
+      # endpoint is not in cereal SERVICE_LIST on this fork, so skip the call
+      # instead of emitting "publication-failed" on every inference frame.
+      if "modelIdentity" in pm.sock:
+        model_receipt.publish(pm, time.monotonic_ns())
     last_vipc_frame_id = meta_main.frame_id
 
 if __name__ == "__main__":

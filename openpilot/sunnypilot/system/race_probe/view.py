@@ -11,6 +11,12 @@ UI, so it is tested on its own.
 from collections.abc import Callable
 from typing import NamedTuple
 
+try:
+  from openpilot.system.ui.lib.multilang import tr
+except ImportError:  # headless tests may run without UI dependencies
+  def tr(s: str) -> str:
+    return s
+
 ACTIONS = ("start", "stop")
 TITLES = {"start": "start test", "stop": "stop"}
 STALE_S = 5.0                   # raceprobed writes its status twice a second
@@ -79,7 +85,7 @@ def running(st: dict | None) -> bool:
 
 
 def _ms(us) -> str:
-  return f"{float(us) / 1000:.2f} ms"
+  return tr("{} ms").format(f"{float(us) / 1000:.2f}")
 
 
 SUBMITTED, SUBMITTING, OFFLINE = "submitted to zoompilot ✓", "submitting to zoompilot...", "connect wifi to submit"
@@ -107,14 +113,14 @@ def _result_card(r: dict, sent: str) -> Card:
     # the title and the line under it are for the driver; the numbers are for zoompilot:
     # the read (q, ms from the read's tick to 0xFD) or, off the four expected points, its time before 0xFD
     q = r.get("q_ms")
-    where = f"Read {q}" if q is not None else "Read"
-    numbers = f"{where} ({_ms(r.get('read_us') or 0)}), fit {100 * float(r.get('score') or 0):.0f}%. {when}".strip()
+    where = tr("Read {}").format(q) if q is not None else "Read"
+    numbers = tr("{} ({}), fit {}%. {}").format(where, _ms(r.get('read_us') or 0), 100 * float(r.get('score') or 0), when).strip()
     if r.get("covered"):
       return Card("timing ok", sent or "the race covers this engine", None, numbers)
     return Card("timing differs", sent, None, numbers, "warn")
-  dated = (lambda text: f"{text} {when}".strip()) if sent else (lambda text: text)
+  dated = (lambda text: tr("{} {}").format(text, when).strip()) if sent else (lambda text: text)
   if outcome == "takes_all":
-    return Card("no lost reads", sent or when, None, dated(f"Every frame taken over {int(r.get('cycles') or 0)} cycles."))
+    return Card("no lost reads", sent or when, None, dated(tr("Every frame taken over {} cycles.").format(int(r.get('cycles') or 0))))
   return Card("no result", sent or when, None, dated(INCONCLUSIVE.get(r.get("why") or "", "Run it again.")), "warn")
 
 
@@ -131,7 +137,7 @@ def card(st: dict | None, is_stale: bool = False, sent: str = "") -> Card:
   if state == "running":
     frac = min(max(float(st.get("progress") or 0.0), 0.0), 1.0)
     eta = st.get("eta_s")
-    left = f" | {max(1, round(float(eta) / 60))} min left" if isinstance(eta, (int, float)) else ""
+    left = tr(" | {} min left").format(max(1, round(float(eta) / 60))) if isinstance(eta, (int, float)) else ""
     return Card("testing", f"{100 * frac:.0f}%{left}", frac, "Stay in park, engine on.", "busy")
   end, why = st.get("end"), st.get("why") or ""
   if end == "interrupted":

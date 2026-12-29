@@ -5,6 +5,7 @@
 #include <bitset>
 #include <cassert>
 #include <cerrno>
+#include <filesystem>
 #include <memory>
 #include <thread>
 #include <utility>
@@ -29,6 +30,12 @@ ExitHandler do_exit;
 // so UDS/fw queries reach powertrain ECUs that are only wired to the aux;
 // once safety is configured it switches to segment routing (buses 4-6).
 std::atomic<bool> aux_elm327_mirror{false};
+
+// zoompilot: the Mazda mode for the parked radar race test (sunnypilot/system/race_probe, RaceProbeSession):
+// MazdaSafetyFlags.RADAR_RACE | RACE_PROBE (opendbc/car/mazda/values.py). Under it the panda races only a stopped
+// car's radar frames that have ACC off, which the PCM echoes and never executes (opendbc mazda_race.h).
+constexpr uint16_t MAZDA_RACE_PROBE_PARAM = 8U | 32U;
+static bool race_probe_mode = false;  // the panda was in that mode at the last look: its timing is read every pass
 
 bool check_connected(Panda *panda) {
   if (!panda->connected()) {
@@ -216,7 +223,32 @@ void fill_panda_can_state(cereal::PandaState::PandaCanState::Builder &cs, const 
   cs.setCanCoreResetCnt(can_health.can_core_reset_cnt);
 }
 
-std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_panda, bool dual_can, bool is_onroad, bool spoofing_started, bool always_offroad, bool eps_flash, bool eps_listen) {
+// zoompilot: the panda's race timing into the rlog, as customReservedRawData0 = "RCT1" + race_telemetry_t
+// (panda board/drivers/race_declarations.h): when the sender's frame, ours and the receiver's beacon were
+// on the bus, in the panda's microseconds, and what the bus hold did. CAN in the rlog comes in 10 ms
+// batches, which cannot place a lost race against the receiver's read. Called at 20 Hz onroad: every call
+// while the slot sees the sender, one look a second otherwise. Called every pass (100 Hz, every = true) for
+// the parked race test, which needs each of the sender's 50 Hz cycles.
+void send_race_telemetry(Panda *panda, PubMaster *pm, bool every = false) {
+  static uint32_t last_seq = 0;
+  static bool live = false;
+  static int calls = 0;
+  if (!every && !live && (calls++ % 20 != 0)) return;
+
+  std::string t = panda->get_race_telemetry();
+  uint32_t seq = 0;
+  if (t.size() >= sizeof(seq)) memcpy(&seq, t.data(), sizeof(seq));
+  live = seq != last_seq;
+  last_seq = seq;
+  if (!live) return;
+
+  t.insert(0, "RCT1");
+  MessageBuilder msg;
+  msg.initEvent().setCustomReservedRawData0(kj::arrayPtr((const uint8_t *)t.data(), t.size()));
+  pm->send("customReservedRawData0", msg);
+}
+
+std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_panda, bool dual_can, bool is_onroad, bool spoofing_started, bool always_offroad, bool eps_flash, bool eps_listen, bool race_probe) {
   // build msg
   MessageBuilder msg;
   auto evt = msg.initEvent();
@@ -224,6 +256,7 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
   auto pss = evt.initPandaStates(num_states);
 
   std::optional<bool> ignition;
+  race_probe_mode = false;
   for (int i = 0; i < num_states; i++) {
     Panda *p = (i == 0) ? panda : aux_panda;
 
@@ -258,13 +291,17 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
       health.flags_pkt &= ~HEALTH_FLAG_IGNITION_LINE;
     }
 
-    bool ignition_local = ((health.flags_pkt & (HEALTH_FLAG_IGNITION_LINE | HEALTH_FLAG_IGNITION_CAN)) != 0U) && !always_offroad;
+    bool ignition_panda = (health.flags_pkt & (HEALTH_FLAG_IGNITION_LINE | HEALTH_FLAG_IGNITION_CAN)) != 0U;
+    bool ignition_local = ignition_panda && !always_offroad;
 
     // eps_flash (EpsFlashSession, offroad only): epsflashd talks to the EPS through sendcan. The CAN transceivers
     // stay on whatever the ignition does, so the EPS boot's start-up window is caught after an ignition cycle.
     // eps_listen (EpsFlashListen, offroad only, the EPS page open): the transceivers stay on with the ignition off and
     // the safety mode unchanged, so epsflashd can see the car's bus go quiet before an install.
-    bool power_save_desired = !ignition_local && !eps_flash && !eps_listen;
+    // race_probe (RaceProbeSession, offroad only, never with eps_flash): Mazda's probe mode while the ignition is on,
+    // which races with the bus hold off, so raceprobed can see where the PCM reads. Only the primary panda may enter
+    // any of these offroad diagnostic modes; the aux panda must stay NO_OUTPUT.
+    bool power_save_desired = !ignition_local && !eps_flash && !eps_listen && !(race_probe && (i == 0));
     if (((health.flags_pkt & HEALTH_FLAG_POWER_SAVE_ENABLED) != 0U) != power_save_desired) {
       p->set_power_saving(power_save_desired);
     }
@@ -272,9 +309,14 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
     // set safety mode to NO_OUTPUT when car is off or we're not onroad. ELM327 is an alternative if we want to leverage athenad/connect
     // eps_flash: ELM327 instead, relay closed as in NO_OUTPUT; it lets 8-byte frames out on 0x600-0x7FF only, and
     // epsflashd narrows that to 0x730 and 0x6B0 (eps_flash/canio.py)
-    // safety: only the primary panda (i==0) may enter ELM327; the aux panda must stay NO_OUTPUT.
+    // safety: only the primary panda (i==0) may enter ELM327 or Mazda race probe; the aux panda must stay NO_OUTPUT.
     bool should_close_relay = !ignition_local || !is_onroad;
-    if (should_close_relay && eps_flash && (i == 0)) {
+    if (should_close_relay && race_probe && !eps_flash && ignition_panda && (i == 0)) {
+      if ((health.safety_mode_pkt != (uint8_t)(cereal::CarParams::SafetyModel::MAZDA)) || (health.safety_param_pkt != MAZDA_RACE_PROBE_PARAM)) {
+        p->set_safety_model(cereal::CarParams::SafetyModel::MAZDA, MAZDA_RACE_PROBE_PARAM);
+      }
+      race_probe_mode = true;
+    } else if (should_close_relay && eps_flash && (i == 0)) {
       if ((health.safety_mode_pkt != (uint8_t)(cereal::CarParams::SafetyModel::ELM327)) || (health.safety_param_pkt != 1U)) {
         p->set_safety_model(cereal::CarParams::SafetyModel::ELM327, 1U);
       }
@@ -286,7 +328,6 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
     if (health.safety_mode_pkt == (uint8_t)(cereal::CarParams::SafetyModel::SILENT)) {
       p->set_safety_model(cereal::CarParams::SafetyModel::NO_OUTPUT);
     }
-
 
     if (i == 0) {
       if (!p->comms_healthy()) {
@@ -322,6 +363,17 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
   return ignition;
 }
 
+// the comma three panda can't measure the input voltage, a bogus low reading shuts the device down offroad
+static int read_ina231(const std::string &file) {
+  static std::string dir;
+  if (dir.empty()) {
+    for (const auto &d : std::filesystem::directory_iterator("/sys/class/hwmon")) {
+      if (util::strip(util::read_file(d.path() / "name")) == "ina231") dir = d.path();
+    }
+  }
+  return std::atoi(util::read_file(dir + "/" + file).c_str());
+}
+
 void send_peripheral_state(Panda *panda, PubMaster *pm) {
   auto health_opt = panda->get_state();
   if (!health_opt) {
@@ -336,8 +388,9 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
   ps.setPandaType(panda->hw_type);
 
   health_t health = *health_opt;
-  ps.setVoltage(health.voltage_pkt);
-  ps.setCurrent(health.current_pkt);
+  const bool is_dos = panda->hw_type == cereal::PandaState::PandaType::DOS;
+  ps.setVoltage(is_dos ? read_ina231("in1_input") : health.voltage_pkt);
+  ps.setCurrent(is_dos ? read_ina231("curr1_input") : health.current_pkt);
 
   uint16_t fan_speed_rpm = panda->get_fan_speed();
   ps.setFanSpeedRpm(fan_speed_rpm);
@@ -345,8 +398,8 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
   pm->send("peripheralState", msg);
 }
 
-void process_panda_state(Panda *panda, Panda *peripheral_panda, PubMaster *pm, bool engaged, bool engaged_mads, bool is_onroad, bool spoofing_started, bool always_offroad, bool dual_can, bool eps_flash, bool eps_listen) {
-  auto ignition_opt = send_panda_states(pm, panda, peripheral_panda, dual_can, is_onroad, spoofing_started, always_offroad, eps_flash, eps_listen);
+void process_panda_state(Panda *panda, Panda *peripheral_panda, PubMaster *pm, bool engaged, bool engaged_mads, bool is_onroad, bool spoofing_started, bool always_offroad, bool dual_can, bool eps_flash, bool eps_listen, bool race_probe) {
+  auto ignition_opt = send_panda_states(pm, panda, peripheral_panda, dual_can, is_onroad, spoofing_started, always_offroad, eps_flash, eps_listen, race_probe);
   if (!ignition_opt) {
     LOGE("Failed to get ignition_opt");
     return;
@@ -458,7 +511,7 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
   // Start helper thread for event-driven sendcan.
   RateKeeper rk("pandad", 100);
   SubMaster sm({"selfdriveState", "deviceState", "selfdriveStateSP"});
-  PubMaster pm({"can", "pandaStates", "peripheralState"});
+  PubMaster pm({"can", "pandaStates", "peripheralState", "customReservedRawData0"});
   std::thread send_thread(can_send_thread, panda, aux_can_panda, dual_can, fake_send);
 
   // secondary CAN panda receive thread (publishes buses 4-6)
@@ -478,16 +531,20 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
   bool always_offroad = false;
   bool eps_flash = false;
   bool eps_listen = false;
+  bool race_probe = false;
   Params params;
 
   // Main loop: receive CAN first, then process lower priority panda and peripheral state.
-  while (!do_exit) {
+  while (!do_exit && panda->connected()) {
+    const uint64_t tick = nanos_since_boot();
     can_recv(panda, &pm);
 
     // Process peripheral state at 20 Hz
     if (rk.frame() % 5 == 0) {
       process_peripheral_state(peripheral_panda, &pm, no_fan_control, is_onroad);
+      if (is_onroad) send_race_telemetry(panda, &pm);
     }
+    if (race_probe_mode) send_race_telemetry(panda, &pm, true);
 
     // Process panda state at 10 Hz
     if (rk.frame() % 10 == 0) {
@@ -500,7 +557,8 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
       always_offroad = panda_safety.getOffroadMode();
       eps_flash = !is_onroad && params.getBool("EpsFlashSession");
       eps_listen = !is_onroad && params.getBool("EpsFlashListen");
-      process_panda_state(panda, peripheral_panda, &pm, engaged, engaged_mads, is_onroad, spoofing_started, always_offroad, dual_can, eps_flash, eps_listen);
+      race_probe = !is_onroad && params.getBool("RaceProbeSession");
+      process_panda_state(panda, peripheral_panda, &pm, engaged, engaged_mads, is_onroad, spoofing_started, always_offroad, dual_can, eps_flash, eps_listen, race_probe);
       panda_safety.configureSafetyMode(is_onroad);
       if (aux_safety) {
         aux_safety->configureSafetyMode(is_onroad);
@@ -525,7 +583,19 @@ void pandad_run(Panda *panda, Panda *peripheral_panda, bool dual_can) {
       }
     }
 
+    // An EPS backup waits for the reply to every 5 bytes: collect CAN every 2 ms, not once a tick. The last one starts
+    // early enough to leave the tick at 10 ms.
+    while (eps_flash && !do_exit && nanos_since_boot() - tick < 7e6) {
+      util::sleep_for(2);
+      can_recv(panda, &pm);
+    }
+
     rk.keepTime();
+  }
+
+  if (!panda->connected()) {
+    LOGE("lost panda, exiting");
+    do_exit = true;  // for the send thread
   }
 
   // Close relay on exit to prevent a fault

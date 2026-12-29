@@ -34,6 +34,17 @@ import threading
 import zlib
 from typing import Any
 
+from openpilot.sunnypilot.common.safety_guards import (
+  blocked_onroad_reason,
+  is_param_action_safe_onroad,
+)
+
+from .params import (
+  AGNOS_OWNED_PARAMS,
+  BACKUP_EXCLUDED_PARAMS,
+  INTERNAL_SESSION_PARAMS,
+)
+
 try:
   import brotli
 except Exception:
@@ -69,6 +80,11 @@ def _backup_param_names(params) -> list[str]:
   names: list[str] = []
   for raw in params.all_keys():
     key = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
+    # Internal session keys, AGNOS-owned keys and restore-excluded keys must
+    # not travel in a backup either: exporting them would make the next
+    # restore try to write device-owned state back.
+    if key in INTERNAL_SESSION_PARAMS or key in AGNOS_OWNED_PARAMS or key in BACKUP_EXCLUDED_PARAMS:
+      continue
     try:
       key_type = params.get_type(key)
     except Exception:
@@ -128,7 +144,13 @@ def write_params_backup_file(params, path: str) -> dict[str, Any]:
 
 
 def restore_param_values_from_backup(params, values: dict[str, Any], source: str = "restore") -> dict[str, Any]:
-  """Write each value through the single-key path. Returns per-key counts, never raises."""
+  """Write each value through the single-key path. Returns per-key counts, never raises.
+
+  Internal session keys, AGNOS-owned keys and BACKUP_EXCLUDED_PARAMS are skipped
+  before any write is attempted (cp parity): a restore must never overwrite
+  device-owned state, and a stale backup file must not resurrect an excluded
+  key. Driving-critical keys are additionally refused while the car is moving.
+  """
   from ..services.params_typed import set_param_value
   from .param_changes import append_param_change
 
@@ -136,7 +158,16 @@ def restore_param_values_from_backup(params, values: dict[str, Any], source: str
   fail_count = 0
   failures: list[dict[str, str]] = []
 
+  try:
+    onroad = bool(params.get_bool("IsOnroad"))
+  except Exception:
+    onroad = False
+
   for key, value in values.items():
+    if key in INTERNAL_SESSION_PARAMS or key in AGNOS_OWNED_PARAMS:
+      continue
+    if source != "reset_defaults" and key in BACKUP_EXCLUDED_PARAMS:
+      continue
     try:
       try:
         key_type = params.get_type(key)
@@ -144,6 +175,12 @@ def restore_param_values_from_backup(params, values: dict[str, Any], source: str
         key_type = None
       if key_type is not None and _is_unsupported(key_type):
         continue
+
+      # The single-key write path refuses driving-critical changes onroad; the
+      # same check here keeps the failure message readable and keeps a bulk
+      # restore from half-applying the blocklist one exception at a time.
+      if not is_param_action_safe_onroad(key, onroad):
+        raise ValueError(blocked_onroad_reason(key, True))
 
       try:
         previous = params.get(key, block=False, return_default=False)
@@ -192,7 +229,8 @@ def _values_equal(key_type: Any, left: Any, right: Any) -> bool:
     return str(left) == str(right)
 
 
-def preview_param_restore_values(params, values: dict[str, Any], selected_keys: list[str] | None = None) -> dict[str, Any]:
+def preview_param_restore_values(params, values: dict[str, Any], selected_keys: list[str] | None = None,
+                                 source: str = "restore") -> dict[str, Any]:
   """Classify each incoming value so the app can show the diff before applying it."""
   from ..services.params_typed import get_param_values
 
@@ -209,26 +247,35 @@ def preview_param_restore_values(params, values: dict[str, Any], selected_keys: 
     type_name = "unknown"
     normalized: Any = raw_value
 
-    try:
-      key_type = params.get_type(key)
-    except Exception:
-      key_type = None
-
-    if key_type is None:
+    if key in INTERNAL_SESSION_PARAMS or key in AGNOS_OWNED_PARAMS:
       status = "invalid"
-      reason = "unknown parameter"
+      reason = "controlled internally"
+      can_apply = False
+    elif source != "reset_defaults" and key in BACKUP_EXCLUDED_PARAMS:
+      status = "skipped"
+      reason = "excluded from backup restore"
       can_apply = False
     else:
-      type_name = _type_name(key_type)
-      if _is_unsupported(key_type):
-        status = "skipped"
-        reason = "unsupported type"
+      try:
+        key_type = params.get_type(key)
+      except Exception:
+        key_type = None
+
+      if key_type is None:
+        status = "invalid"
+        reason = "unknown parameter"
         can_apply = False
       else:
-        normalized = _normalize_param_value(key_type, raw_value)
-        if _values_equal(key_type, current_values.get(key, ""), normalized):
-          status = "same"
+        type_name = _type_name(key_type)
+        if _is_unsupported(key_type):
+          status = "skipped"
+          reason = "unsupported type"
           can_apply = False
+        else:
+          normalized = _normalize_param_value(key_type, raw_value)
+          if _values_equal(key_type, current_values.get(key, ""), normalized):
+            status = "same"
+            can_apply = False
 
     is_selected = can_apply and (not selected or key in selected)
     if is_selected:
@@ -249,7 +296,7 @@ def preview_param_restore_values(params, values: dict[str, Any], selected_keys: 
 
 def restore_param_values_validated(params, values: dict[str, Any], selected_keys: list[str] | None = None,
                                    source: str = "restore") -> dict[str, Any]:
-  preview = preview_param_restore_values(params, values, selected_keys)
+  preview = preview_param_restore_values(params, values, selected_keys, source=source)
   apply_values = {entry["key"]: entry["value"] for entry in preview["entries"] if entry.get("apply")}
   result = restore_param_values_from_backup(params, apply_values, source=source) if apply_values else {
     "ok_cnt": 0,

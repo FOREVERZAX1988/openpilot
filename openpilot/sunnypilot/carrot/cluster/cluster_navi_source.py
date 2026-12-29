@@ -495,7 +495,7 @@ class NaviIpcMediaSource:
       import openpilot.cereal.messaging as messaging_module
 
     self.messaging = messaging_module
-    self._socket = messaging_module.sub_sock("carrotNaviMedia", conflate=False)
+    self._socket = messaging_module.sub_sock("carrotNaviMediaSP", conflate=False)
     self._session_id = ""
     self._media: dict[str, NaviMediaFrame] = {}
     self._item_status: dict[str, NaviItemStatus] = {}
@@ -516,7 +516,7 @@ class NaviIpcMediaSource:
     now_s = time.monotonic()
     for event in self.messaging.drain_sock(self._socket):
       try:
-        self._consume(event.carrotNaviMedia, now_s)
+        self._consume(event.carrotNaviMediaSP, now_s)
       except Exception as exc:
         self._error = str(exc)[:256]
     self._apply_h264_results(now_s)
@@ -539,7 +539,7 @@ class NaviIpcMediaSource:
 
     return NaviDashboardState(
       connected=connected,
-      endpoint="ipc://carrotNaviMedia",
+      endpoint="ipc://carrotNaviMediaSP",
       session_id=self._session_id,
       received_count=self._received_count,
       last_received_age_ms=(

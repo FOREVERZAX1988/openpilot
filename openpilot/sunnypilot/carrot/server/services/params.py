@@ -110,6 +110,12 @@ def clamp_numeric(value: float, p: dict[str, Any] | None) -> float:
       value = max(value, float(mn))
     if mx is not None:
       value = min(value, float(mx))
+    # Some settings refuse 0 (e.g. a 0-second delay would disable the feature
+    # silently): a value between 0 and the declared floor is lifted to the
+    # floor instead of being clamped down to 0. cp parity.
+    nonzero_min = p.get("nonzero_min")
+    if nonzero_min is not None and 0 < value < float(nonzero_min):
+      value = float(nonzero_min)
   except Exception:
     pass
   return value

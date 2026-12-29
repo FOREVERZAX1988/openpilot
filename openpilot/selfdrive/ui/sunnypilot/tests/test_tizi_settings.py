@@ -19,8 +19,32 @@ os.environ["BIG"] = "1"
 os.environ.setdefault("SCALE", "0.5")  # a full-size 2160x1080 hidden window aborts on macOS
 
 
+def mazda_car(params, monkeypatch):
+  """Put a Mazda on file as the last start left it, with the car's longitudinal settings, and have the UI read
+  them as its params pass does. The module shares one params dir, so the settings are cleared after."""
+  from openpilot.selfdrive.ui.ui_state import ui_state
+  from openpilot.sunnypilot.selfdrive.car.tests.fakes import mazda_cp
+
+  keys = ("MazdaAlphaLong", "MazdaStockCruise", "MazdaRadarMode", "AlphaLongitudinalEnabled")
+
+  def put(settings=None, **car):
+    for key in keys:
+      params.remove(key)
+    for key, value in (settings or {}).items():
+      params.put(key, value, block=True)
+    # through monkeypatch, so what the params pass derives from the car is put back with it
+    for name in ("CP", "long_offer", "has_longitudinal_control"):
+      monkeypatch.setattr(ui_state, name, mazda_cp(**car) if name == "CP" else getattr(ui_state, name))
+    ui_state.update_long_offer()
+    return ui_state.CP
+
+  yield put
+  for key in keys:
+    params.remove(key)
+
 
 class TestTiziSettingsTests(OpenpilotTestCase):
+  SHARED_FIXTURE_MODULES = ('openpilot.selfdrive.ui.sunnypilot.tests.helpers',)
 
   @parameterized.expand([True, False], names=('offroad',))
   def test_alpha_toggle_locks_only_while_offroad(self, params, monkeypatch, offroad):
@@ -48,12 +72,81 @@ class TestTiziSettingsTests(OpenpilotTestCase):
     assert developer._alpha_long_toggle not in developer._scroller._items
 
     alpha = AlphaLongitudinalToggles()
-    assert [key for key, _ in alpha._refresh_toggles] == ["AlphaLongitudinalEnabled", "ExperimentalModeSetSpeed"]
-    assert alpha.items == [item for _, item in alpha._refresh_toggles]
+    assert [key for key, _ in alpha._refresh_toggles] == ["AlphaLongitudinalEnabled", "MazdaStockCruise", "ExperimentalModeSetSpeed"]
+    # a car shows the Mazda cruise switch or the alpha switch, never both; the Mazda radar method sits right under
+    # the alpha switch it belongs to
+    assert alpha.items == [alpha._stock_cruise_toggle, alpha._alpha_long_toggle, alpha._radar_mode, alpha._set_speed_toggle]
 
+  @parameterized.expand([
+    ({}, {}, True, False, False, None),   # a radar race platform: longitudinal with no alpha switch, and the way back to the car's own cruise
+    ({}, {"MazdaAlphaLong": 2}, False, True, True, "did not work"),      # held on the alpha interface after the race failed here
+    ({"platform": "MAZDA_CX5"}, {}, False, True, True, "not tested"),    # an older body: alpha long, the race untested
+    ({"pcm": b'DENY-188K2-A'}, {}, False, True, False, None),           # a part the race fails on: alpha long by the teardown only
+    ({"long_capable": False}, {}, False, False, False, None),           # a stock older EPS
+    ({"brand": "toyota", "long_capable": False}, {}, False, False, False, None),  # another brand: no longitudinal
+  ], names=('car', 'settings', 'stock_cruise', 'alpha', 'radar', 'note'))
+  def test_mazda_rows_follow_how_longitudinal_is_offered(self, params, mazda_car, monkeypatch, car, settings, stock_cruise, alpha, radar, note):
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.alpha_longitudinal_toggles import AlphaLongitudinalToggles
+
+    monkeypatch.setattr("opendbc.car.mazda.values.RACE_DENIED_PCM_PREFIXES", (b'DENY-',))
+    mazda_car(settings, **car)
+    rows = AlphaLongitudinalToggles()
+    rows.update_state()
+    assert rows._stock_cruise_toggle.is_visible == stock_cruise
+    assert rows._alpha_long_toggle.is_visible == alpha
+    assert rows._radar_mode.is_visible == radar
+    if radar:
+      # what is known of the race on this car leads the description
+      assert rows._radar_mode.description.startswith("Radar Active") and note in rows._radar_mode.description
+
+  def test_mazda_cruise_switch_sets_longitudinal_and_cycles_onroad(self, params, mazda_car, monkeypatch):
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.alpha_longitudinal_toggles import AlphaLongitudinalToggles
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    mazda_car()
+    monkeypatch.setattr(ui_state, "started", True)
+    rows = AlphaLongitudinalToggles()
+    rows.update_state()
+    assert ui_state.has_longitudinal_control
+    rows._stock_cruise_toggle.action_item.toggle._callback(True)
+    assert params.get_bool("MazdaStockCruise") and params.get_bool("OnroadCycleRequested")
+    # the rows that need longitudinal follow on this frame
+    assert not ui_state.has_longitudinal_control
+    rows.update_state()
+    assert rows._set_speed_toggle.is_visible and not rows._set_speed_toggle.action_item.enabled
+    rows._stock_cruise_toggle.action_item.toggle._callback(False)
+    assert not params.get_bool("MazdaStockCruise") and ui_state.has_longitudinal_control
+    params.remove("OnroadCycleRequested")
+
+  def test_a_car_taken_off_the_race_keeps_its_alpha_switch(self, params, mazda_car):
+    """The race trial turns the alpha switch on for the next start: the params pass must leave it."""
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    mazda_car({"MazdaAlphaLong": 2, "AlphaLongitudinalEnabled": True})
+    ui_state.update_params()
+    assert params.get_bool("AlphaLongitudinalEnabled")
+    assert ui_state.long_offer.alpha_switch and ui_state.has_longitudinal_control
+
+  def test_radar_method_follows_the_alpha_switch_and_cycles_onroad(self, params, monkeypatch):
+    from opendbc.car.structs import car
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.alpha_longitudinal_toggles import AlphaLongitudinalToggles
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand="mazda", alphaLongitudinalAvailable=True,
+                                                                  carFw=[{'ecu': 'engine', 'fwVersion': b'PX2G-188K2-H'}]))
+    monkeypatch.setattr(ui_state, "started", False)
+    alpha = AlphaLongitudinalToggles()
+    for on in (False, True):
+      ui_state.set_alpha_longitudinal(on)
+      assert alpha._radar_mode.action_item.enabled == on
+    monkeypatch.setattr(ui_state, "started", True)
+    alpha._radar_mode.action_item.callback(1)
+    assert params.get("MazdaRadarMode") == 1
+    assert params.get_bool("OnroadCycleRequested")
 
   def test_alpha_longitudinal_heads_cruise(self, params, monkeypatch):
     from opendbc.car.structs import car
+    from opendbc.sunnypilot.car.mazda.long_mode import LongOffer
     from openpilot.cereal import custom
     from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise import CruiseLayout
     from openpilot.selfdrive.ui.ui_state import ui_state
@@ -61,6 +154,7 @@ class TestTiziSettingsTests(OpenpilotTestCase):
     monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(alphaLongitudinalAvailable=True, openpilotLongitudinalControl=True))
     monkeypatch.setattr(ui_state, "CP_SP", custom.CarParamsSP.new_message())
     monkeypatch.setattr(ui_state, "has_longitudinal_control", True)
+    monkeypatch.setattr(ui_state, "long_offer", LongOffer(alpha_switch=True, on=True))
     params.put_bool("ExperimentalModeSetSpeed", True, block=True)
     cruise = CruiseLayout()
     # plain toggles, no sub-panel
@@ -70,7 +164,6 @@ class TestTiziSettingsTests(OpenpilotTestCase):
     assert cruise._alpha_long._alpha_long_toggle.is_visible
     assert cruise._alpha_long._set_speed_toggle.action_item.get_state()
     params.remove("ExperimentalModeSetSpeed")
-
 
   def test_assists_grey_out_without_long(self, params, monkeypatch):
     from opendbc.car.structs import car
@@ -87,7 +180,6 @@ class TestTiziSettingsTests(OpenpilotTestCase):
     assert params.get_bool("ExperimentalModeSetSpeed")  # locked, not cleared
     params.remove("ExperimentalModeSetSpeed")
 
-
   @parameterized.expand([
     (True, False, True),
     (False, True, True),
@@ -95,15 +187,16 @@ class TestTiziSettingsTests(OpenpilotTestCase):
   ], names=('alpha', 'has_long', 'visible'))
   def test_speed_assist_hidden_without_any_long(self, params, monkeypatch, alpha, has_long, visible):
     from opendbc.car.structs import car
+    from opendbc.sunnypilot.car.mazda.long_mode import LongOffer
     from openpilot.selfdrive.ui.sunnypilot.layouts.settings.alpha_longitudinal_toggles import AlphaLongitudinalToggles
     from openpilot.selfdrive.ui.ui_state import ui_state
 
     monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(alphaLongitudinalAvailable=alpha, openpilotLongitudinalControl=has_long))
     monkeypatch.setattr(ui_state, "has_longitudinal_control", has_long)
+    monkeypatch.setattr(ui_state, "long_offer", LongOffer(alpha_switch=alpha, on=has_long))
     layout = AlphaLongitudinalToggles()
     layout.update_state()
     assert layout._set_speed_toggle.is_visible == visible
-
 
   def test_onroad_button_switches_speed_assist(self, params, monkeypatch):
     from openpilot.selfdrive.ui.sunnypilot.onroad.speed_assist_button import SpeedAssistButton
@@ -234,7 +327,11 @@ class TestTiziSettingsTests(OpenpilotTestCase):
 
     params.put("SpeedLimitMode", int(Mode.assist), block=True)
     buttons = MultipleButtonActionSP(["off", "info", "warn", "assist"], 100, param="SpeedLimitMode")
+    assert buttons.selected_button == Mode.assist
     params.put("SpeedLimitMode", int(Mode.information), block=True)
+    buttons._update_state()
+    assert buttons.selected_button == Mode.assist  # read on a period, not every frame
+    buttons._param_read_t -= buttons.PARAM_READ_PERIOD
     buttons._update_state()
     assert buttons.selected_button == Mode.information
 
@@ -317,3 +414,168 @@ class TestTiziSettingsTests(OpenpilotTestCase):
 class _SM(dict):
   """SubMaster stand-in: nothing newly updated."""
   updated = {"modelDataV2SP": False}
+
+
+class TestTiziUpstreamTests(OpenpilotTestCase):
+  """Upstream zoompilot tests ported to the fork's unittest harness."""
+  SHARED_FIXTURE_MODULES = ('openpilot.selfdrive.ui.sunnypilot.tests.helpers',)
+
+  def test_multi_button_with_an_unset_param_keeps_its_selection(self, params, monkeypatch):
+    from openpilot.system.ui.sunnypilot.widgets.list_view import MultipleButtonActionSP
+
+    buttons = MultipleButtonActionSP(["a", "b"], 100, selected_index=1, param="SpeedLimitMode")
+    monkeypatch.setattr(buttons.params, "get", lambda key, return_default=False: None)
+    buttons._param_read_t -= buttons.PARAM_READ_PERIOD
+    buttons._update_state()
+    assert buttons.selected_button == 1
+
+  def test_lane_center_line_follows_the_push(self, monkeypatch):
+    """BlendfulRendererZP colors the line by its own filtered push: blendful.py dropped the
+    readout filter it used to read (sunnypilot #2172), which crashed the onroad UI."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from openpilot.selfdrive.ui.sunnypilot.onroad import blendful_zp
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    class SM(dict):
+      updated = {"modelDataV2SP": True}
+
+    blendful = SimpleNamespace(blendfulTrust=1.0, blendfulCurvature=0.002, blendfulLeftProb=0.9, blendfulRightProb=0.9,
+                               blendfulLaneWidth=3.6)
+    monkeypatch.setattr(ui_state, "sm", SM(modelDataV2SP=blendful, carState=SimpleNamespace(vEgo=25.0),
+                                           modelV2=SimpleNamespace(laneLineStds=[0.1, 0.1, 0.1, 0.1])))
+    xs = np.linspace(0, 50, 10)
+    lanes = [SimpleNamespace(raw_points=np.stack([xs, np.full_like(xs, y), np.zeros_like(xs)], axis=1)) for y in (-5.4, -1.8, 1.8, 5.4)]
+    renderer = SimpleNamespace(_lane_lines=lanes, _map_line_to_polygon=lambda line, *_: np.ones((4, 2), dtype=np.float32))
+    line = blendful_zp.BlendfulRendererZP()
+    for _ in range(100):
+      line.update(renderer, 10)
+    assert line._center_points.size
+    assert line._pull_display.x > 0.1
+    assert line._line_color.b > line._line_color.r  # blue, not the idle grey
+
+  @parameterized.expand([False, True], names=('sponsor',))
+  def test_sunnylink_pairing_qr_is_sunnylinks(self, monkeypatch, sponsor):
+    """PairingDialog now draws comma connect's QR from prime_state (openpilot #39621); the
+    sunnylink dialog keeps its own."""
+    from openpilot.system.ui.sunnypilot.widgets import sunnylink_pairing_dialog as dialog
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    urls = []
+    monkeypatch.setattr(dialog, "make_texture", lambda url: urls.append(url))
+    monkeypatch.setattr(dialog.SunnylinkApi, "get_token", lambda self: "token")
+    monkeypatch.setattr(ui_state.prime_state, "get_pairing_url", lambda: "https://connect.comma.ai/?pair=x")
+    dialog.SunnylinkPairingDialog(sponsor_pairing=sponsor)._generate_qr_code()
+    assert len(urls) == 1 and "connect.comma.ai" not in urls[0]
+    assert ("/sso?state=" in urls[0]) == sponsor
+
+  @parameterized.expand([
+    ("mazda", True, True),
+    ("mazda", False, False),  # stock EPS image
+    ("toyota", True, False),
+  ], names=('brand', 'plus', 'visible'))
+  def test_steer_by_angle_shows_on_a_mazda_angle_eps(self, params, monkeypatch, brand, plus, visible):
+    from opendbc.car.mazda.values import ANGLE_EPS_FW
+    from opendbc.car.structs import car
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    angle = sorted(ANGLE_EPS_FW)[0]
+    eps = angle if plus else angle.replace(b"+", b"-")
+    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(brand=brand, carFw=[{'ecu': 'eps', 'fwVersion': eps}]))
+    layout = SteeringLayout()
+    layout._update_state()
+    assert layout._angle_mode_toggle.is_visible == visible
+
+  @parameterized.expand([False, True], names=('started',))
+  def test_steer_by_angle_locks_while_engaged_and_cycles_onroad(self, params, monkeypatch, started):
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+    from openpilot.selfdrive.ui.ui_state import UIState, ui_state
+
+    params.put_bool("MazdaEpsAngleMode", True, block=True)
+    params.put_bool("OnroadCycleRequested", False, block=True)
+    monkeypatch.setattr(ui_state, "started", started)
+    layout = SteeringLayout()
+    item = layout._angle_mode_toggle.action_item
+    assert item.get_state()
+    monkeypatch.setattr(UIState, "engaged", property(lambda _: True))
+    assert not item.enabled
+    monkeypatch.setattr(UIState, "engaged", property(lambda _: False))
+    assert item.enabled
+
+    item.toggle._callback(False)
+    assert not params.get_bool("MazdaEpsAngleMode")
+    assert params.get_bool("OnroadCycleRequested") == started
+
+  @parameterized.expand([False, True], names=('needed',))
+  def test_an_uninstall_says_first_that_it_deletes_the_eps_backup(self, gui, params, monkeypatch, needed):
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings import software
+    from openpilot.selfdrive.ui.sunnypilot.tests import helpers
+    from openpilot.system.ui.widgets import DialogResult
+    monkeypatch.setattr(software, "needs_its_backup", lambda: needed)
+    pushed, asked = [], []
+    monkeypatch.setattr(gui, "push_widget", lambda w: pushed.append(w))
+    real = software.ConfirmDialog
+    monkeypatch.setattr(software, "ConfirmDialog", lambda text, *a, **kw: (asked.append(text), real(text, *a, **kw))[1])
+    software.SoftwareLayoutSP._on_uninstall(software.SoftwareLayoutSP.__new__(software.SoftwareLayoutSP))
+    assert len(pushed) == 1 and bool(asked) == needed
+    if needed:
+      assert "Restore the stock EPS firmware first" in asked[0]
+      drawn = helpers.Drawn(monkeypatch)
+      helpers.render(pushed[0], 2160, 1080)
+      assert drawn.wrong(lambda: helpers.render(pushed[0], 2160, 1080), asked, (0, 0, 2160, 1080)) == []
+      pushed[0]._callback(DialogResult.CANCEL)
+      assert not params.get_bool("DoUninstall")
+      pushed[0]._callback(DialogResult.CONFIRM)
+      assert params.get_bool("DoUninstall")
+      params.remove("DoUninstall")
+
+  def test_the_torque_settings_open_with_the_steer_by_angle_switch(self, params, monkeypatch):
+    # at once, not from the next car start: CarParams is the last start's
+    from opendbc.car.mazda.values import V6_EPS_FW
+    from opendbc.car.structs import car
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    CP = car.CarParams.new_message(brand="mazda", steerControlType="angle", carFw=[{'ecu': 'eps', 'fwVersion': V6_EPS_FW}])
+    monkeypatch.setattr(ui_state, "CP", CP)
+    monkeypatch.setattr(ui_state, "started", False)
+    for key in ("EnforceTorqueControl", "NeuralNetworkLateralControl", "LateralJerkTorqueController"):
+      params.put_bool(key, False, block=True)
+    layout = SteeringLayout()
+    for angle in (True, False, True):
+      params.put_bool("MazdaEpsAngleMode", angle, block=True)
+      layout._update_state()
+      assert layout._torque_control_toggle.action_item.enabled is not angle
+      assert layout._nnlc_toggle.action_item.enabled is not angle
+
+  @parameterized.expand([
+    (100, 100, True),
+    (95, 100, False),     # left of the scissor
+    (2110, 100, False),   # past the screen's right edge, inside the scissor
+    (100, 1060, False),   # past the bottom
+  ], names=('x', 'y', 'drawn'))
+  def test_unit_label_is_only_rasterized_whole(self, monkeypatch, x, y, drawn):
+    """The unit label is copied off the screen once and cached: a clipped first draw would cache it blank."""
+    from types import SimpleNamespace
+
+    import raylib_nb as rl
+    from openpilot.selfdrive.ui.sunnypilot.onroad import developer_ui
+
+    class Rasterized(Exception):
+      pass
+
+    def screen():
+      raise Rasterized
+
+    monkeypatch.setattr(developer_ui, "measure_text_cached", lambda *a: rl.Vector2(60, 30))
+    monkeypatch.setattr(developer_ui, "gui_app", SimpleNamespace(width=2160, height=1080))
+    monkeypatch.setattr(developer_ui.rl, "cpu", SimpleNamespace(screen=screen))
+    clip = rl.Rectangle(100, 20, 2200, 1060)
+    if drawn:
+      with self.assertRaises(Rasterized):
+        developer_ui.load_text_texture(None, "km/h", 28, x, y, clip)
+    else:
+      assert developer_ui.load_text_texture(None, "km/h", 28, x, y, clip) is None

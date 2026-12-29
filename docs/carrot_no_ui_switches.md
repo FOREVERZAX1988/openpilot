@@ -34,7 +34,7 @@
 | `CarrotLateralReadinessEnabled` | `0` | 3 | `openpilot/sunnypilot/selfdrive/controls/controlsd_ext.py` | 起步时挡横向使能，直到横向输入与 CAN 就绪 |
 | `CarrotLeadPreviewEnabled` | `0` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/longitudinal_planner.py` | 用前车加速度做提前量 |
 | `CarrotLongitudinalSourceEnabled` | `1` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/longitudinal_planner.py` | 手机目标速度成为第 5 个纵向源；跟车时距、舒适制动与停车点进 MPC |
-| `CarrotMapDecelEnabled` | `0` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/smart_cruise_control/map_controller.py` | 地图限速减速，SCC-M 的三个条件之一 |
+| `CarrotMapDecelEnabled` | `1` | 2 | `openpilot/sunnypilot/selfdrive/controls/lib/smart_cruise_control/map_controller.py` | 地图限速减速，SCC-M 的三个条件之一 |
 | `CarrotNavCruiseSpeedEnabled` | `1` | 1 | `openpilot/sunnypilot/selfdrive/controls/lib/speed_limit/speed_limit_resolver.py` | 导航目标速度限制巡航速度 |
 | `CarrotSourceTimeoutMs` | `2000` | 3 | `openpilot/sunnypilot/selfdrive/controls/lib/carrot_longitudinal_source.py` | carrot 包的新鲜度上界，超过就判该源失效 |
 | `CarrotStoppingLeadEnabled` | `0` | 2 | `openpilot/selfdrive/controls/plannerd.py` | 停住的前车要有距离证据才算起步 |

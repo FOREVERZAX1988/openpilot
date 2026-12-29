@@ -12,7 +12,8 @@ from collections.abc import Callable
 
 from openpilot.cereal import custom
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
-from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_selected_bundle
+from openpilot.sunnypilot.models.carry_over import clear_pick
+from openpilot.sunnypilot.models.helpers import get_selected_bundle
 from openpilot.selfdrive.ui.mici.widgets.button import BigButton
 from openpilot.selfdrive.ui.ui_state import ui_state, device
 from openpilot.selfdrive.ui.sunnypilot.accelerator_link import (big_model_note, big_model_task, cancel_target,
@@ -23,7 +24,7 @@ from openpilot.selfdrive.ui.sunnypilot.model_info import (active_source, big_mod
 from openpilot.selfdrive.ui.sunnypilot.home_model import carrying_short_name
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models_zp import ModelOptions
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import BigMultiParamToggleSP
-from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES
+from openpilot.sunnypilot.jetlink_adapter import KEYS, MODES, PANEL_MODES
 
 from openpilot.system.ui.lib.application import FontWeight, gui_app, MousePos
 from openpilot.system.ui.lib.multilang import tr
@@ -43,7 +44,7 @@ def link_toggle_options() -> tuple[list[str], list[int]]:
   index back as 0, a Wi-Fi link shows as off, and the next tap cycles away from
   off and overwrites it. Four pills fit the row: BigMultiParamToggleSP spaces
   them 35 px apart inside a 180 px button."""
-  return [tr(LINK_MODE_LABELS[m]) for m in MODES], list(range(len(MODES)))
+  return [tr(LINK_MODE_LABELS[m]) for m in PANEL_MODES], [MODES.index(m) for m in PANEL_MODES]
 
 
 def _model_info() -> tuple[str, str, str]:
@@ -358,7 +359,7 @@ class ModelsLayoutMici(NavScroller):
     self._pop_to_main()
 
   def _select_default(self, source):
-    ui_state.params.remove(ACTIVE_BUNDLE_KEYS[source])
+    clear_pick(ui_state.params, source)
     self._pop_to_main()
 
   def _confirm_clear_cache(self):

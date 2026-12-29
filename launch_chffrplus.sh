@@ -613,6 +613,11 @@ agnos_init() {
 
   local agnos_py="$DIR/openpilot/common/hardware/comma/agnos.py"
   local manifest="$DIR/openpilot/system/hardware/comma/agnos.json"
+  # comma three has its own bootloaders and AGNOS image; never flash the
+  # comma 3X/four manifest on it (upstream [TICI] Restore comma three support)
+  if grep -q "comma tici" /sys/firmware/devicetree/base/model 2>/dev/null; then
+    manifest="$DIR/openpilot/common/hardware/comma/agnos_tici.json"
+  fi
 
   # 另一槽已经刷好目标镜像时，切槽是零风险的（不下载、不刷写），直接完成。
   # 原来 stock 分支排在 --verify 之前就 return，于是「另一槽明明已就绪」也只能
@@ -1336,6 +1341,8 @@ launch() {
     # with Jetlink on, draw nothing from its USB-C port from boot (docs/porting.md in jetlink)
     sudo -n bash jetlink/comma/jetlink-root.sh boot /data/params/d/JetlinkLink &
     agnos_init
+    # after agnos_init, the AGNOS updater needs NetworkManager. systemd-cat: errors go to the journal
+    until setsid -w systemd-cat -t networkd python3 "$DIR/openpilot/system/networkd.py" < /dev/null; do sleep 1; done &
     launch_stage "agnos_init done"
 
     # PYTHONPATH must be the SAME set as PY_PATH, not just $PWD.

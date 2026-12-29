@@ -5,9 +5,8 @@ This file is part of zoompilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
-from opendbc.car.structs import car
 from opendbc.sunnypilot.car.interfaces import has_bsm
-from opendbc.sunnypilot.car.mazda.angle_mode import ANGLE_MODE_PARAM, angle_eps_fitted
+from opendbc.sunnypilot.car.mazda.angle_mode import ANGLE_MODE_PARAM, angle_eps_fitted, steers_by_torque
 from openpilot.selfdrive.ui.sunnypilot.mici.widgets.button import (
   BigButtonSP,
   BigMultiParamToggleSP,
@@ -310,8 +309,7 @@ class SteeringLayoutMici(NavScroller):
     self._custom_steer_ratio.refresh()
 
     # an angle or curvature car's torque params are cleared by ui_state's _enforce_constraints
-    torque_allowed = self._torque_allowed = (ui_state.CP is not None and
-                                             ui_state.CP.steerControlType == car.CarParams.SteerControlType.torque)
+    torque_allowed = self._torque_allowed = steers_by_torque(ui_state.CP, ui_state.params.get)
 
     mads_on = ui_state.params.get_bool("Mads")
     offroad = ui_state.is_offroad()

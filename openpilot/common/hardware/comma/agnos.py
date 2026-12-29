@@ -16,7 +16,20 @@ SPARSE_CHUNK_FMT = struct.Struct('H2xI4x')
 CAIBX_URL = "https://commadist.azureedge.net/agnosupdate/"
 
 _COMMA_HW_DIR = os.path.dirname(os.path.abspath(__file__))
+# In this fork the real manifests live under openpilot/common/hardware/comma/
+# (openpilot/system/hardware/comma/agnos.json is a symlink to it on Linux, but
+# Windows checkouts without symlinks materialize it as a text pointer file).
 AGNOS_MANIFEST_FILE = os.path.join("openpilot", "common", "hardware", "comma", "agnos.json")
+AGNOS_TICI_MANIFEST_FILE = os.path.join("openpilot", "common", "hardware", "comma", "agnos_tici.json")
+TICI_PARTITIONS = {"boot", "system"}
+# AGNOS 12.8, the last bootloaders made for the comma three
+TICI_BOOTLOADERS = {
+  "xbl": "effa23294138e2297b85a5b482a885184c437b5ab25d74f2a62d4fce4e68f63b",
+  "xbl_config": "63d019efed684601f145ef37628e62c8da73f5053a8e51d7de09e72b8b11f97c",
+  "abl": "32a2174b5f764e95dfc54cf358ba01752943b1b3b90e626149c3da7d5f1830b6",
+  "aop": "21370172e590bd4ea907a558bcd6df20dc7a6c7d38b8e62fdde18f4a512ba9e9",
+  "devcfg": "d7d7e52963bbedbbf8a7e66847579ca106a0a729ce2cf60f4b8d8ea4b535d620",
+}
 
 
 def is_tizi_device() -> bool:
@@ -295,9 +308,54 @@ def flash_partition(target_slot_number: int, partition: dict, cloudlog, standalo
       out.write(partition['hash_raw'].lower().encode())
 
 
+def is_tici() -> bool:
+  try:
+    with open("/sys/firmware/devicetree/base/model") as f:
+      return "comma tici" in f.read()
+  except OSError:
+    return False
+
+
+def _allowed_tici_bootloaders(manifest_path=None) -> dict[str, set[str]]:
+  allowed = {name: {digest.lower()} for name, digest in TICI_BOOTLOADERS.items()}
+  # Our fork builds its own comma three AGNOS images on cnb.cool with a slightly
+  # different xbl/xbl_config pair; accept those from agnos_tici.json as well,
+  # while still rejecting comma 3X/four bootloaders from the stock agnos.json.
+  # Prefer the manifest next to the one being verified (the pending overlay when
+  # OTA installs a new AGNOS), so a future image with new bootloaders is not
+  # rejected by the currently running tree's allowlist.
+  candidates = []
+  if manifest_path:
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(manifest_path)), "agnos_tici.json"))
+  candidates.append(agnos_tici_manifest_path())
+  for path in candidates:
+    try:
+      with open(path) as f:
+        for p in json.load(f):
+          if p.get('name') in allowed and p.get('hash_raw'):
+            allowed[p['name']].add(p['hash_raw'].lower())
+      break
+    except (OSError, json.JSONDecodeError, KeyError):
+      continue
+  return allowed
+
+
+def load_manifest(manifest_path: str) -> list[dict]:
+  with open(manifest_path) as f:
+    update = json.load(f)
+
+  # the comma three has different bootloaders, the ones for the comma 3X and four brick it
+  if is_tici():
+    allowed = _allowed_tici_bootloaders(manifest_path)
+    extra = {p['name'] for p in update
+             if p['name'] not in TICI_PARTITIONS and p['hash_raw'].lower() not in allowed.get(p['name'], set())}
+    if extra:
+      raise RuntimeError(f"{manifest_path} is not for the comma three: {sorted(extra)}")
+  return update
+
+
 def swap(manifest_path: str, target_slot_number: int, cloudlog) -> None:
-  update = json.load(open(manifest_path))
-  update = restore_partitions(update)
+  update = load_manifest(manifest_path)
   for partition in update:
     if not partition.get('full_check', False):
       clear_partition_hash(target_slot_number, partition)
@@ -312,8 +370,7 @@ def swap(manifest_path: str, target_slot_number: int, cloudlog) -> None:
 
 
 def flash_agnos_update(manifest_path: str, target_slot_number: int, cloudlog, standalone=False) -> None:
-  update = json.load(open(manifest_path))
-  update = restore_partitions(update)
+  update = load_manifest(manifest_path)
 
   cloudlog.info(f"Target slot {target_slot_number}")
 
@@ -342,8 +399,7 @@ def flash_agnos_update(manifest_path: str, target_slot_number: int, cloudlog, st
 
 
 def verify_agnos_update(manifest_path: str, target_slot_number: int) -> bool:
-  update = json.load(open(manifest_path))
-  update = restore_partitions(update)
+  update = load_manifest(manifest_path)
   return all(verify_partition(target_slot_number, partition) for partition in update)
 
 # Implementation by Rick

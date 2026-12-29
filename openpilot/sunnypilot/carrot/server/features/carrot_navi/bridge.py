@@ -217,14 +217,14 @@ class CarrotNaviWebBridge:
   @staticmethod
   def _state_payload(payload: bytes) -> tuple[dict[str, Any], str]:
     with log.Event.from_bytes(payload, traversal_limit_in_words=2**64 - 1) as event:
-      data = event.carrotNavi.to_dict()
+      data = event.carrotNaviSP.to_dict()
     wire = json.dumps({"type": "carrotNaviState", "version": 1, "state": data}, ensure_ascii=False, separators=(",", ":"))
     return data, wire
 
   @staticmethod
   def _media_payload(payload: bytes) -> tuple[dict[str, Any], bytes, bytes] | None:
     with log.Event.from_bytes(payload, traversal_limit_in_words=2**64 - 1) as event:
-      data = event.carrotNaviMedia
+      data = event.carrotNaviMediaSP
       source_kind = str(data.kind)
       name = str(data.name)
       if not _is_web_media_stream(source_kind, name):
@@ -282,9 +282,9 @@ class CarrotNaviWebBridge:
 
   def _ensure_sockets(self) -> None:
     if self._clients.has_clients and self._state_socket is None:
-      self._state_socket = self.messaging.sub_sock("carrotNavi", conflate=True)
+      self._state_socket = self.messaging.sub_sock("carrotNaviSP", conflate=True)
     if self._clients.has_media_clients and self._media_socket is None:
-      self._media_socket = self.messaging.sub_sock("carrotNaviMedia", conflate=False)
+      self._media_socket = self.messaging.sub_sock("carrotNaviMediaSP", conflate=False)
 
   def _poll_state(self) -> None:
     if self._state_socket is None:

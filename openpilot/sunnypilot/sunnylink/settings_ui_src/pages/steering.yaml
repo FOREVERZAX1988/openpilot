@@ -292,6 +292,33 @@ sections:
       label: 2 秒
     - value: 5
       label: 3 秒
+  - key: AutoLaneChangeNudgeUnder
+    widget: toggle
+    title: 自动变道：低速需轻推
+    description: 低于所选速度时仍需轻拨方向盘才会自动变道；高于该速度时打灯即可自动变道。
+    enablement:
+    - type: param_compare
+      key: AutoLaneChangeTimer
+      op: '>'
+      value: 0
+    sub_items:
+    - key: AutoLaneChangeNudgeUnderSpeed
+      widget: option
+      title: 需轻推的速度阈值
+      min: 20
+      max: 130
+      step: 5
+      unit:
+        metric: km/h
+        imperial: mph
+      enablement:
+      - type: param
+        key: AutoLaneChangeNudgeUnder
+        equals: true
+      - type: param_compare
+        key: AutoLaneChangeTimer
+        op: '>'
+        value: 0
   - key: RoadEdgeLaneChangeEnabled
     widget: multiple_button
     title: 阻止变道：道路边缘检测

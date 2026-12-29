@@ -16,6 +16,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.layouts.eps_flash import GuideCard
 from openpilot.selfdrive.ui.sunnypilot.race_probe_page import RaceProbeController
 from openpilot.sunnypilot.system.race_probe import view
 from openpilot.system.ui.lib.application import gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.widgets.scroller import NavScroller
 
 
@@ -28,7 +29,7 @@ class RaceProbeLayoutMici(NavScroller):
     self._buttons: dict[str, BigButton] = {}
     self._shown: dict[str, bool] = {}
     for a in view.ACTIONS:
-      b = BigButton(view.TITLES[a])
+      b = BigButton(tr(view.TITLES[a]))
       b.set_click_callback(lambda a=a: self._ctl.command(a))
       b.set_visible(lambda a=a: a in self._shown)
       b.set_enabled(lambda a=a: self._shown.get(a, False))

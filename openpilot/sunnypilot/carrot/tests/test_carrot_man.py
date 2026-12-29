@@ -2151,13 +2151,14 @@ class TestAtcSpeedReachesSla(unittest.TestCase):
     # it must only ever lower the target
     self.assertIn('best >= self.v_target - MAP_DECEL_MIN_DELTA_MS', src)
 
-  def test_map_decel_killswitch_is_registered_and_default_off(self):
+  def test_map_decel_killswitch_is_registered_and_default_on(self):
     import re
 
     keys = self._read('openpilot/common/params_keys.h')
     m = re.search(r'\{"CarrotMapDecelEnabled",\s*\{([^}]*)\}\}', keys)
     self.assertIsNotNone(m, 'CarrotMapDecelEnabled is not registered')
-    self.assertIn('"0"', m.group(1), 'the map-decel killswitch must default OFF')
+    # Stage 3: vNAVI ATC ramp decel is enabled out of the box; "0" remains the killswitch.
+    self.assertIn('"1"', m.group(1), 'the map-decel killswitch must default ON')
 
   def test_route_speed_is_published(self):
     """route_speed used to be a local, so it never left carrot_serv."""

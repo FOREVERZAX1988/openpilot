@@ -42,7 +42,7 @@ import numpy as np
 
 from opendbc.car.common.conversions import Conversions as CV
 from openpilot.common.realtime import DT_MDL
-from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man
+from openpilot.sunnypilot.carrot.carrot_man_input import get_carrot_man, get_carrot_navi_fusion
 from openpilot.sunnypilot.carrot.config import UnifiedParams
 from openpilot.sunnypilot.carrot.curve_speed import TARGET_LAT_ACCEL, VisionCurveSpeed, curve_speed
 from openpilot.sunnypilot.carrot.curve_speed_learning.runtime import CurveSpeedLearningRuntime
@@ -64,6 +64,7 @@ from openpilot.sunnypilot.carrot.traffic_mode import (
 )
 from openpilot.sunnypilot.carrot.signal_assist import SignalAssist
 from openpilot.sunnypilot.carrot.signal_assist_runtime import SignalAssistRuntime
+from openpilot.sunnypilot.carrot.signal_start_guard import green_start_trigger_allowed
 
 
 # Model leads in modelV2.leadsV3 are expressed in the radar frame; remove the
@@ -416,6 +417,60 @@ class _LongitudinalPersonality:
 
 
 # --------------------------------------------------------------------------- #
+# P2: navigation-fusion longitudinal caps (lower-only)                        #
+# --------------------------------------------------------------------------- #
+
+# Single-publisher fusion state (cereal ``carrotNaviFusionSP``). Read through
+# ``carrot_man_input.get_carrot_navi_fusion`` (imported above): seen/alive/valid
+# plus a recv_time freshness window, so a missing service, a never-published
+# value or a stalled publisher can only DISABLE these caps.
+
+
+def apply_green_wave_speed(target_speed: float, fusion, enabled: bool = False) -> float:
+  """Lower-only green-wave advisory cap for the longitudinal target (m/s).
+
+  ``enabled`` carries the CarrotNavGreenWaveEnabled param from the caller and
+  defaults to False, so the two-argument form is a no-op. The cap applies only
+  when that switch is on, the fusion publisher reports an ACTIVE green-wave
+  band and a positive target; the green-wave kph is then converted to m/s and
+  the result is exactly ``min(target_speed, green_wave_mps)``.
+
+  Every other input (feature off, no fusion, inactive band, zero / absent /
+  non-finite target) returns ``target_speed`` bit-for-bit. This function can
+  only slow the target: it never raises a speed, and a lower target from any
+  other source always wins the min().
+  """
+  if not enabled or fusion is None:
+    return target_speed
+  try:
+    if not bool(getattr(fusion, 'greenWaveActive', False)):
+      return target_speed
+    target_kph = float(getattr(fusion, 'greenWaveTargetKph', 0.0) or 0.0)
+  except (TypeError, ValueError):
+    return target_speed
+  if not math.isfinite(target_kph) or target_kph <= 0.0:
+    return target_speed
+  if not math.isfinite(target_speed):
+    return target_speed
+  green_wave_ms = target_kph * CV.KPH_TO_MS
+  return float(min(target_speed, green_wave_ms))
+
+
+def _read_bool_param(params, key: str) -> bool:
+  """Read a registered BOOL param; unregistered key or bad read -> False.
+
+  Delegates to ``param_read.read_bool`` so the ``UnknownKeyName`` raised by a
+  libparams_c.so that predates the key is mapped to the off state (fail-closed)
+  instead of escaping into the planner tick.
+  """
+  from openpilot.sunnypilot.common.param_read import read_bool
+  try:
+    return read_bool(params, key, False)
+  except Exception:
+    return False
+
+
+# --------------------------------------------------------------------------- #
 # CarrotPlanner                                                                #
 # --------------------------------------------------------------------------- #
 
@@ -581,6 +636,13 @@ class CarrotPlanner:
     self._atc_type = ""
     self._atc_active = False
 
+    # JunctionAssist (cp carrot_functions.py:192/238/253). Default OFF: the
+    # accel cap near a fork/merge only engages with the VehicleNaviJunctionAssist
+    # param on. The param key is carrot-only and resolves through UnifiedParams,
+    # so a device whose carrot_settings do not list it yet just stays disabled.
+    self.vehicle_navi_junction_assist = False
+    self.vehicle_navi_junction_accel_limited = False
+
     # Curve speed tuning (P0-2/P0-3). The highway/surface split is a pair of
     # factor knobs; see carrot_curve_speed_params() for why the aggressiveness
     # pair is not consumed on this path.
@@ -613,6 +675,16 @@ class CarrotPlanner:
     # Eco cruise.
     self._eco_over_speed = 2.0
     self._eco_target_speed = 0.0
+
+    # P2 navigation-fusion longitudinal caps. Both params are registered with
+    # default "0" in params_keys.h, so a device that never opts in runs the
+    # pre-P2 planner byte-for-byte.
+    self._nav_green_wave_enabled = False
+    self._nav_green_start_enabled = False
+    # Rising-edge memory for the fusion green-start flag. A stuck-high flag may
+    # contribute at most ONE trigger per red->green episode, so it cannot keep
+    # refreshing the departure grace counter every tick.
+    self._fusion_start_flag_last = False
 
     # AutoNavi speed tuning.
     self._auto_navi_speed_decel_rate = 1.5
@@ -772,6 +844,12 @@ class CarrotPlanner:
       else:
         self._my_driving_mode = mode_now
 
+      # P2 navigation-fusion switches (params_keys.h: both default "0"). Read on
+      # this 0.5 s cadence so turning either one off lands within half a second;
+      # an unregistered key on an older build stays disabled (fail-closed).
+      self._nav_green_wave_enabled = _read_bool_param(p, "CarrotNavGreenWaveEnabled")
+      self._nav_green_start_enabled = _read_bool_param(p, "CarrotNavGreenStartTriggerEnabled")
+
     if self._params_count == 10:
       self._my_high_mode_factor = 1.2
       self._traffic_light_detect_mode = p.get_int("TrafficLightDetectMode")
@@ -811,6 +889,12 @@ class CarrotPlanner:
       comfort_brake = p.get_float("LongitudinalMpcTuningComfortBrake")
       if comfort_brake > 0:
         self._comfort_brake_base = comfort_brake
+      try:
+        self.vehicle_navi_junction_assist = bool(p.get_bool("VehicleNaviJunctionAssist", False))
+      except (KeyError, AssertionError, TypeError, ValueError):
+        # Unregistered key (carrot_settings not yet updated on this device):
+        # cp semantics keep the feature off rather than crashing the planner.
+        self.vehicle_navi_junction_assist = False
     elif self._params_count == 40:
       # Traffic Mode curve endpoints (StarPilot TrafficFollow/RelaxedFollow
       # and the Traffic/Relaxed jerk percentages; see carrot/traffic_mode.py).
@@ -869,9 +953,39 @@ class CarrotPlanner:
     if self._traffic_mode_enabled:
       # StarPilot traffic acceleration profile replaces the envelope; the
       # consumer channel only ever tightens the positive-accel cap.
-      return self._traffic_profile.accel_cap(v_ego)
-    factor = self._my_high_mode_factor if self._my_driving_mode == DrivingMode.High else self._my_safe_factor
-    return float(np.interp(v_ego, _A_CRUISE_MAX_BP, self._cruise_max_vals) * factor)
+      accel = self._traffic_profile.accel_cap(v_ego)
+    else:
+      factor = self._my_high_mode_factor if self._my_driving_mode == DrivingMode.High else self._my_safe_factor
+      accel = float(np.interp(v_ego, _A_CRUISE_MAX_BP, self._cruise_max_vals) * factor)
+    if self.vehicle_navi_junction_accel_limited:
+      # JunctionAssist (cp carrot_functions.py:249): near a fork/merge, cap the
+      # cruise acceleration so the car does not accelerate into the split while
+      # the navigation guidance is still deciding the lane.
+      accel = min(accel, 0.8)
+    return accel
+
+  def _update_vehicle_navi_junction_assist(self, sm, carstate) -> None:
+    """cp carrot_functions.py:253-262. CarrotServ owns external-navigation
+    priority; raw guidance fields keep their own observations here. With no
+    vehicle CAN junction signal (stage 2a), the fork/merge state falls back to
+    the phone TBT maneuver: an armed fork/off-ramp (xTurnInfo 3/4) behaves as a
+    fork junction with the maneuver distance, so stage 1 works on the phone
+    navigation source alone."""
+    junction = get_carrot_man(sm)
+    if junction is None:
+      self.vehicle_navi_junction_accel_limited = False
+      return
+    jtype = int(getattr(junction, "vehicleNaviJunctionType", 0) or 0)
+    jdist_raw = getattr(junction, "vehicleNaviJunctionDistance", None)
+    if jtype not in (1, 2):
+      info = int(getattr(junction, "xTurnInfo", 0) or 0)
+      jtype = 1 if info in (3, 4) else 0
+      jdist_raw = getattr(junction, "xDistToTurn", None)
+    jdist = float(jdist_raw) if jdist_raw is not None else -1.0
+    self.vehicle_navi_junction_accel_limited = bool(
+      self.vehicle_navi_junction_assist and jtype in (1, 2) and 0.0 <= jdist <= 300.0 and
+      carstate.vEgo > 10.0 and not carstate.gasPressed
+    )
 
   def _get_base_t_follow(self, personality: int, v_ego: float,
                          use_speed_tf: bool = True) -> float:
@@ -1011,32 +1125,107 @@ class CarrotPlanner:
 
   # ---- carrot advisory helpers ------------------------------------------- #
 
-  def _update_carrot_man(self, sm: Any, v_ego_kph: float, v_cruise_kph: float) -> tuple[float, bool]:
+  def _green_start_evidence(self) -> bool:
+    """This planner's own confirmed green, never the navigation map flag.
+
+    Either the multi-frame vision green (``TrafficState.green``) or the start
+    guard's fresh release evidence counts; a missing decision is False.
+    """
+    if self._traffic_state == TrafficState.green:
+      return True
+    decision = self.start_decision
+    try:
+      return bool(getattr(decision, "green_confirmed", False))
+    except Exception:
+      return False
+
+  def _fusion_start_gate(self, sm: Any, fusion, v_ego: float, enabled: bool) -> bool:
+    """All P2 gates for the fusion-sourced start trigger, fail-closed.
+
+    Driver inputs and the lead come straight from this frame's carState /
+    radarState. A missing or malformed field blocks the trigger instead of
+    defaulting to "no intervention".
+
+    This source is deliberately STRICTER than the legacy carrot 1->2 vote: it
+    also honours the planner's own departure vetoes (driver stay-stop, active
+    left blinker, stop-only light mode), so a navigation flag can never open a
+    gate the existing state machine keeps closed.
+    """
+    if not enabled:
+      return False
+    if self._carrot_stay_stop or self._traffic_light_detect_mode == 1:
+      return False
+    try:
+      cs = sm["carState"]
+      radar = sm["radarState"]
+      brake = bool(getattr(cs, "brakePressed", False))
+      gas = bool(getattr(cs, "gasPressed", False))
+      steering = bool(getattr(cs, "steeringPressed", False))
+      left_blinker = bool(getattr(cs, "leftBlinker", False))
+      lead = radar.leadOne
+      lead_present = bool(getattr(lead, "present", False))
+      lead_speed = float(getattr(lead, "vLead", 0.0) or 0.0)
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError):
+      return False
+    if left_blinker:
+      return False
+    return green_start_trigger_allowed(
+      fusion, v_ego=float(v_ego), enabled=True, green_confirmed=self._green_start_evidence(),
+      lead_present=lead_present, lead_speed=lead_speed,
+      brake=brake, gas=gas, steering=steering,
+    )
+
+  def _update_carrot_man(self, sm: Any, v_ego_kph: float, v_cruise_kph: float, *,
+                         fusion=None, green_start_enabled: bool = False,
+                         v_ego: float | None = None) -> tuple[float, bool]:
     """Pull cruise & ATC advisories out of the phone projection.
 
     Returns the (possibly lowered) cruise speed and whether the auto turn
     control is requesting a maneuver.
+
+    P2: the navigation-fusion green-start flag is an ADDITIONAL source for the
+    existing carrot ``trafficState`` 1->2 departure chain - it is OR-ed into the
+    same ``trigger_start`` transition, never a replacement for it. It needs the
+    ``green_start_enabled`` switch, a rising edge of ``fusion.greenStartTrigger``,
+    vEgo < 0.3 m/s, this planner's own confirmed green, a moving lead, no driver
+    input and none of the planner's own departure vetoes (see
+    ``green_start_trigger_allowed`` / ``_fusion_start_gate``). With the switch
+    off (default) this method returns exactly what it returned before.
     """
     atc_active = False
-    carrot = get_carrot_man(sm)
-    if carrot is None:
-      return v_cruise_kph, atc_active
-    traffic_state_carrot = getattr(carrot, "trafficState", 0) or 0
     trigger_start = False
+    carrot = get_carrot_man(sm)
+    if carrot is not None:
+      traffic_state_carrot = getattr(carrot, "trafficState", 0) or 0
+      if self._traffic_state_carrot == 1 and traffic_state_carrot == 2:  # red -> green
+        trigger_start = True
+      self._traffic_state_carrot = traffic_state_carrot
 
-    if self._traffic_state_carrot == 1 and traffic_state_carrot == 2:  # red -> green
+      self._active_carrot = int(getattr(carrot, "activeCarrot", 0) or 0)
+      self._x_dist_to_turn = int(getattr(carrot, "xDistToTurn", 0) or 0)
+      atc_active = self._active_carrot > 1 and 0 < self._x_dist_to_turn < 100
+      self._atc_type = getattr(carrot, "atcType", "") or ""
+
+    # P2 fusion start trigger. Edge-detected: a stuck-high flag votes once per
+    # episode, so it cannot keep refreshing the departure grace counter.
+    if v_ego is None:
+      v_ego = float(v_ego_kph) * CV.KPH_TO_MS
+    fusion_flag = False
+    if fusion is not None:
+      try:
+        fusion_flag = bool(getattr(fusion, "greenStartTrigger", False))
+      except Exception:
+        fusion_flag = False
+    fusion_edge = fusion_flag and not self._fusion_start_flag_last
+    self._fusion_start_flag_last = fusion_flag
+    if fusion_edge and self._fusion_start_gate(sm, fusion, float(v_ego), green_start_enabled):
       trigger_start = True
-    self._traffic_state_carrot = traffic_state_carrot
 
     if trigger_start:
       if self._x_state in (XState.e2eStop, XState.e2eStopped):
         self._x_state = XState.e2eCruise
         self._traffic_starting_count = 10.0 / DT_MDL
 
-    self._active_carrot = int(getattr(carrot, "activeCarrot", 0) or 0)
-    self._x_dist_to_turn = int(getattr(carrot, "xDistToTurn", 0) or 0)
-    atc_active = self._active_carrot > 1 and 0 < self._x_dist_to_turn < 100
-    self._atc_type = getattr(carrot, "atcType", "") or ""
     # NOTE: `desiredSpeed` is still published on carrotManSP for HUD/webui display
     # only. It intentionally no longer lowers `v_cruise_kph` here: sunnypilot's
     # Speed Limit Assist (SLA) is the single executor of the road-speed-limit
@@ -1418,8 +1607,14 @@ class CarrotPlanner:
       )
 
     v_cruise_kph = self._eco_cruise_control(v_ego_cluster_kph, v_cruise_kph)
-    v_cruise_kph, atc_active = self._update_carrot_man(sm, v_ego_kph, v_cruise_kph)
+    # P2: single read of the fusion publisher per tick; None (service absent,
+    # stale or never published) leaves every fusion consumer inert.
+    fusion = get_carrot_navi_fusion(sm)
+    v_cruise_kph, atc_active = self._update_carrot_man(
+      sm, v_ego_kph, v_cruise_kph, fusion=fusion,
+      green_start_enabled=self._nav_green_start_enabled, v_ego=v_ego)
     self._atc_active = atc_active
+    self._update_vehicle_navi_junction_assist(sm, cs)
 
     # Cluster-to-body speed ratio. carState now carries it (derived centrally in
     # opendbc's CarInterface, not per brand), so this reads the field directly
@@ -1690,6 +1885,20 @@ class CarrotPlanner:
       stop_dist = 0.0
       v_cruise = 0.0
       self._stopping_count = max(self._stopping_count, 0.5 / DT_MDL)
+
+    # ---- P2 green-wave cap at the real target-speed exit ----------------- #
+    # This is the single place the longitudinal target leaves the planner:
+    # `v_cruise` (m/s) is what CarrotLongitudinalSource.v_target hands to the
+    # longitudinal planner (CarrotLongitudinalSource.v_target -> min(v_cruise,
+    # v_target)), and `v_cruise_kph` is the returned set-speed. The cap is
+    # applied last, so every other source and the stop override above keep
+    # their min(). `apply_green_wave_speed` returns v_cruise unchanged unless
+    # the switch is ON and the fusion band is active, so the disabled path is
+    # byte-identical; the `capped < v_cruise` guard keeps it strictly lower-only.
+    capped_v_cruise = apply_green_wave_speed(v_cruise, fusion, enabled=self._nav_green_wave_enabled)
+    if capped_v_cruise < v_cruise:
+      v_cruise = capped_v_cruise
+      v_cruise_kph = min(v_cruise_kph, capped_v_cruise * CV.MS_TO_KPH)
 
     self._v_cruise_kph = v_cruise_kph
     self._v_cruise = v_cruise

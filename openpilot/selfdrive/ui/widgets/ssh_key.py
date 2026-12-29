@@ -55,7 +55,7 @@ class SshKeyFetcher:
       response.raise_for_status()
       keys = response.text.strip()
       if not keys:
-        raise requests.exceptions.HTTPError("No SSH keys found")
+        raise requests.exceptions.HTTPError(tr("No SSH keys found"))
 
       self._params.put("GithubUsername", username, block=True)
       self._params.put("GithubSshKeys", keys, block=True)

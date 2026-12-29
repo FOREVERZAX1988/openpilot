@@ -2769,6 +2769,7 @@ struct Event {
     carrotNaviMediaSP @142 :Custom.CarrotNaviMediaSP;
     gpsLocationSP @155 :Custom.GpsLocationSP;  # @154 is liveTracks (carrot radarcan)
     liveLocationKalman @156 :LiveLocationKalman;  # fork: published by locationd_llk (sunnypilot native localizer); upstream 20.7 renamed the @72 member, ordinals must not be reused
+    carrotNaviFusionSP @157 :Custom.CarrotNaviFusionStateSP;  # fork: single publisher CarrotNaviFusionArbiter (carrot_navi; 10 Hz), see sunnypilot/carrot/carrot_navi_arbiter.py
     customReserved17 @143 :Custom.CustomReserved17;
     customReserved18 @144 :Custom.CustomReserved18;
     customReserved19 @145 :Custom.CustomReserved19;

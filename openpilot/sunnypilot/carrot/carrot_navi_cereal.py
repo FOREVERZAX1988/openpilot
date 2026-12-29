@@ -27,6 +27,59 @@ WEB_BOOTSTRAP_IMAGE_KIND = "web_image"
 SERVICE_NAVI = "carrotNaviSP"
 SERVICE_MEDIA = "carrotNaviMediaSP"
 
+# Turn-type namespaces are NOT interchangeable.
+# ``NAV_TYPE_MAPPING`` in carrot_serv.py is the Korean TMAP code table; the
+# Amap bridge (``1.0.0-amapnavibridge``) forwards ``curManeuverID`` from
+# ``com.amap.api.navi.enums.IconType`` verbatim. They collide: Amap 16 is
+# ARRIVED_TUNNEL while TMAP 16 is ("turn", "sharp left", 1), which produced
+# phantom left turns / emergency braking inside the Fengyishan tunnel on road
+# (route 00000004--ce138826f9, 1032 frames).
+# Normalise Amap codes at the 7714 ingress into the TMAP namespace before any
+# control consumer sees them. Only codes whose meaning was confirmed against a
+# recorded drive (every one of them observed on route 00000004--ce138826f9, plus
+# the official IconType enum) are mapped; everything else fails closed to -1
+# (xTurnInfo<=0: zero lateral desire, zero turn-table deceleration).
+TURN_SCHEME_TMAP = "tmap"
+TURN_SCHEME_AMAP_ICON = "amap_icon"
+# Amap IconType -> TMAP code (see carrot_serv.NAV_TYPE_MAPPING):
+#   2  LEFT        左转   -> 12   ("turn", "left", 1)
+#   3  RIGHT       右转   -> 13   ("turn", "right", 2)
+#   4  LEFT_FRONT  左前方 -> 1000 ("turn", "slight left", 1)
+#   5  RIGHT_FRONT 右前方 -> 1001 ("turn", "slight right", 2)
+#   4/5 are what the bridge emits for interchanges / off-ramps (泥岗红岭立交桥,
+#   深南新洲立交桥, 龙景立交); they drive the same controlled-access adaptive
+#   ramp slowdown and arming window as TMAP slight left/right.
+# Deliberately NOT mapped (fail-closed):
+#   6/7  LEFT_BACK / RIGHT_BACK  fork semantics unverified on road
+#   8    LEFT_TURN_AROUND        TMAP 14 -> xTurnInfo 7 (1 km/h stop target)
+#   9    STRAIGHT                直行: no maneuver; TMAP has only 201 (stop)
+#   10/13/14/15/16 arrivals      (16 was the phantom-left-turn collision)
+#   11/12 roundabout enter/exit  not observed on road yet
+#   20   SPECIAL_CONTINUE        straight continuation
+#   65/66 MERGE_LEFT/RIGHT       汇入主路 hints, not turns (65 -> 3 would blink
+#                                left and arm a left lane change)
+AMAP_ICON_TO_TMAP: dict[int, int] = {
+  2: 12,
+  3: 13,
+  4: 1000,
+  5: 1001,
+}
+
+
+def turn_type_scheme(snapshot: dict[str, Any]) -> str:
+  """Resolve the turn-code namespace of a 7714 snapshot."""
+  explicit = snapshot.get("turn_type_scheme")
+  if explicit in (TURN_SCHEME_TMAP, TURN_SCHEME_AMAP_ICON):
+    return explicit
+  return TURN_SCHEME_AMAP_ICON if snapshot.get("source_tag") == "amap" else TURN_SCHEME_TMAP
+
+
+def normalize_turn_type(turn_type: int, scheme: str) -> int:
+  """Map a source-specific turn code into the TMAP namespace (fail-closed)."""
+  if scheme != TURN_SCHEME_AMAP_ICON:
+    return turn_type
+  return AMAP_ICON_TO_TMAP.get(turn_type, -1)
+
 
 def _is_web_media_stream(kind: str, name: str) -> bool:
   return kind == "image" or (kind == "render" and name == "map_main")
@@ -99,7 +152,7 @@ def _meta(record: dict[str, Any]) -> dict[str, Any]:
   }
 
 
-def _guidance(snapshot: dict[str, Any], name: str) -> dict[str, Any]:
+def _guidance(snapshot: dict[str, Any], name: str, scheme: str = TURN_SCHEME_TMAP) -> dict[str, Any]:
   record = _record(snapshot, name)
   value = _dict(record.get("value")) if record.get("present") else {}
   point = _dict(value.get("point"))
@@ -108,7 +161,8 @@ def _guidance(snapshot: dict[str, Any], name: str) -> dict[str, Any]:
     "meta": _meta(record),
     "distanceM": _integer(value.get("distance_m"), minimum=0, maximum=2_000_000),
     "timeSec": _integer(value.get("time_sec"), minimum=0, maximum=604_800),
-    "turnType": _integer(value.get("turn_type"), default=-1, minimum=-1, maximum=100_000),
+    "turnType": normalize_turn_type(
+      _integer(value.get("turn_type"), default=-1, minimum=-1, maximum=100_000), scheme),
     "roadName": _text(value.get("road_name"), 96),
     "mainText": _text(value.get("main_text"), 160),
     "nearDirection": _text(value.get("near_direction"), 96),
@@ -222,7 +276,32 @@ def _signal_light(value: Any) -> tuple[bool, bool, int]:
   return True, bool(light.get("on", False)), _integer(light.get("remain_sec"), minimum=0, maximum=999)
 
 
+# P2 green-wave band (optional ``speed.green_wave`` object):
+#   {"valid": true, "target_kph": 55.0, "remain_m": 800.0}
+# It is only a *cap* candidate: the fusion arbiter maps it to
+# greenWaveActive / greenWaveTargetKph behind CarrotNavGreenWaveEnabled and
+# consumers may only lower the speed target with it. An absent or malformed
+# object stays invalid, so an App that does not publish the field keeps the
+# registered default-off behaviour instead of feeding a fabricated band.
+GREEN_WAVE_MAX_TARGET_KPH = 300.0
+
+
+def _green_wave(value: Any) -> tuple[bool, float, float]:
+  band = _dict(value)
+  if not band or band.get("valid") is not True:
+    return False, 0.0, 0.0
+  raw_target = band.get("target_kph")
+  if isinstance(raw_target, bool) or not isinstance(raw_target, (int, float)):
+    return False, 0.0, 0.0
+  target = _finite(raw_target, default=0.0, minimum=0.0, maximum=GREEN_WAVE_MAX_TARGET_KPH)
+  if target <= 0.0:
+    return False, 0.0, 0.0
+  remain = _finite(band.get("remain_m"), default=0.0, minimum=0.0, maximum=2_000_000.0)
+  return True, target, remain
+
+
 def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | None = None) -> dict[str, Any]:
+  scheme = turn_type_scheme(snapshot)
   vehicle_record = _record(snapshot, "vehicle")
   vehicle = _dict(vehicle_record.get("value")) if vehicle_record.get("present") else {}
 
@@ -238,6 +317,7 @@ def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | N
   section = _dict(speed.get("section"))
   road_limit_kph = _valid_road_limit_kph(speed.get("road_limit_kph"))
   road_limit_valid = road_limit_kph is not None
+  green_wave_valid, green_wave_target_kph, green_wave_remain_m = _green_wave(speed.get("green_wave"))
 
   traffic_record = _record(snapshot, "traffic_signal")
   traffic = _dict(traffic_record.get("value")) if traffic_record.get("present") else {}
@@ -282,8 +362,8 @@ def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | N
       "roadName": _text(vehicle.get("road_name"), 96),
       "virtualGps": bool(vehicle.get("virtual_gps", False)),
     },
-    "guidanceCurrent": _guidance(snapshot, "guidance_current"),
-    "guidanceNext": _guidance(snapshot, "guidance_next"),
+    "guidanceCurrent": _guidance(snapshot, "guidance_current", scheme),
+    "guidanceNext": _guidance(snapshot, "guidance_next", scheme),
     "laneCurrent": _lane(lane_record, lane_value),
     "laneHD": _lane_hd(lane_record, lane_value),
     "laneAhead": [
@@ -321,6 +401,10 @@ def build_carrot_navi_payload(snapshot: dict[str, Any], publish_mono_ns: int | N
       "sectionProgress": _finite(section.get("progress"), minimum=0.0, maximum=1.0),
       "sectionSuspended": bool(section.get("suspended", False)),
       "sectionOffRoute": bool(section.get("off_route", False)),
+      # P2 optional green-wave band (valid=False while the App omits it).
+      "greenWaveValid": green_wave_valid,
+      "greenWaveTargetKph": green_wave_target_kph,
+      "greenWaveRemainM": green_wave_remain_m,
     },
     "trafficSignal": {
       "meta": _meta(traffic_record),

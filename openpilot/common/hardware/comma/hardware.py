@@ -1,4 +1,3 @@
-import configparser
 import glob
 import json
 import logging
@@ -11,7 +10,14 @@ from pathlib import Path
 
 from openpilot.cereal import log
 from openpilot.common.esim.base import WEBBING_ICCID_PREFIX
-from openpilot.common.utils import sudo_read, sudo_write
+from openpilot.common.utils import sudo_write
+
+
+def sudo_read(path: str) -> str:
+  try:
+    return subprocess.check_output(["sudo", "cat", "--", path], encoding='utf8').strip()
+  except Exception:
+    return ""
 from openpilot.common.gpio import gpio_set, gpio_init, get_irqs_for_action
 from openpilot.common.esim.base import LPABase
 from openpilot.common.hardware.base import HardwareBase, ThermalConfig, ThermalZone
@@ -448,31 +454,9 @@ class HardwareComma(HardwareBase):
       return Params().get_bool("GsmMetered")
     try:
       if network_type == NetworkType.wifi:
-        ssid = wpa_supplicant_cmd("STATUS").get("ssid", "")
-        if ssid:
-          # wpa_supplicant escapes non-printable bytes as \xNN; NM keyfile stores ASCII SSIDs as a literal and others as a byte;byte; list
-          ssid_bytes = ssid.encode().decode('unicode_escape').encode('latin-1')
-          ssid_keyfile_list = ';'.join(str(b) for b in ssid_bytes) + ';'
-
-          nm_dirs = ("/run/NetworkManager/system-connections", "/data/etc/NetworkManager/system-connections")
-          for fpath in (p for d in nm_dirs for p in Path(d).glob("*.nmconnection")):
-            raw = sudo_read(str(fpath))
-            if not raw:
-              continue
-            cp = configparser.ConfigParser(interpolation=None)
-            try:
-              cp.read_string(raw)
-              keyfile_ssid = cp.get("wifi", "ssid", fallback="")
-              if keyfile_ssid != ssid and keyfile_ssid != ssid_keyfile_list:
-                continue
-              metered = cp.getint("connection", "metered", fallback=0)
-            except (configparser.Error, ValueError):
-              continue
-            if metered == 1:  # NM_METERED_YES
-              return True
-            if metered == 2:  # NM_METERED_NO
-              return False
-            break
+        metered = wpa_supplicant_cmd("STATUS").get("id_str")  # as in NetworkManager's keyfiles, see networkd
+        if metered in ("1", "2"):
+          return metered == "1"
     except Exception:
       pass
 
@@ -709,6 +693,8 @@ class HardwareComma(HardwareBase):
     if "tici" in self.get_device_type():
       affine_irq(3, "xhci-hcd:usb3")  # aux panda USB (or potentially anything else on USB)
       affine_irq(3, "xhci-hcd:usb1")  # internal panda USB (also modem)
+      # it can go to sleep during boot without noticing the hub, which has the panda and the modem behind it
+      sudo_write("on", "/sys/bus/usb/devices/usb1/power/control")
     try:
       pid = subprocess.check_output(["pgrep", "-f", "spi0"], encoding='utf8').strip()
       subprocess.call(["sudo", "chrt", "-f", "-p", "1", pid])
@@ -746,6 +732,10 @@ class HardwareComma(HardwareBase):
     time.sleep(0.1)
     gpio_set(GPIO.STM_BOOT0, False)
     time.sleep(1)
+
+    # probing SPI before USB is up locks the comma three's DFU out of USB
+    if self.get_device_type() == "tici":
+      time.sleep(3)
 
   def booted(self):
     # this normally boots within 8s, but on rare occasions takes 30+s

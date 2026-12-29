@@ -9,6 +9,18 @@ sections:
   title: Alpha 纵向控制
   description: ''
   items:
+  - key: MazdaStockCruise
+    widget: toggle
+    needs_onroad_cycle: true
+    title: 使用原厂巡航 (MRCC)
+    description: '关闭：由 zoompilot 控制油门和刹车，雷达与车辆自动紧急制动保持开启。
+      开启：由原厂雷达巡航控制油门和刹车，zoompilot 仍负责转向。仅在未接管时生效。'
+    visibility:
+    - type: capability
+      field: mazda_stock_cruise_offered
+      equals: true
+    enablement:
+    - $ref: '#/macros/not_engaged'
   - key: AlphaLongitudinalEnabled
     widget: toggle
     needs_onroad_cycle: true
@@ -24,13 +36,12 @@ sections:
   - key: MazdaRadarMode
     widget: multiple_button
     title: Radar Method
-    description: 'Radar Disabled: the default, tested method. Vision only. Radar Active: keeps the radar on for leads. Beta, less
-      tested. Changes only while the car is off.'
+    description: '雷达关闭：默认且已验证的方式，仅使用视觉。雷达开启：保留雷达用于前车跟车，尚未在所有车型上验证。仅在车辆熄火时生效。'
     options:
     - value: 0
       label: Radar Disabled (default)
     - value: 1
-      label: Radar Active (BETA)
+      label: Radar Active
     visibility:
     - type: capability
       field: mazda_race_offered
@@ -432,6 +443,15 @@ sections:
     - type: param
       key: CarrotEnabled
       equals: true
+  - key: CarrotMapDecelEnabled
+    widget: toggle
+    title: Carrot 导航减速
+    description: 用手机导航或原车 vNAVI 的 ATC 转弯速度、匝道/弯道速度与路线曲率对前方点减速；开启 Carrot 导航时本开关独立生效，无需再开智能巡航控制-地图。
+    visibility:
+    - type: param
+      key: CarrotEnabled
+      equals: true
+  sub_panels:
   - id: carrot_tuning
     label: Carrot 调校
     trigger_key: CarrotEnabled
@@ -471,3 +491,107 @@ sections:
       min: 0.5
       max: 3.0
       step: 0.05
+  - id: vehicle_navi_atc
+    label: 原车导航 ATC (vNAVI)
+    trigger_key: CarrotEnabled
+    trigger_condition:
+      type: param
+      key: CarrotEnabled
+      equals: true
+    items:
+    - key: VehicleNaviAtcSeparateSettings
+      widget: toggle
+      title: 使用 vNAVI 专用 ATC 设置
+      description: '关闭: 沿用 Carrot 导航的 ATC 设置；开启: 使用原车导航专用 ATC 设置。'
+    - key: VehicleNaviRouteDrive
+      widget: toggle
+      title: vNAVI 路线驾驶
+      description: 使用原车导航转向提示辅助 ATC 和附近路线规划。外部导航优先。
+    - key: VehicleNaviAtcMode
+      widget: multiple_button
+      title: ATC 模式
+      options:
+      - value: 0
+        label: 关闭
+      - value: 1
+        label: 变道和转弯
+      - value: 2
+        label: 变道、转弯和控速
+      - value: 3
+        label: 仅控速
+    - key: VehicleNaviAtcTurnSpeed
+      widget: option
+      title: ATC 转弯速度
+      min: 0
+      max: 100
+      step: 1
+      unit:
+        metric: km/h
+        imperial: mph
+    - key: VehicleNaviAtcHighwaySpeed
+      widget: option
+      title: vNAVI ATC 高速路速度
+      description: 高速及快速路的转弯和分岔目标车速。0 沿用常规转弯速度。
+      min: 0
+      max: 120
+      step: 1
+      unit:
+        metric: km/h
+        imperial: mph
+    - key: UseHiPass
+      widget: toggle
+      title: Hi-Pass 联动
+    - key: VehicleNaviAtcTurnEnd
+      widget: option
+      title: ATC 减速保持时间(秒)
+      min: 0
+      max: 30
+      step: 1
+    - key: VehicleNaviAtcMapChange
+      widget: toggle
+      title: 地图变更 ATC
+    - key: VehicleNaviAtcRightLaneChange
+      widget: toggle
+      title: 右分岔独立转向灯
+    - key: VehicleNaviCurveControl
+      widget: toggle
+      title: vNAVI 弯道控制
+    - key: VehicleNaviCurveMppControl
+      widget: toggle
+      title: vNAVI 弯道 MPP 控制
+    - key: VehicleNaviRampCurveControl
+      widget: toggle
+      title: vNAVI 匝道弯道控制
+    - key: VehicleNaviCurveSpeedFactor
+      widget: option
+      title: vNAVI 弯道速度系数(%)
+      min: 0
+      max: 200
+      step: 1
+    - key: VehicleNaviCurveCtrlEnd
+      widget: option
+      title: vNAVI 弯道减速保持时间(秒)
+      min: 0
+      max: 30
+      step: 1
+    - key: VehicleNaviJunctionAssist
+      widget: toggle
+      title: vNAVI 分流辅助
+    - key: VehicleNaviDecelCancel
+      widget: toggle
+      title: vNAVI 减速区取消巡航
+    - key: VehicleNaviDecelCancelBox
+      widget: toggle
+      title: 减速区-箱型
+    - key: VehicleNaviDecelCancelMobileZone
+      widget: toggle
+      title: 减速区-移动测速区
+    - key: VehicleNaviDecelCancelBump
+      widget: toggle
+      title: 减速区-减速带
+    - key: VehicleNaviDecelCancelUnknown
+      widget: toggle
+      title: 减速区-未知类型
+    - key: VehicleNaviDecelCancelEarlyWarning
+      widget: toggle
+      title: 减速区-提前预警

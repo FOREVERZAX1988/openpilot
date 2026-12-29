@@ -102,10 +102,10 @@ LIVE_SERVICES_BASE = (
   "vehicleParameters",
   "lateralTorqueParameters",
   "navInstruction",
-  "navInstructionCarrot",
+  "navInstructionCarrotSP",
   "navRoute",
-  "carrotMan",
-  "carrotNavi",
+  "carrotManSP",
+  "carrotNaviSP",
   "wideRoadCameraState",
 )
 LIVE_CAN_SERVICES = ("can", "sendcan")
@@ -410,17 +410,17 @@ class OpenpilotLiveSource:
         steering_output = steering_output_normalized * 100.0
       steering_output_kind = "torque"
 
-    carrot_man = self._service_data("carrotMan")
+    carrot_man = self._service_data("carrotManSP")
     desired_source = str(safe_get(carrot_man, "desiredSource", "") or "").strip()
     navi_live = self._current_carrot_navi(time.monotonic())
     navi_dashboard = (
       self._carrot_navi_media.update(navi_live)
       if self._carrot_navi_media is not None else None
     )
-    carrot_navi = self._service_data("carrotNavi")
+    carrot_navi = self._service_data("carrotNaviSP")
     carrot_navi_connected = bool(
-      self._service_alive("carrotNavi")
-      and self._service_valid("carrotNavi")
+      self._service_alive("carrotNaviSP")
+      and self._service_valid("carrotNaviSP")
       and safe_get(carrot_navi, "connected", False)
     )
     external_nav_active = external_navigation_connected(
@@ -616,11 +616,11 @@ class OpenpilotLiveSource:
       self.parser._update_driving_model(data)
     elif service == "modelV2":
       self.parser._update_model_v2(data, event_t)
-    elif service in ("navInstruction", "navInstructionCarrot"):
+    elif service in ("navInstruction", "navInstructionCarrotSP"):
       self.parser._update_nav_instruction(data, event_t)
     elif service == "navRoute":
       self._update_nav_route(data)
-    elif service == "carrotNavi":
+    elif service == "carrotNaviSP":
       self._update_carrot_navi(data)
     elif service == "longitudinalPlan":
       self.parser._update_longitudinal_plan(data, self._service_valid(service))
@@ -1114,7 +1114,7 @@ class OpenpilotLiveSource:
     return self._nav_route_model_path
 
   def _nav_route_anchor_from_carrot_man(self) -> tuple[float, float, float] | None:
-    carrot_man = self._service_data("carrotMan")
+    carrot_man = self._service_data("carrotManSP")
     lat = self._finite_attr(carrot_man, "xPosLat", 0.0)
     lon = self._finite_attr(carrot_man, "xPosLon", 0.0)
     heading = self._finite_attr(carrot_man, "xPosAngle", 0.0)

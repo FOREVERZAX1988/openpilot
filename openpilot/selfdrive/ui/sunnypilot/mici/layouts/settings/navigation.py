@@ -27,10 +27,9 @@ class NaviDebugPage(NavScroller):
       self._scroller.add_widget(GreyBigButton(tr("Carrot Navi Debug"), fallback_message or tr("No navigation event received yet.")))
       return
 
-    self._scroller.add_widget(GreyBigButton(tr("Carrot Navi Debug"),
-                                            f"Type: {debug.get('type', '')}\n"
-                                            f"Event Time: {debug.get('eventTimeMs', 0)} ms\n"
-                                            f"Received At: {debug.get('receivedAt', '')}"))
+    self._scroller.add_widget(      GreyBigButton(tr("Carrot Navi Debug"),
+                                            tr("Type: {}\nEvent Time: {} ms\nReceived At: {}").format(
+                                              debug.get('type', ''), debug.get('eventTimeMs', 0), debug.get('receivedAt', ''))))
 
     summary = debug.get('summary')
     if isinstance(summary, dict) and summary:

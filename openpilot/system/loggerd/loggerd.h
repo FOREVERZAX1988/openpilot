@@ -41,6 +41,7 @@ inline bool record_log_files() {
 
 inline int livestream_width() {
   switch (Hardware::get_device_type()) {
+    case cereal::InitData::DeviceType::TICI:
     case cereal::InitData::DeviceType::TIZI: return 1152;
     case cereal::InitData::DeviceType::MICI: return 1280;
     default: return -1;
@@ -49,6 +50,7 @@ inline int livestream_width() {
 
 inline int livestream_height() {
   switch (Hardware::get_device_type()) {
+    case cereal::InitData::DeviceType::TICI:
     case cereal::InitData::DeviceType::TIZI:
     case cereal::InitData::DeviceType::MICI: return 720;
     default: return -1;

@@ -85,9 +85,14 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"IsMetric", {PERSISTENT | BACKUP, BOOL}},
     {"IsOffroad", {CLEAR_ON_MANAGER_START, BOOL}},
     {"IsTakingSnapshot", {CLEAR_ON_MANAGER_START, BOOL}},  // offroad camera check (carrot vision runner)
-    {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/default_bootstrap.py)
+    {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/carry_over.py)
     {"OffroadModeRequested", {CLEAR_ON_MANAGER_START, BOOL}},
     {"Offroad_IsTakingSnapshot", {CLEAR_ON_MANAGER_START, JSON}},
+    // EPS flash offroad alerts (alerts_offroad.json / epsflashd.py): the UI reads
+    // every OFFROAD_ALERTS key on the first frame, so a missing registration here
+    // raises UnknownKeyName and crashes the UI in a boot-logo loop.
+    {"Offroad_EpsUnfinished", {CLEAR_ON_MANAGER_START, JSON}},
+    {"Offroad_EpsUpdate", {CLEAR_ON_MANAGER_START, JSON}},
     // Jetlink (accelerator link): what runs the large model off the device.
     // JetlinkSpec carries whether the engine is built, which must survive a reboot
     // or every ignition cycle would rebuild a multi-minute engine.
@@ -153,6 +158,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"Offroad_NeosUpdate", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_NoFirmware", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, JSON}},
     {"Offroad_Recalibration", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, JSON}},
+    {"Offroad_StorageMissing", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_TemperatureTooHigh", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_UnregisteredHardware", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_UpdateFailed", {CLEAR_ON_MANAGER_START, JSON}},
@@ -252,6 +258,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"CarPlatformBundle", {PERSISTENT | BACKUP, JSON}},
     {"ChevronInfo", {PERSISTENT | BACKUP, INT, "4"}},
     {"CompletedSunnylinkConsentVersion", {PERSISTENT, STRING, "0"}},
+    {"CompletedTrainingVersionSP", {PERSISTENT, STRING, "0"}},
     {"CustomAccIncrementsEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"CustomAccLongPressIncrement", {PERSISTENT | BACKUP, INT, "5"}},
     {"CustomAccShortPressIncrement", {PERSISTENT | BACKUP, INT, "1"}},
@@ -275,7 +282,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"MaxTimeOffroad", {PERSISTENT | BACKUP, INT, "1800"}},
     {"ModelRunnerTypeCache", {CLEAR_ON_ONROAD_TRANSITION, INT}},
     {"OffroadMode", {CLEAR_ON_MANAGER_START, BOOL}},
-    {"Offroad_TiciSupport", {CLEAR_ON_MANAGER_START, JSON}},
     {"OnroadScreenOffBrightness", {PERSISTENT | BACKUP, INT, "0"}},
     {"OnroadScreenOffBrightnessMigrated", {PERSISTENT | BACKUP, STRING, "0.0"}},
     {"OnroadScreenOffTimer", {PERSISTENT | BACKUP, INT, "15"}},
@@ -813,7 +819,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // Carrot navigation deceleration for a point ahead: ATC turn speed, the curve
     // speed table, and the route-curvature speed. Folds into SmartCruiseControlMap
     // (which must ALSO be on for it to actuate, same as the congestion cap).
-    {"CarrotMapDecelEnabled", {PERSISTENT | BACKUP, BOOL, "0", std::nullopt, 2, SETTINGS_ADVANCED}},
+    {"CarrotMapDecelEnabled", {PERSISTENT | BACKUP, BOOL, "1", std::nullopt, 2, SETTINGS_ADVANCED}},  // default ON: carrot navigation deceleration out-of-the-box (user request)
     // One-shot: the first time Carrot navigation is enabled, its map-deceleration
     // sub-features (congestion / map-decel / Amap curve) are seeded ON so the user
     // does not have to find three more switches. Each stays independently offable
@@ -895,8 +901,21 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SpeedCorrect30", {PERSISTENT, INT, "0"}},
     {"SpeedCorrect60", {PERSISTENT, INT, "0"}},
     {"SpeedCorrect90", {PERSISTENT, INT, "0"}},
-    {"CarrotNavLaneGuideBlockEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},   // let 7706 navLaneGuide block non-guided adjacent lanes
-    {"CarrotNavLaneCoordination", {PERSISTENT | BACKUP, BOOL, "0"}},        // block lane changes away from the guided exit within the convergence window (constraint-only)
+    {"CarrotNavLaneGuideBlockEnabled", {PERSISTENT | BACKUP, BOOL, "1"}},   // let 7706 navLaneGuide block non-guided adjacent lanes (default ON per user: lateral guidance out of the box)
+    {"CarrotNavLaneCoordination", {PERSISTENT | BACKUP, BOOL, "1"}},        // block lane changes away from the guided exit within the convergence window (constraint-only; default ON per user)
+    // Dual-source navigation fusion P0-P4 (all new features default OFF).
+    // Safety invariant: fusion may only lower the speed target or add lane-change
+    // blocking; it never raises speed or initiates a lane change.
+    {"NaviArbiterMode", {PERSISTENT | BACKUP, INT, "0"}},                       // 0=single source, 1=dual-source TBT vote, 2=dual-source conservative
+    {"CarrotNavDualSourceEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},           // allow >1 CNV2 control session (tencent + amap) with separate source tags
+    {"CarrotNavHdConfidenceMergeEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},    // P1: merge HD lane confidence across both sources
+    {"CarrotNavEtcLaneGuideEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},         // P1: block non-ETC adjacent lane (constraint only)
+    {"CarrotNavGreenWaveEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},            // P2: green-wave speed band (lower-bound cap only)
+    {"CarrotNavGreenStartTriggerEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},    // P2: map green countdown as traffic-light start trigger source
+    {"CarrotNavExitSignPreDecelEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},     // P2: 200 m exit-sign advisory pre-deceleration
+    {"CarrotNavVoicePassthroughEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},     // P3: forward nav TTS text to soundd
+    {"CarrotNavCrossImageEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},           // P3: expose large crossroad image / toll fee to HUD
+    {"CarrotNavCurveLearnFeedEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},       // P4: feed nav route curvature into curve_speed_learning
     // Carrot speed/turn/navi tuning surface. Defaults mirror cp/fp behavior where applicable;
     // keys are registered so UnifiedParams writes land in the cross-process Params store.
     {"AutoCurveSpeedLowerLimit", {PERSISTENT | BACKUP, INT, "30"}},
@@ -926,6 +945,64 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"AutoTurnControlSpeedTurn", {PERSISTENT | BACKUP, INT, "20"}},
     {"AutoTurnControlTurnEnd", {PERSISTENT | BACKUP, INT, "6"}},
     {"AutoTurnMapChange", {PERSISTENT | BACKUP, BOOL, "0"}},
+    // stage 3: cp-only carrot navi/tuning params (ATC_VNAVI / VNAVI groups and
+    // carrot cruise/vehicle knobs). Type/flags/defaults copied verbatim from cp;
+    // consumers land in stages 1-2.
+    {"VehicleNaviCurveControl", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviCurveMppControl", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviRampCurveControl", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviCurveSpeedFactor", {PERSISTENT, INT, "100"}},
+    {"VehicleNaviCurveCtrlEnd", {PERSISTENT, INT, "3"}},
+    {"VehicleNaviJunctionAssist", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviRouteDrive", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcSeparateSettings", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcMode", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviAtcTurnSpeed", {PERSISTENT, INT, "20"}},
+    {"VehicleNaviAtcHighwaySpeed", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviAtcTurnEnd", {PERSISTENT, INT, "6"}},
+    {"VehicleNaviAtcMapChange", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviAtcRightLaneChange", {PERSISTENT, INT, "0"}},
+    {"VehicleNaviDecelCancel", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviDecelCancelBox", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelMobileZone", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelBump", {PERSISTENT, BOOL, "1"}},
+    {"VehicleNaviDecelCancelUnknown", {PERSISTENT, BOOL, "0"}},
+    {"VehicleNaviDecelCancelEarlyWarning", {PERSISTENT, BOOL, "0"}},
+    {"CarrotCruiseMode", {PERSISTENT, INT, "0"}},
+    {"ParallaxLaneAssist", {PERSISTENT, BOOL, "1"}},
+    {"UseHiPass", {PERSISTENT, BOOL, "0"}},
+    {"CcncClusterDisplay", {PERSISTENT, INT, "0"}},
+    {"CcncTrafficBackground", {PERSISTENT, INT, "0"}},
+    {"CommaPedalEnabled", {PERSISTENT, INT, "0"}},
+    {"ModelVSignalDecel", {PERSISTENT, BOOL, "0"}},
+    {"NNFF", {PERSISTENT, INT, "0"}},
+    {"CanfdBlinkerKick", {PERSISTENT, BOOL, "0"}},
+    {"CanfdBlinkerKickMode", {PERSISTENT, INT, "1"}},
+    {"TeslaAutoSpeedLimit", {PERSISTENT, BOOL, "0"}},
+    {"TeslaCanTrafficStop", {PERSISTENT, BOOL, "0"}},
+    // cp carrot tuning keys still referenced by carrot_settings.json's menu/params
+    // (dropped_undeclared must stay 0); defaults copied from cp.
+    {"CruiseButtonTest1", {PERSISTENT, INT, "8"}},
+    {"CruiseButtonTest2", {PERSISTENT, INT, "30"}},
+    {"CruiseButtonTest3", {PERSISTENT, INT, "1"}},
+    {"CruiseCoastingPercent", {PERSISTENT, INT, "0"}},
+    {"CarrotCruiseDecel", {PERSISTENT, INT, "-1"}},
+    {"CarrotCruiseAtcDecel", {PERSISTENT, INT, "-1"}},
+    {"AChangeCostStarting", {PERSISTENT, INT, "10"}},
+    {"SpeedTFFactor", {PERSISTENT, INT, "10"}},
+    {"CustomSteerMax", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaUp", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaDown", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaUpLC", {PERSISTENT, INT, "0"}},
+    {"CustomSteerDeltaDownLC", {PERSISTENT, INT, "0"}},
+    {"DisableMinSteerSpeed", {PERSISTENT, INT, "0"}},
+    {"MaxAngleFrames", {PERSISTENT, INT, "89"}},
+    {"MaxTimeOffroadMin", {PERSISTENT, INT, "60"}},
+    {"HDPuse", {PERSISTENT, INT, "0"}},
+    {"CanfdDebug", {PERSISTENT, INT, "0"}},
+    {"HyundaiCanfdClusterDirectTx", {PERSISTENT, BOOL, "0"}},
+    {"IsLdwsCar", {PERSISTENT, INT, "0"}},
+    {"HardwareC3xLite", {PERSISTENT, INT, "0"}},
     {"AutoNaviSpeedCtrlEnd", {PERSISTENT | BACKUP, INT, "6"}},
     {"VehicleNaviCanControl", {PERSISTENT | BACKUP, INT, "0"}},
     {"VehicleNaviSchoolZoneControl", {PERSISTENT | BACKUP, BOOL, "0"}},
@@ -1213,7 +1290,12 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LeadForecastRadar", {PERSISTENT | BACKUP, BOOL, "1"}},
     {"LiveTorqueCarParams", {PERSISTENT, BYTES}},  // the CarParams LiveTorqueParameters was written under (torqued keys its restore on it)
     {"MazdaEpsAngleMode", {PERSISTENT | BACKUP, BOOL, "1"}},  // angle EPS: steer by angle (1) or by torque as on stock (0), read at car start
-    {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1), read at car start
+    // How longitudinal takes a Mazda, read at car start (opendbc sunnypilot/car/mazda/long_mode.py)
+    {"MazdaAlphaLong", {PERSISTENT | BACKUP, INT}},  // a radar race platform held on the alpha long interface: 1 set up so before 1.0 (no longer written), 2 the race failed here
+    {"MazdaRaceTrial", {PERSISTENT, JSON}},  // the car's first drives under the radar race: distance and races lost (race_trial.py)
+    {"MazdaRadarMode", {PERSISTENT | BACKUP, INT, "0"}},  // alpha long: silence the radar over UDS (0) or race it (1)
+    {"MazdaAngleEpsOff", {CLEAR_ON_IGNITION_ON, BOOL}},  // the angle EPS V6 is done steering until the car is switched off (angle_eps_off.py)
+    {"MazdaStockCruise", {PERSISTENT | BACKUP, BOOL, "0"}},  // a radar race platform: the car's own MRCC instead of openpilot longitudinal
     // Mazda's parked radar race test from the developer page (sunnypilot/system/race_probe): the page's command and
     // heartbeat, raceprobed's status, a run in progress (pandad: Mazda's probe mode offroad; hardwared: no onroad),
     // and the last result
@@ -1227,7 +1309,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"TorqueControlTuneBig", {PERSISTENT | BACKUP, FLOAT, "1.0"}},  // big-model tune
 
     // Accelerators: what runs the large model. See sunnypilot/jetlink_adapter/.
-    // a comma that has seen a chestnut downloads its big model through the model manager (models/manager.py)
+    // Fork keeps ChestnutSeen: hardwared_ext latches it and models/manager.py reads it when a chestnut is fitted.
     {"ChestnutSeen", {PERSISTENT, BOOL}},
     {"Offroad_ChestnutModelDownloading", {CLEAR_ON_MANAGER_START, JSON}},
     {"Offroad_ChestnutModelMissing", {CLEAR_ON_MANAGER_START, JSON}},
@@ -1240,6 +1322,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // the comma's own download of the big-model pick, for the models panel, and
     // the user's say that this download may use cellular (cleared when it ends)
     {"JetlinkFetch", {CLEAR_ON_MANAGER_START, JSON}},
+    {"VehicleInfoActive", {CLEAR_ON_MANAGER_START, BOOL}},  // set while the vehicle page is on screen
+    {"VehicleTireOrder", {PERSISTENT | BACKUP, JSON}},  // which reading each corner of the vehicle page shows, by car: set there after a tire rotation
 
     // one-time markers
     {"ExperimentalAssistsDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Speed/Lead Follow Assist turned on once when they became default (params_migration_zp.py)
@@ -1324,6 +1408,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"NNFFModelName", {PERSISTENT | BACKUP, STRING}},  // StarPilot NNFF model name shown in the UI border; was read by carrot_param_cache without being registered, which raises UnknownKeyName on device
     {"WebPushVapid", {PERSISTENT | BACKUP, JSON}},
     {"LaneCenterAssistDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Lane Center Assist turned on once when it became default (params_migration_zp.py)
+    {"MazdaLongDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // every install moved once to openpilot longitudinal on the radar race platforms (params_migration_zp.py)
+    {"SmallModelSwitchedTo", {PERSISTENT | BACKUP, STRING}},  // built-in small model every install was last moved to (params_migration_zp.py)
 
     // sunnyconf (WiFi config daemon — vendored at sunnyconf/, pairs with the sunnyconf Android app)
     {"SunnyconfPairingCode", {PERSISTENT | DONT_LOG, STRING}},

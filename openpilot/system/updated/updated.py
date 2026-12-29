@@ -495,7 +495,10 @@ def finalize_update() -> None:
 
 
 def handle_agnos_update() -> None:
-  from openpilot.common.hardware.comma.agnos import default_agnos_manifest_path, flash_agnos_update, get_target_slot_number
+  from openpilot.common.hardware.comma.agnos import (
+    AGNOS_TICI_MANIFEST_FILE, default_agnos_manifest_path,
+    flash_agnos_update, get_target_slot_number,
+  )
 
   cur_version = HARDWARE.get_os_version()
   updated_version = run(["bash", "-c", r"unset AGNOS_VERSION && source launch_env.sh && \
@@ -510,7 +513,12 @@ def handle_agnos_update() -> None:
 
   cloudlog.info(f"Beginning background installation for AGNOS {updated_version}")
 
-  manifest_path = default_agnos_manifest_path(OVERLAY_MERGED)
+  if HARDWARE.get_device_type() == "tici":
+    manifest_path = os.path.join(OVERLAY_MERGED, AGNOS_TICI_MANIFEST_FILE)
+    if not os.path.isfile(manifest_path):  # releases before the openpilot/ move
+      manifest_path = os.path.join(OVERLAY_MERGED, "system/hardware/tici/agnos.json")
+  else:
+    manifest_path = default_agnos_manifest_path(OVERLAY_MERGED)
   target_slot_number = get_target_slot_number()
   flash_agnos_update(manifest_path, target_slot_number, cloudlog)
 
@@ -593,7 +601,9 @@ class Updater:
       hash_mismatch = self.get_commit_hash(BASEDIR) != target_commit
       branch_mismatch = self.get_branch(BASEDIR) != self.target_branch
       on_target_branch = self.get_branch(FINALIZED) == self.target_branch
-      return ((hash_mismatch or branch_mismatch) and on_target_branch)
+      # A fetch stages a copy even when up to date, so a new remote commit alone doesn't mean it was downloaded
+      staged_mismatch = self.get_commit_hash(BASEDIR) != self.get_commit_hash(FINALIZED)
+      return (((hash_mismatch and staged_mismatch) or branch_mismatch) and on_target_branch)
     return False
 
   @property
@@ -990,6 +1000,9 @@ class Updater:
       ["git", *nolfs, "reset", "--hard"],
       ["git", "clean", "-xdff"],
       ["git", "submodule", "sync"],
+      # Shallow, so a switch from a prebuilt (no submodules) doesn't clone their full history
+      ["git", "submodule", "update", "--init", "--recursive", "--depth", "1"],
+      ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],
     ]
     r = [run(cmd, OVERLAY_MERGED) for cmd in cmds]
     cloudlog.info("git reset success: %s", '\n'.join(r))

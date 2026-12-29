@@ -75,7 +75,7 @@ def _is_tizi() -> bool:
 
 
 async def _send_sound_states(ws: web.WebSocketResponse) -> None:
-  sm = messaging.SubMaster(["selfdriveState", "carrotMan", "carState"])
+  sm = messaging.SubMaster(["selfdriveState", "carrotManSP", "carState"])
   params = Params()
   cruise_main_toggle = CruiseMainOpenpilotToggle(ButtonType.mainCruise)
   last_signature = None
@@ -106,12 +106,12 @@ async def _send_sound_states(ws: web.WebSocketResponse) -> None:
         alert = _enum_raw(AudibleAlert.none)
 
     countdown = 100
-    if _message_valid(sm, "carrotMan"):
+    if _message_valid(sm, "carrotManSP"):
       try:
-        countdown = int(sm["carrotMan"].leftSec)
+        countdown = int(sm["carrotManSP"].leftSec)
       except (TypeError, ValueError):
         countdown = 100
-    if last_signature is None or sm.updated["selfdriveState"] or sm.updated["carrotMan"]:
+    if last_signature is None or sm.updated["selfdriveState"] or sm.updated["carrotManSP"]:
       emitted_countdown = countdown
 
     button_events = sm["carState"].buttonEvents if _message_valid(sm, "carState") else ()

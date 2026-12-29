@@ -35,6 +35,7 @@ import openpilot.system.ui.lib.raylib_compat  # noqa: F401  (pyray-era API shims
 from openpilot.selfdrive.ui.sunnypilot.onroad.param_guards import safe_get_bool
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import FontWeight, gui_app
+from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
@@ -147,9 +148,10 @@ class StoppingPointRenderer(Widget):
     _draw_poly_outline(cx, cy - radius, STOP_SIGN_SIDES, radius, 22.5, 1.5, STOP_SIGN_OUTLINE)
 
     font_size = STOP_SIGN_FONT_SIZE
-    lbl_sz = measure_text_cached(self._font, "STOP", font_size)
+    stop_label = tr("STOP")
+    lbl_sz = measure_text_cached(self._font, stop_label, font_size)
     rl.draw_text_ex(
-      self._font, "STOP",
+      self._font, stop_label,
       rl.Vector2(int(cx - lbl_sz.x / 2), int(cy - radius - lbl_sz.y / 2)),
       font_size, 0, rl.WHITE
     )

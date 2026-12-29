@@ -44,14 +44,12 @@ OFFROAD_ALERT_TEMPLATES = {
   "Offroad_OSMUpdateRequired": tr_noop(
     "OpenStreetMap database is out of date. New maps must be downloaded if you wish to continue using OpenStreetMap data for Enhanced Speed Control and road name display.\n\n%1"  # noqa: E501
   ),
+  "Offroad_StorageMissing": tr_noop("NVMe drive not mounted."),
   "Offroad_DriverMonitoringUncertain": tr_noop(
     "Poor visibility detected for driver monitoring. Ensure the device has a clear view of the driver. This can be checked in the device settings. Extreme lighting conditions and/or unconventional mounting positions may also trigger this alert."  # noqa: E501
   ),
   "Offroad_ExcessiveActuation": tr_noop(
     "Excessive %1 actuation detected on your last drive. Please contact support at https://comma.ai/support and share your device's Dongle ID for troubleshooting."  # noqa: E501
-  ),
-  "Offroad_TiciSupport": tr_noop(
-    "<b>Unsupported branch detected</b> - The current version of <b><u>%1</u></b> branch is no longer supported on the comma three. Please go to <b>[Device > Software]</b> and install a supported branch with <b><u>-tici</u></b> in the branch name for the comma three."  # noqa: E501
   ),
 }
 

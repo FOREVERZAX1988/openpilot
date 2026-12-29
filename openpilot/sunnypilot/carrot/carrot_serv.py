@@ -23,6 +23,7 @@ packets the phone app emits, so the same code path can be unit-tested
 without a live cereal stream.
 """
 
+import json
 import math
 import os
 import subprocess
@@ -135,6 +136,122 @@ NAV_TYPE_MAPPING: dict[int, tuple[str, str, int]] = {
 
 # SDI (Speed Limit Camera) type categories that mean "real" speed cameras.
 SDI_SPEED_CAMERA_TYPES: frozenset[int] = frozenset({0, 1, 2, 3, 4, 7, 8, 75, 76})
+
+# ---------------------------------------------------------------------------
+# vNAVI ATC ramp constants (ported from CarrotPilot carrot_serv.py:100-143).
+# ---------------------------------------------------------------------------
+ATC_ADAPTIVE_KEEP_RATIO = 0.8        # keep at least 80% of the approach speed through the maneuver
+ATC_ADAPTIVE_MIN_KPH = 50.0          # never target below this on controlled-access roads
+# The floor also scales with the main road's posted limit seen before the maneuver, so an expressway fork (100-110)
+# is taken faster than a motorway-only road fork (70-90): 110 -> 66, 100 -> 60, 90 -> 54, <=83 -> 50 km/h.
+ATC_ADAPTIVE_MAIN_LIMIT_RATIO = 0.6
+ATC_APPROACH_LATCH_DIST_M = 400.0    # approach speed is frozen inside this distance (before ATC braking starts)
+ATC_SLIGHT_TURN_MIN_KPH = 40.0       # stock/CarPlay 0x47/0x0D slight left & 0x42/0x51/0x2C slight right are not 90 deg corners
+ATC_SLIGHT_TURN_DISPLAY_TYPES = (0x47, 0x42, 0x51, 0x2C, 0x0D)
+ATC_OFF_RAMP_DISPLAY_TYPES = (0xA4, 0x11, 0x51, 0x93, 0x95)  # stock/CarPlay highway off-ramp exits (never raise back to mainline limit)
+ATC_EXIT_TAPER_TBT_MAX_GAP_M = 200.0  # Match the vehicle navigation ramp-arm tolerance.
+ATC_TURN_SHARP_DEG = 70.0
+ATC_TURN_MODERATE_DEG = 30.0
+ATC_TURN_SHALLOW_DEG = 15.0
+ATC_TURN_MODERATE_KPH = 40.0
+ATC_TURN_STATUS_MAX_AGE_S = 2.0
+ATC_TURN_STATUS_MAX_DIST_ERR_M = 60.0
+ATC_TURN_STATUS_READ_INTERVAL_S = 0.2
+# Ramp curves from the road-graph route (mapsd / stage-2b geometry) for exits
+# where no vehicle CAN curve data exists. Same radius -> speed table as the
+# stock vNAVI curves. Written by the main-repo vehicle_navi_route producer.
+MAP_RAMP_STATUS_MAX_AGE_S = 2.0
+MAP_RAMP_READ_INTERVAL_S = 0.2
+MAP_RAMP_HOLD_M = 150.0  # keep the last fresh curves through short map gaps (not long enough to brake for a skipped exit)
+MAP_RAMP_PASSED_M = 10.0
+RAMP_TAPER_LEAD_SEC = 2.0  # separate existing lead for a confirmed exit taper; not a camera/bump margin
+# Hold an imminent stock speed bump briefly by wheel distance when CAN 0x093 drops out mid-approach.
+VEHICLE_BUMP_DROPOUT_HOLD_MAX_DIST = 80.0
+VEHICLE_BUMP_DROPOUT_HOLD_SEC = 1.8
+VEHICLE_BUMP_DROPOUT_MAX_STEER_DEG = 45.0
+CURVE_LOOKUP_BP = (
+  0.0, 1.0 / 800.0, 1.0 / 670.0, 1.0 / 560.0, 1.0 / 440.0, 1.0 / 360.0,
+  1.0 / 265.0, 1.0 / 190.0, 1.0 / 135.0, 1.0 / 85.0, 1.0 / 55.0, 1.0 / 30.0, 1.0 / 25.0,
+)
+CURVE_LOOKUP_VALS = (300.0, 150.0, 120.0, 110.0, 100.0, 90.0, 80.0, 70.0, 60.0, 50.0, 40.0, 15.0, 5.0)
+
+
+def curve_speed_for_radius(radius_m: float) -> float:
+  return _interp_table(1.0 / max(radius_m, 1.0), CURVE_LOOKUP_BP, CURVE_LOOKUP_VALS)
+
+
+def atc_city_turn_speed(angle_deg, turn_speed, road_speed, approach_kph):
+  """ATC target for a city turn whose junction angle is angle_deg (None = unknown)."""
+  if angle_deg is None or angle_deg >= ATC_TURN_SHARP_DEG:
+    return turn_speed
+  if angle_deg >= ATC_TURN_MODERATE_DEG:
+    target = _interp_table(angle_deg, (ATC_TURN_MODERATE_DEG, ATC_TURN_SHARP_DEG),
+                           (ATC_TURN_MODERATE_KPH, turn_speed))
+  else:
+    near = max(ATC_TURN_MODERATE_KPH, ATC_ADAPTIVE_KEEP_RATIO * approach_kph)
+    target = _interp_table(angle_deg, (ATC_TURN_SHALLOW_DEG, ATC_TURN_MODERATE_DEG),
+                           (near, ATC_TURN_MODERATE_KPH))
+  if road_speed > 0:
+    target = min(target, road_speed)
+  return max(turn_speed, target)
+
+
+def turn_side(maneuver_type: str, maneuver_modifier: str) -> int:
+  """+1/-1 for a city turn to the right/left, 0 otherwise (cp parity)."""
+  if (maneuver_type or '').strip().lower() != 'turn':
+    return 0
+  mmod = (maneuver_modifier or '').strip().lower()
+  if 'uturn' in mmod:
+    return 0
+  return 1 if 'right' in mmod else -1 if 'left' in mmod else 0
+
+
+def atc_highway_for(roadcate: int, nav_modifier: str) -> bool:
+  """Whether ATC should use the controlled-access (expressway) speed branch.
+
+  ``roadcate <= 1`` is the highway branch of the fork-distance split; ``> 1`` is
+  an urban road. ``roadcate == 0`` means the active navigation source never
+  published a road class (the Amap 17.05 Horus bridge has no ``lane_current``,
+  so a whole Amap drive stays at 0). In that unknown case a full left/right turn
+  (modifier ``"left"``/``"right"``, e.g. Amap IconType LEFT/RIGHT at an urban
+  intersection) is treated as urban: the expressway adaptive floor is
+  ``>= ATC_ADAPTIVE_MIN_KPH`` (50 km/h) and never slows a 30-45 km/h city turn.
+  Slight / fork / off-ramp maneuvers keep the ramp handling, and an explicit
+  highway class (``roadcate == 1``) is never changed.
+  """
+  if roadcate > 1:
+    return False
+  if roadcate <= 0 and (nav_modifier or '').strip().lower() in ('left', 'right'):
+    return False
+  return True
+
+
+def _read_status_file(path: str) -> dict | None:
+  """Read one of the /dev/shm status JSON files the geometry producers write."""
+  try:
+    with open(path) as f:
+      status = json.load(f)
+  except (OSError, ValueError):
+    return None
+  return status if isinstance(status, dict) and status else None
+
+
+RAMP_STATUS_PATH = os.environ.get('CARROT_NAVI_RAMP_STATUS', '/dev/shm/carrot_navi_ramp.json')
+TURN_STATUS_PATH = os.environ.get('CARROT_NAVI_TURN_STATUS', '/dev/shm/carrot_navi_turn.json')
+
+
+def read_ramp_status(path: str = RAMP_STATUS_PATH) -> dict | None:
+  """Ramp-curve status written by the stage-2b route-geometry producer.
+
+  Protocol (cp MAP_RAMP_*): ``{"mono": <monotonic seconds written>,
+  "curves": [[arc_length_m, radius_m], ...]}``. The file may not exist yet
+  (stage 2b not deployed) - returning None keeps this consumer inert, not dead.
+  """
+  return _read_status_file(path)
+
+
+def read_turn_status(path: str = TURN_STATUS_PATH) -> dict | None:
+  return _read_status_file(path)
 
 
 class Blinker(IntEnum):
@@ -349,6 +466,32 @@ class CarrotServ:
     self.school_zone_gas_override_started_at: float | None = None
     self.school_zone_suppressed: bool = False
 
+    # vNAVI ATC ramp state (ported from CarrotPilot carrot_serv.py:262-304).
+    # In this fork TBT comes from the phone/navd stream (no stock vehicle CAN
+    # TBT yet), so vehicle_navi_tbt_active means "a lateral TBT maneuver is
+    # armed from the active route source" and is refreshed in update_navi().
+    self.vehicle_navi_tbt_active: bool = False
+    self.vehicle_navi_tbt_display_type: int = 0
+    self.atc_approach: list | None = None   # [x_turn_info, x_dist_to_turn, approach kph, road limit]
+    self.atc_turn_angle: list | None = None  # [x_turn_info, x_dist_to_turn, angle or None]
+    self.atc_ramp_fork: list | None = None   # [x_turn_info, x_dist_to_turn, fork speed from the ramp curve]
+    self.atc_keep_mainline: list | None = None  # [x_turn_info, x_dist_to_turn, latched]
+    self.map_ramp_odo: float = 0.0
+    self.map_ramp_time: float | None = None
+    self.map_ramp_read: float = 0.0
+    self.map_ramp_status: dict | None = None
+    self.map_ramp_apexes: list = []  # [(odometer of apex, radius)]
+    self.map_ramp_fresh_odo: float | None = None
+    self.map_ramp_curves: list = []  # active [(distance ahead m, target kph)]
+    self.atc_turn_status: dict | None = None
+    self.atc_turn_status_read: float = 0.0
+    # Vehicle-navigation curve display state for CarrotManSP publishing.
+    self.vehicle_navi_junction_type: int = 0
+    self.vehicle_navi_junction_side: int = 0
+    self.vehicle_navi_junction_distance: int = 0
+    self.vehicle_navi_curve_display_speed: float = 0.0
+    self.vehicle_navi_curve_is_ramp: bool = False
+
     # Countdown state.
     self.left_spd_sec: int = 100
     self.left_tbt_sec: int = 100
@@ -426,6 +569,23 @@ class CarrotServ:
     self.vehicle_navi_can_control: int = 0
     self.vehicle_navi_school_zone_control: bool = False
     self.auto_navi_speed_bump_end_distance: float = 0.0
+
+    # vNAVI ATC separate-settings / curve-control tuning (cp carrot_serv.py:
+    # 360-388 defaults). update_params() overwrites these when it runs; the
+    # keys are carrot-only and are resolved through UnifiedParams, so an
+    # unregistered key falls back to its cp default instead of raising.
+    self.vehicle_navi_curve_control: bool = False
+    self.vehicle_navi_curve_mpp_control: bool = True
+    self.vehicle_navi_ramp_curve_control: bool = True
+    self.vehicle_navi_curve_speed_factor: float = 1.0
+    self.vehicle_navi_curve_control_end: float = 3.0
+    self.vehicle_navi_atc_separate_settings: bool = False
+    self.vehicle_navi_atc_mode: int = 0
+    self.vehicle_navi_atc_turn_speed: int = 20
+    self.vehicle_navi_atc_turn_end: int = 6
+    self.vehicle_navi_atc_highway_speed: int = 0
+    self.vehicle_navi_atc_map_change: bool = False
+    self.use_hi_pass: bool = False
 
   # ---- packet ingestion -------------------------------------------------- #
 
@@ -666,6 +826,53 @@ class CarrotServ:
     self._n_road_limit_speed_last = raw_limit
     return raw_limit
 
+  # ---- P0 dual-source fusion cap ---------------------------------------- #
+
+  FUSION_ROAD_LIMIT_MAX_KPH = 200.0
+
+  def _fusion_road_limit_cap_kph(self, sm) -> float:
+    """carrotNaviFusionSP.effectiveRoadLimitKph as a LOWER-ONLY road cap.
+
+    Returns 0.0 ("no cap") unless ALL of the following hold:
+
+      * ``CarrotMapDecelEnabled`` is true (the map-deceleration gate; any
+        param read error fails closed),
+      * the fusion publisher really delivered a fresh frame: the read goes
+        through ``carrot_functions.get_carrot_navi_fusion``, which requires
+        the SubMaster seen/alive/valid/recv_time gate (a missing service, an
+        unsubscribed stand-in or a stale frame returns None),
+      * ``effectiveRoadLimitKph`` is finite and > 0, clamped to 200 kph.
+
+    Callers use the result with ``min()`` against the existing road channel,
+    so this can only slow down, never raise, and never overrides the existing
+    7714 > 7706 > stock source priority already baked into
+    ``n_road_limit_speed``. Never raises.
+    """
+    if sm is None:
+      return 0.0
+    try:
+      if not bool(self._params.get_bool("CarrotMapDecelEnabled", False)):
+        return 0.0
+    except Exception:
+      return 0.0
+    try:
+      from openpilot.sunnypilot.carrot.carrot_functions import get_carrot_navi_fusion
+    except Exception:
+      return 0.0
+    try:
+      fusion = get_carrot_navi_fusion(sm)
+    except Exception:
+      return 0.0
+    if fusion is None:
+      return 0.0
+    try:
+      value = float(getattr(fusion, "effectiveRoadLimitKph", 0.0) or 0.0)
+    except Exception:
+      return 0.0
+    if not math.isfinite(value) or value <= 0.0:
+      return 0.0
+    return float(min(value, self.FUSION_ROAD_LIMIT_MAX_KPH))
+
   def _update_phone_gps_from_packet(self, msg: dict) -> None:
     """Cache standalone phone GPS fields for the multi-source GPS fusion."""
     if "latitude" in msg:
@@ -871,6 +1078,26 @@ class CarrotServ:
     self.atc_activate_count = 0
     self.atc_speed_decal = 0.0
     self.fork_speed_keep_time = -1
+    # vNAVI ATC ramp state (see __init__ for field meanings).
+    self.vehicle_navi_tbt_active = False
+    self.vehicle_navi_tbt_display_type = 0
+    self.atc_approach = None
+    self.atc_turn_angle = None
+    self.atc_ramp_fork = None
+    self.atc_keep_mainline = None
+    self.map_ramp_odo = 0.0
+    self.map_ramp_time = None
+    self.map_ramp_status = None
+    self.map_ramp_apexes = []
+    self.map_ramp_fresh_odo = None
+    self.map_ramp_curves = []
+    self.atc_turn_status = None
+    self.atc_turn_status_read = 0.0
+    self.vehicle_navi_junction_type = 0
+    self.vehicle_navi_junction_side = 0
+    self.vehicle_navi_junction_distance = 0
+    self.vehicle_navi_curve_display_speed = 0.0
+    self.vehicle_navi_curve_is_ramp = False
     self.gas_override_speed = 0
     self.gas_pressed_state = False
     self.speed_event_gas_pressed = False
@@ -1248,6 +1475,24 @@ class CarrotServ:
     # metres. cp clamps to 300 units; the registered default is 100 (= 1.00 m).
     self.auto_navi_rear_camera_hold_distance = float(
       min(300, max(0, p.get_int("AutoNaviRearCameraHoldDistance", 0)))) * 0.01
+
+    # vNAVI ATC separate settings + curve-control tuning (cp carrot_serv.py:
+    # 360-388 semantics; unregistered keys resolve to the cp defaults below).
+    self.vehicle_navi_curve_control = p.get_bool("VehicleNaviCurveControl", False)
+    self.vehicle_navi_curve_mpp_control = p.get_bool("VehicleNaviCurveMppControl", True)
+    self.vehicle_navi_ramp_curve_control = p.get_bool("VehicleNaviRampCurveControl", True)
+    raw_curve_factor = p.get_int("VehicleNaviCurveSpeedFactor", 100)
+    if raw_curve_factor <= 0:
+      raw_curve_factor = 100
+    self.vehicle_navi_curve_speed_factor = min(3.0, max(0.5, raw_curve_factor * 0.01))
+    self.vehicle_navi_curve_control_end = max(0.0, float(p.get_int("VehicleNaviCurveCtrlEnd", 3)))
+    self.vehicle_navi_atc_separate_settings = p.get_bool("VehicleNaviAtcSeparateSettings", False)
+    self.vehicle_navi_atc_mode = p.get_int("VehicleNaviAtcMode", 0)
+    self.vehicle_navi_atc_turn_speed = p.get_int("VehicleNaviAtcTurnSpeed", 20)
+    self.vehicle_navi_atc_turn_end = p.get_int("VehicleNaviAtcTurnEnd", 6)
+    self.vehicle_navi_atc_highway_speed = min(120, max(0, p.get_int("VehicleNaviAtcHighwaySpeed", 0)))
+    self.vehicle_navi_atc_map_change = p.get_bool("VehicleNaviAtcMapChange", False)
+    self.use_hi_pass = p.get_bool("UseHiPass", False)
 
   def calculate_current_speed(self, left_dist: float, safe_speed_kph: float,
                               safe_time: float, safe_decel_rate: float) -> float:
@@ -1663,20 +1908,330 @@ class CarrotServ:
 
     self._traffic_light_q.append((x, y, color, cnf))
 
+  # ---- vNAVI ATC helpers (ported from CarrotPilot carrot_serv.py) --------- #
+
+  def _use_vehicle_navi_atc_settings(self) -> bool:
+    return self.vehicle_navi_tbt_active and self.vehicle_navi_atc_separate_settings
+
+  def _atc_approach_speed(self, x_turn_info, x_dist_to_turn, v_ego_kph, latch):
+    """Speed the car carried into the maneuver, frozen once it is close enough
+    that ATC braking may have begun, so the target does not chase the car's own
+    deceleration down to the floor. The main road's posted limit is latched the
+    same way (it changes to the ramp's sign once the car exits)."""
+    road = float(self.n_road_limit_speed)
+    if not latch:
+      return v_ego_kph, road
+    prev = self.atc_approach
+    if prev is None or prev[0] != x_turn_info or x_dist_to_turn <= 0 or x_dist_to_turn > prev[1] + 50.0:
+      self.atc_approach = [x_turn_info, x_dist_to_turn, v_ego_kph, road]
+    else:
+      prev[1] = x_dist_to_turn
+      if x_dist_to_turn > ATC_APPROACH_LATCH_DIST_M:
+        prev[2] = v_ego_kph
+        prev[3] = max(prev[3], road)
+      else:
+        # Never chase deceleration downward once inside the latch distance, but still track acceleration
+        # (e.g., accelerating out of an IC tollgate into a fork that first appears < 350 m ahead).
+        prev[2] = max(prev[2], v_ego_kph)
+        prev[3] = max(prev[3], road)
+    return self.atc_approach[2], self.atc_approach[3]
+
+  def _atc_city_turn_angle(self, x_turn_info, x_dist_to_turn, now=None):
+    """Sharpest junction angle the turn-status producer measured for the current
+    city turn, latched for the approach. Inert while no producer writes the
+    status file (stage 2b)."""
+    now = time.monotonic() if now is None else now
+    if now - self.atc_turn_status_read >= ATC_TURN_STATUS_READ_INTERVAL_S or now < self.atc_turn_status_read:
+      self.atc_turn_status = read_turn_status()
+      self.atc_turn_status_read = now
+    prev = self.atc_turn_angle
+    if prev is None or prev[0] != x_turn_info or x_dist_to_turn > prev[1] + 50.0:
+      prev = self.atc_turn_angle = [x_turn_info, x_dist_to_turn, None]
+    prev[1] = x_dist_to_turn
+    status = self.atc_turn_status
+    try:
+      fresh = (status is not None and status.get('angle') is not None and
+               0 <= now - float(status['mono']) <= ATC_TURN_STATUS_MAX_AGE_S and
+               turn_side(status.get('type', ''), status.get('modifier', '')) == (1 if x_turn_info == 2 else -1) and
+               abs(float(status['distance']) - x_dist_to_turn) <= ATC_TURN_STATUS_MAX_DIST_ERR_M)
+      angle = float(status['angle']) if fresh else None
+    except (KeyError, TypeError, ValueError):
+      angle = None
+    if angle is not None and math.isfinite(angle):
+      prev[2] = angle if prev[2] is None else max(prev[2], angle)
+    return prev[2]
+
+  def _update_map_ramp_curves(self, cs, v_ego, now=None):
+    """Track the road-graph ramp curves from the stage-2b producer on this
+    process's odometer; active only without vehicle CAN curve data.
+
+    Protocol (openpilot/sunnypilot/navigation/vehicle_navi_route.py, aligned
+    with cp MAP_RAMP_*): ``{"mono": <monotonic seconds written>, "curves":
+    [[ahead_m, radius_m], ...]}`` where ahead_m is the arc length AHEAD of the
+    car's matched position at write time. The read is throttled to
+    MAP_RAMP_READ_INTERVAL_S and the payload expires after
+    MAP_RAMP_STATUS_MAX_AGE_S (staleness compensated with the wheel distance
+    the car travelled since it was written). The file may not exist yet
+    (producer not running) - returning nothing keeps this consumer inert, not
+    dead."""
+    now = time.monotonic() if now is None else now
+    v_ego = max(0.0, float(v_ego))
+    if self.map_ramp_time is not None:
+      self.map_ramp_odo += v_ego * min(max(0.0, now - self.map_ramp_time), 1.0)
+    self.map_ramp_time = now
+    if now - self.map_ramp_read >= MAP_RAMP_READ_INTERVAL_S or now < self.map_ramp_read:
+      self.map_ramp_status = read_ramp_status()
+      self.map_ramp_read = now
+    status = self.map_ramp_status
+    try:
+      age = now - float(status['mono']) if status is not None else math.inf
+      if 0 <= age <= MAP_RAMP_STATUS_MAX_AGE_S:
+        # ahead_m is relative to the car's position when written; the odometer
+        # anchor plus the age-compensated travel distance reproduces it.
+        self.map_ramp_apexes = [(self.map_ramp_odo + float(d) - v_ego * age, float(r)) for d, r in status['curves']]
+        self.map_ramp_fresh_odo = self.map_ramp_odo
+    except (KeyError, TypeError, ValueError):
+      pass
+    # Steering away from the fork (ATC canceled) means the exit is not taken: drop its ramp curves.
+    if (self.map_ramp_fresh_odo is None or self.map_ramp_odo - self.map_ramp_fresh_odo > MAP_RAMP_HOLD_M or
+        getattr(self, "atc_paused", False)):
+      self.map_ramp_apexes = []
+    self.map_ramp_apexes = [(odo, r) for odo, r in self.map_ramp_apexes if odo >= self.map_ramp_odo - MAP_RAMP_PASSED_M]
+    # No vehicle CAN "road allowed" requirement here: the road-graph ramps come
+    # from mapsd's own route synthesis (stage 2b), not from the stock vNAVI CAN
+    # profile - requiring a CAN field would keep the path permanently inert in
+    # this fork until stage 2a's carStateSP mirror is wired into this reader.
+    enabled = (self.vehicle_navi_ramp_curve_control and not self.external_navigation_active and
+               self.vehicle_navi_tbt_active and
+               (cs is None or not self._vehicle_navi_curve_available(cs)))
+    self.map_ramp_curves = [
+      (max(0.0, odo - self.map_ramp_odo), max(self.auto_curve_speed_lower_limit,
+                                              curve_speed_for_radius(r) * self.vehicle_navi_curve_speed_factor))
+      for odo, r in self.map_ramp_apexes] if enabled else []
+    return self.map_ramp_curves
+
+  def _map_ramp_curve_speed(self) -> float:
+    speeds = [self.calculate_current_speed(dist, target, self.vehicle_navi_curve_control_end,
+                                           self.auto_navi_speed_decel_rate)
+              for dist, target in getattr(self, "map_ramp_curves", [])]
+    return min(speeds) if speeds else 250.0
+
+  def _vehicle_navi_curve_available(self, cs) -> bool:
+    if cs is None:
+      return False
+    road_allowed = bool(getattr(cs, "vehicleNaviCurveRoadAllowed", False))
+    reference_speed = float(getattr(cs, "vehicleNaviCurveSpeed", 0.0) or 0.0)
+    curvature = float(getattr(cs, "vehicleNaviCurveCurvature", 0.0) or 0.0)
+    route_active = bool(getattr(cs, "vehicleNaviCurveRouteActive", False))
+    route_state = int(getattr(cs, "vehicleNaviCurveRouteState", 1 if route_active else 3))
+    handed_off_ramp = route_state == 2 and bool(getattr(cs, "vehicleNaviCurveIsRamp", False))
+    return road_allowed and (route_active or route_state in (0, 1) or handed_off_ramp) and \
+        reference_speed > 0.0 and abs(curvature) >= 1e-7
+
+  def _vehicle_navi_curve_enabled(self, cs) -> bool:
+    if self.external_navigation_active or not self._vehicle_navi_curve_available(cs):
+      return False
+    is_ramp = bool(getattr(cs, "vehicleNaviCurveIsRamp", False))
+    if is_ramp:
+      if not self.vehicle_navi_ramp_curve_control:
+        return False
+    elif not self.vehicle_navi_curve_control:
+      return False
+    route_active = bool(getattr(cs, "vehicleNaviCurveRouteActive", False))
+    route_state = int(getattr(cs, "vehicleNaviCurveRouteState", 1 if route_active else 3))
+    return route_active or (self.vehicle_navi_curve_mpp_control and (route_state == 0 or (is_ramp and route_state == 2)))
+
+  def _vehicle_navi_curve_calculated_speed(self, cs) -> float:
+    if self.external_navigation_active or not self._vehicle_navi_curve_available(cs):
+      return 0.0
+    if bool(getattr(cs, "vehicleNaviCurveIsRamp", False)) and not self.vehicle_navi_ramp_curve_control:
+      return 0.0
+    reference_speed = float(getattr(cs, "vehicleNaviCurveSpeed", 0.0) or 0.0)
+    target_speed = max(self.auto_curve_speed_lower_limit, reference_speed * self.vehicle_navi_curve_speed_factor)
+    return self.calculate_current_speed(float(getattr(cs, "vehicleNaviCurveDistance", 0.0) or 0.0),
+                                        target_speed, self.vehicle_navi_curve_control_end,
+                                        self.auto_navi_speed_decel_rate)
+
+  def _vehicle_navi_curve_speed(self, cs) -> float:
+    if not self._vehicle_navi_curve_enabled(cs):
+      return 250.0
+    return self._vehicle_navi_curve_calculated_speed(cs)
+
+  def _vehicle_navi_curve_display_speed(self, cs) -> float:
+    speed = min(250.0, max(0.0, self._vehicle_navi_curve_calculated_speed(cs)))
+    if speed <= 0.0 or speed >= 250.0:
+      return 0.0
+    v_ego_kph = max(0.0, float(getattr(cs, "vEgo", 0.0) or 0.0) * 3.6)
+    cruise_state = getattr(cs, "cruiseState", None)
+    cruise_kph = max(0.0, float(getattr(cruise_state, "speedCluster", 0.0) or 0.0) * 3.6)
+    if v_ego_kph > 5.0 and speed > max(v_ego_kph, cruise_kph) + 20.0:
+      return 0.0
+    return speed
+
+  def _vehicle_navi_junction_display(self, cs) -> tuple[int, int, int]:
+    """(junction type, side, distance) for CarrotManSP publishing.
+
+    cp carrot_serv.py:688-696 semantics for the vehicle CAN fields, extended
+    with a phone-navi fallback so stage 1 works without vehicle CAN: a fork /
+    off-ramp TBT maneuver (xTurnInfo 3/4) maps to junction type 1 (fork) on the
+    matching side with the maneuver distance. Stage 2a's CAN fields win when
+    they are present and non-zero.
+    """
+    if self.external_navigation_active or cs is None:
+      jtype = jside = jdist = 0
+    else:
+      jtype = int(getattr(cs, "vehicleNaviJunctionType", 0) or 0)
+      jside = int(getattr(cs, "vehicleNaviJunctionSide", 0) or 0)
+      jdist = max(0, int(round(float(getattr(cs, "vehicleNaviJunctionDistance", 0.0) or 0.0))))
+    if jtype not in (1, 2) and self.x_turn_info in (3, 4):
+      # Phone TBT fork: type 1 = fork, side 1 = left / 2 = right.
+      return 1, self.x_turn_info - 2, max(0, int(self.x_dist_to_turn))
+    if jtype not in (1, 2):
+      return 0, 0, 0
+    return jtype, jside, jdist
+
+  def _atc_ramp_fork_speed(self, sm, x_turn_info, x_dist_to_turn, approach_kph, *, highway=False):
+    """Speed at a freeway fork that still reaches the exit ramp's curve target.
+
+    Ported from cp carrot_serv.py:1573-1612. A gentle ramp keeps the approach
+    speed through the fork, a loop right behind it slows the car before the
+    fork. Once known for this maneuver it is kept if the ramp profile drops
+    out, so the target does not jump back to the fixed/adaptive fork speed.
+    None when there is no armed ramp curve for this exit (or ramp control is
+    off). Falls back to the road-graph ramp curves (stage-2b JSON) when the
+    vehicle CAN ramp profile is unavailable.
+    """
+    prev = self.atc_ramp_fork
+    if prev is None or prev[0] != x_turn_info or x_dist_to_turn <= 0 or x_dist_to_turn > prev[1] + 50.0:
+      prev = self.atc_ramp_fork = [x_turn_info, x_dist_to_turn, None]
+    prev[1] = x_dist_to_turn
+    cs = sm["carState"] if sm is not None and getattr(sm, "alive", None) and sm.alive.get("carState", False) else None
+    curve_dist = max(0.0, float(getattr(cs, "vehicleNaviCurveDistance", 0.0) or 0.0)) if cs is not None else 0.0
+    curve_speed = float(getattr(cs, "vehicleNaviCurveSpeed", 0.0) or 0.0) if cs is not None else 0.0
+    is_ramp_curve = bool(getattr(cs, "vehicleNaviCurveIsRamp", False)) if cs is not None else False
+    route_active_curve = bool(getattr(cs, "vehicleNaviCurveRouteActive", False)) if cs is not None else False
+    upcoming_path8_curve = ((not highway or route_active_curve) and not is_ramp_curve and
+                            curve_speed > 0.0 and curve_dist > x_dist_to_turn)
+    curve_ok = cs is not None and self._vehicle_navi_curve_enabled(cs)
+    if (self.vehicle_navi_tbt_active and x_dist_to_turn > 0 and (is_ramp_curve or upcoming_path8_curve) and
+        curve_ok):
+      target = max(self.auto_curve_speed_lower_limit, curve_speed * self.vehicle_navi_curve_speed_factor)
+      at_fork = self.calculate_current_speed(max(0.0, curve_dist - x_dist_to_turn), target,
+                                             self.vehicle_navi_curve_control_end, self.auto_navi_speed_decel_rate)
+      prev[2] = min(max(approach_kph, target), at_fork)
+    elif self.vehicle_navi_tbt_active and x_dist_to_turn > 0 and getattr(self, "map_ramp_curves", []):
+      # No vehicle ramp profile: the road-graph ramp curves (link roads on the
+      # route through this fork) stand in.
+      targets = [target for _, target in self.map_ramp_curves]
+      at_fork = min(self.calculate_current_speed(max(0.0, dist - x_dist_to_turn), target,
+                                                 self.vehicle_navi_curve_control_end,
+                                                 self.auto_navi_speed_decel_rate)
+                    for dist, target in self.map_ramp_curves)
+      prev[2] = min(max(approach_kph, min(targets)), at_fork)
+    return prev[2]
+
+  def _atc_confirmed_exit_taper(self, cs, x_turn_info, tbt_distance) -> bool:
+    """cp carrot_serv.py:1614-1629: a confirmed approach to a confirmed exit
+    taper allows the controller's response lead ahead of the TBT point."""
+    if (cs is None or not getattr(cs, "canValid", False) or x_turn_info not in (3, 4) or
+        not getattr(cs, "vehicleNaviCurveIsRamp", False) or not self._vehicle_navi_curve_enabled(cs) or
+        int(getattr(cs, "vehicleNaviJunctionType", 0) or 0) != 1 or
+        int(getattr(cs, "vehicleNaviJunctionSide", 0) or 0) != x_turn_info - 2):
+      return False
+    taper_dist = float(getattr(cs, "vehicleNaviJunctionDistance", -1e9))
+    if not (0 <= tbt_distance - taper_dist <= ATC_EXIT_TAPER_TBT_MAX_GAP_M and
+            0 <= taper_dist < float(getattr(cs, "vehicleNaviCurveDistance", 0.0) or 0.0)):
+      return False
+    lane = int(getattr(cs, "vehicleNaviCurrentLane", 0) or 0)
+    count = int(getattr(cs, "vehicleNaviLaneCount", 0) or 0)
+    exit_lane = int(getattr(cs, "vehicleNaviJunctionLane", 0) or 0)
+    if not 1 <= lane <= count < 15:
+      return False
+    if x_turn_info == 3:
+      return lane <= 2 and exit_lane == 1
+    return exit_lane in (count, count + 1) and exit_lane - lane <= 1
+
+  def _atc_keep_left_mainline(self, cs, x_turn_info, x_dist_to_turn, on_mainline) -> bool:
+    """cp carrot_serv.py:1631-1651: freeway fork left while the navi reports the
+    diverging road on the right, near this TBT point - the route stays on the
+    mainline, so only a ramp would need the fork slowdown. Latched for this
+    guidance so a later unknown junction side does not brake at the gore."""
+    latch = self.atc_keep_mainline
+    if latch is None or latch[0] != x_turn_info or x_dist_to_turn <= 0 or x_dist_to_turn > latch[1] + 50.0:
+      latch = self.atc_keep_mainline = [x_turn_info, x_dist_to_turn, False]
+    latch[1] = x_dist_to_turn
+    if x_turn_info != 3 or not on_mainline or cs is None or not getattr(cs, "canValid", False):
+      latch[2] = False
+      return False
+    jtype = int(getattr(cs, "vehicleNaviJunctionType", 0) or 0)
+    jside = int(getattr(cs, "vehicleNaviJunctionSide", 0) or 0)
+    if jtype == 1 and jside == 1:
+      latch[2] = False  # the diverging road turned out to be on our side
+    elif (not latch[2] and jtype == 1 and jside == 2 and not getattr(cs, "vehicleNaviCurveIsRamp", False) and
+          0 <= x_dist_to_turn - float(getattr(cs, "vehicleNaviJunctionDistance", -1e9) or -1e9) <= ATC_EXIT_TAPER_TBT_MAX_GAP_M):
+      latch[2] = True
+    return latch[2]
+
   # ---- ATC (auto turn control) ------------------------------------------- #
 
   def update_auto_turn(self, v_ego_kph: float, sm, x_turn_info: int, x_dist_to_turn: float,
-                       check_steer: bool = False) -> tuple[float, str, float, float]:
+                       check_steer: bool = False, *, highway: bool = False,
+                       controlled_access: bool | None = None) -> tuple[float, str, float, float]:
     """Decide the auto-turn action (type / target speed / decel distance).
+
+    Upgraded to CarrotPilot semantics (cp carrot_serv.py:1653-1769): fork speed
+    comes from the armed ramp curve when one exists (vehicle CAN 0x098 profile
+    or the road-graph ramp JSON), otherwise an adaptive keep-ratio target that
+    an off-ramp exit takes below the mainline limit. A freeway fork-left that
+    stays on the mainline (keep-left latch) cancels the slowdown entirely, and
+    a confirmed exit taper pulls the braking point forward by the controller's
+    response time.
 
     Returns:
       (desired_speed_kmh, atc_type, atc_speed, atc_dist)
     """
-    turn_speed = float(self.auto_turn_control_speed_turn)
-    fork_speed = float(self.n_road_limit_speed)
+    use_stock_settings = self._use_vehicle_navi_atc_settings()
+    turn_speed = float(self.vehicle_navi_atc_turn_speed if use_stock_settings else self.auto_turn_control_speed_turn)
+    turn_end = float(self.vehicle_navi_atc_turn_end if use_stock_settings else self.auto_turn_control_turn_end)
+    road_speed = float(self.n_road_limit_speed)
+    fork_speed = road_speed
+    controlled_access = highway if controlled_access is None else (controlled_access or highway)
+    highway_speed = (self.vehicle_navi_atc_highway_speed if use_stock_settings else 0)
+    ramp_fork_speed = None
+    if controlled_access and x_turn_info in (1, 2, 3, 4) and check_steer:
+      approach, _ = self._atc_approach_speed(x_turn_info, x_dist_to_turn, v_ego_kph, True)
+      ramp_fork_speed = self._atc_ramp_fork_speed(sm, x_turn_info, x_dist_to_turn, approach, highway=highway)
+    if ramp_fork_speed is not None:
+      turn_speed = fork_speed = ramp_fork_speed
+    elif highway and highway_speed > 0:
+      turn_speed = fork_speed = float(highway_speed)
+    elif controlled_access and x_turn_info in (1, 2, 3, 4):
+      approach, main_limit = self._atc_approach_speed(x_turn_info, x_dist_to_turn, v_ego_kph, check_steer)
+      floor = max(ATC_ADAPTIVE_MIN_KPH, ATC_ADAPTIVE_MAIN_LIMIT_RATIO * main_limit)
+      adaptive = max(floor, ATC_ADAPTIVE_KEEP_RATIO * approach)
+      disp_type = self.vehicle_navi_tbt_display_type
+      # Phone/navd guidance has no numeric display type; its off-ramp maneuvers
+      # map to xTurnInfo 3/4 with nav_type "off ramp", so recognise them there.
+      is_off_ramp_exit = (
+        self.vehicle_navi_tbt_active
+        and (disp_type in ATC_OFF_RAMP_DISPLAY_TYPES or
+             (disp_type == 0x2C and x_turn_info in (2, 4)) or
+             (disp_type == 0 and self.nav_type == "off ramp"))
+      )
+      turn_speed = fork_speed = adaptive if is_off_ramp_exit else max(road_speed, adaptive)
+    elif x_turn_info in (1, 2) and self.vehicle_navi_tbt_active:
+      configured = turn_speed
+      if self.vehicle_navi_tbt_display_type in ATC_SLIGHT_TURN_DISPLAY_TYPES:
+        turn_speed = max(turn_speed, min(road_speed, ATC_SLIGHT_TURN_MIN_KPH))
+      if check_steer:
+        approach, _ = self._atc_approach_speed(x_turn_info, x_dist_to_turn, v_ego_kph, True)
+        angle = self._atc_city_turn_angle(x_turn_info, x_dist_to_turn)
+        if angle is not None:
+          turn_speed = max(turn_speed, atc_city_turn_speed(angle, configured, road_speed, approach))
     stop_speed = 1.0
-    turn_dist_for_speed = self.auto_turn_control_turn_end * turn_speed / 3.6
-    fork_dist_for_speed = self.auto_turn_control_turn_end * fork_speed / 3.6
+    tg_speed = 0.0 if self.use_hi_pass else road_speed
+    turn_dist_for_speed = turn_end * turn_speed / 3.6
+    fork_dist_for_speed = turn_end * fork_speed / 3.6
     stop_dist_for_speed = 5.0
 
     if self.roadcate > 1:
@@ -1704,8 +2259,11 @@ class CarrotServ:
     max_dist = float(self.x_dist_to_turn) * 0.8
     if do_fork_dist > max_dist:
       do_fork_dist = max_dist
-    if start_fork_dist > max_dist:
-      start_fork_dist = max_dist
+    # NOTE: start_fork_dist is deliberately NOT capped here (cp semantics).
+    # A previous cap at 0.8 * x_dist_to_turn made x_dist_to_turn always exceed
+    # the start distance, so fork types never left their " prepare" suffix -
+    # which DesireHelper never matches, silently killing the fork auto-blinker
+    # and the exit-side lane constraint for the whole maneuver.
 
     start_turn_dist = _interp_table(7.5, (5, 10), (43, 60)) + self.auto_turn_dist_offset
     turn_info_mapping: dict[int, dict[str, object]] = {
@@ -1790,9 +2348,20 @@ class CarrotServ:
         atc_type += " canceled"
 
     atc_desired = 250.0
-    if atc_speed > 0 and x_dist_to_turn > 0:
+    keep_mainline = check_steer and self._atc_keep_left_mainline(
+      sm["carState"] if sm is not None and getattr(sm, "alive", None) and sm.alive.get("carState", False) else None,
+      x_turn_info, x_dist_to_turn, highway)
+    if atc_speed > 0 and x_dist_to_turn > 0 and not keep_mainline:
       decel = self.auto_navi_speed_decel_rate
-      atc_desired = min(atc_desired, self.calculate_current_speed(x_dist_to_turn - atc_dist, atc_speed, 2.0, decel))
+      safe_sec = 2.0
+      approach_dist = x_dist_to_turn - atc_dist
+      if (check_steer and ramp_fork_speed is not None and sm is not None and
+          getattr(sm, "alive", None) and sm.alive.get("carState", False) and
+          self._atc_confirmed_exit_taper(sm["carState"], x_turn_info, x_dist_to_turn)):
+        # The TBT point is after the exit lane opens. Allow for the speed
+        # controller's response time on the confirmed approach to the taper.
+        approach_dist -= max(0.0, v_ego_kph / 3.6) * RAMP_TAPER_LEAD_SEC
+      atc_desired = min(atc_desired, self.calculate_current_speed(approach_dist, atc_speed, safe_sec, decel))
 
     return atc_desired, atc_type, atc_speed, atc_dist
 
@@ -2016,14 +2585,27 @@ class CarrotServ:
       self.x_dist_to_turn_next = 0
       self.x_turn_info_next = -1
 
-    # ATC decision.
+    # ATC decision. In this fork TBT is armed from the active route source
+    # (phone/navd); the stock vehicle CAN TBT signal does not exist yet, so
+    # "vehicle navi TBT active" means a lateral maneuver is armed. The map
+    # ramp curve tracker must see this state before update_auto_turn runs.
+    self.vehicle_navi_tbt_active = self.x_turn_info in (1, 2, 3, 4)
+    # cp carrot_serv.py:2092-2100: controlled-access roads slow ATC targets.
+    # roadcate <= 1 is the highway branch of the fork-distance split above;
+    # unknown road class (0, Amap 17.05 has no lane_current) + a full left/right
+    # turn keeps the urban turn target (see atc_highway_for).
+    atc_highway = atc_highway_for(self.roadcate, self.nav_modifier)
+    atc_controlled_access = atc_highway
     atc_desired, self.atc_type, atc_speed, atc_dist = self.update_auto_turn(
-      v_ego_kph, sm, self.x_turn_info, float(self.x_dist_to_turn), True)
+      v_ego_kph, sm, self.x_turn_info, float(self.x_dist_to_turn), True,
+      highway=atc_highway, controlled_access=atc_controlled_access)
     atc_desired_next, _, _, _ = self.update_auto_turn(
-      v_ego_kph, sm, self.x_turn_info_next, float(self.x_dist_to_turn_next), False)
-    if self.auto_turn_control not in (2, 3):
+      v_ego_kph, sm, self.x_turn_info_next, float(self.x_dist_to_turn_next), False,
+      highway=atc_highway, controlled_access=atc_controlled_access)
+    atc_mode = self.vehicle_navi_atc_mode if self._use_vehicle_navi_atc_settings() else self.auto_turn_control
+    if atc_mode not in (2, 3):
       atc_desired = atc_desired_next = 250.0
-    if self.auto_turn_control not in (1, 2):
+    if atc_mode not in (1, 2):
       self.atc_type = "none"
 
     # Publish the ATC speed target for the resolver. `atc_desired` is already a
@@ -2050,6 +2632,13 @@ class CarrotServ:
         limit_speed = self.n_road_limit_speed + self.auto_road_speed_limit_offset
       elif self.n_road_limit_speed > 0:
         limit_speed = 30.0
+      # P0 dual-source arbitration cap: effectiveRoadLimitKph can only LOWER the
+      # road channel (min, never raise). Gated on CarrotMapDecelEnabled inside
+      # the helper; the existing 7714 > 7706 > stock source priority already
+      # shaped n_road_limit_speed above and is left untouched.
+      fusion_road_limit_kph = self._fusion_road_limit_cap_kph(sm)
+      if fusion_road_limit_kph > 0.0:
+        limit_speed = min(limit_speed, fusion_road_limit_kph)
 
     # Vehicle CAN speed sources (speed camera / school zone / speed bump / section speed).
     vehicle_camera_speed = 250.0
@@ -2126,6 +2715,31 @@ class CarrotServ:
                   "police" if self.x_spd_type == 100 else
                   "waze" if self.x_spd_type == 101 else "cam")
 
+    # Vehicle-navigation curve speed + road-graph ramp curves (cp carrot_serv.py:
+    # 2072-2086). The ramp JSON producer (stage 2b) may not exist yet: both
+    # paths are guarded and stay inert (250.0 = "no limit") without their data.
+    self._update_map_ramp_curves(cs, v_ego)
+    vehicle_curve_speed = 250.0
+    vehicle_curve_is_ramp = False
+    if cs is not None:
+      vehicle_curve_speed = self._vehicle_navi_curve_speed(cs)
+      vehicle_curve_is_ramp = bool(getattr(cs, "vehicleNaviCurveIsRamp", False))
+      map_ramp_speed = self._map_ramp_curve_speed()
+      if map_ramp_speed < vehicle_curve_speed:
+        vehicle_curve_speed, vehicle_curve_is_ramp = map_ramp_speed, True
+      # NOTE: cp raises active_carrot to 6 here, but in this fork
+      # active_carrot > 0 also marks the PHONE stream as connected
+      # (_external_navigation_connected), and vehicle-navigation curve data
+      # must not count as an external navigation source - that would disable
+      # the curve path itself on the next tick.
+    self.vehicle_navi_curve_display_speed = self._vehicle_navi_curve_display_speed(cs) if cs is not None else 0.0
+    self.vehicle_navi_curve_is_ramp = bool(vehicle_curve_is_ramp and self.vehicle_navi_curve_display_speed > 0.0)
+    # Junction display state for CarrotManSP (fork/merge guidance, HUD + lateral).
+    jtype, jside, jdist = self._vehicle_navi_junction_display(cs)
+    self.vehicle_navi_junction_type = jtype
+    self.vehicle_navi_junction_side = jside
+    self.vehicle_navi_junction_distance = jdist
+
     speed_n_sources = [
       (atc_desired, "atc"),
       (atc_desired_next, "atc2"),
@@ -2134,6 +2748,7 @@ class CarrotServ:
       (vehicle_bump_speed, "hda_bump"),
       (vehicle_school_speed, "school"),
       (vehicle_section_speed, "hda_section"),
+      (vehicle_curve_speed, "hda_ramp" if vehicle_curve_is_ramp else "hda_curve"),
       (limit_speed, "road"),
     ]
     if self.turn_speed_control_mode in (1, 2):

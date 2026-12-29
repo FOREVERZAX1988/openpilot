@@ -210,6 +210,7 @@ class TestSpuriousOffroadGatesDropped(OpenpilotTestCase):
 class TestNotEngagedReplacement(OpenpilotTestCase):
   @parameterized.expand([
     "AlphaLongitudinalEnabled",
+    "OffroadModeRequested",
     "ToyotaEnforceStockLongitudinal",
     "ToyotaStopAndGoHack",
     "ToyotaEnhancedBsm",

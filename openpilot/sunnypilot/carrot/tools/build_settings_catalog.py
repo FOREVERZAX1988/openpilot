@@ -47,6 +47,11 @@ TRANSLATIONS_DIR = ROOT / "openpilot" / "selfdrive" / "ui" / "translations"
 SP_NODE_ID = "SUNNYPILOT"
 SP_GROUP_ID = "CARROT_SP"
 
+# This fork keeps the SignalAssist experiment family out of the settings catalog
+# (params-only; see config.py and test_lead_brake_lights). Upstream added
+# LeadBrakeLights to its carrot_settings.json, so drop it explicitly here.
+FORK_HIDDEN_PARAMS = frozenset({"LeadBrakeLights"})
+
 # Prefix -> menu group for the fork-only params, so they land somewhere sensible instead of
 # all in one bucket. First match wins.
 SP_SUBGROUPS = (
@@ -216,9 +221,10 @@ def build() -> dict:
   declared_set = set(declared_map)
   defaults = sp_defaults()
 
-  kept_params = [p for p in upstream["params"] if p.get("name") in declared_set]
+  kept_params = [p for p in upstream["params"]
+                 if p.get("name") in declared_set and p.get("name") not in FORK_HIDDEN_PARAMS]
   kept_names = {p["name"] for p in kept_params}
-  dropped = sorted({p.get("name") for p in upstream["params"]} - kept_names)
+  dropped = sorted({p.get("name") for p in upstream["params"]} - kept_names - FORK_HIDDEN_PARAMS)
   added = sorted((set(defaults) | kept_names) - kept_names)
 
   def labelled_entry(name: str, default, group: str) -> dict:
@@ -321,7 +327,8 @@ def build() -> dict:
     for node in nodes:
       node = dict(node)
       if "params" in node:
-        node["params"] = [n for n in node["params"] if n in declared_set or n in defaults]
+        node["params"] = [n for n in node["params"]
+                          if (n in declared_set or n in defaults) and n not in FORK_HIDDEN_PARAMS]
         if not node["params"]:
           continue
       if "groups" in node:

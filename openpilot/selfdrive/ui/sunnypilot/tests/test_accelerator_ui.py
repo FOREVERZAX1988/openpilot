@@ -382,7 +382,7 @@ class TestTiciModelsPanel(UITest):
     # a kernel without the CC pin in sysfs claims nothing rather than an empty port
     with jetlink(port=None):
       layout._refresh_accelerator_items()
-      assert layout.accelerator_link_item.description.endswith("Turns off ADB.")
+      assert layout.accelerator_link_item.description.endswith("Turns off ADB on USB and iOS.")
 
   def test_the_status_names_the_transport(self):
     # the setting names the host: USB for a Jetson, a Linux PC or a Mac, iOS for
@@ -405,22 +405,26 @@ class TestTiciModelsPanel(UITest):
         layout._refresh_accelerator_items()
         assert action.selected_button == index
         assert link_mode() == mode
+      assert len(action.buttons) == 4
+      # Wi-Fi is a button of its own, not an SSH-only setting; the fork builds the
+      # labels as per-frame tr() callables so a language switch renames them
+      label = action.buttons[3]
+      assert (label() if callable(label) else label) == "Wi-Fi"
 
-  def test_wifi_has_a_button_and_is_selected(self):
+  def test_wifi_names_the_hotspot_or_asks_for_it(self):
     from openpilot.selfdrive.ui.sunnypilot.accelerator_link import link_mode, link_status
-    with jetlink(present=False, transport='Wi-Fi (172.20.10.1:5599)'), \
+    with jetlink(present=False, transport='Wi-Fi'), \
          mock.patch.object(ui_state_module().ui_state, "is_offroad", return_value=True):
       layout = self._layout()
       action = layout.accelerator_link_item.action_item
       self.params.put("JetlinkLink", 3, block=True)
       layout._refresh_accelerator_items()
       assert link_mode() == "wifi"
-      assert len(action.buttons) == 4
       assert action.selected_button == 3
-      assert link_status() == "Jetlink over Wi-Fi (172.20.10.1:5599)."
-      assert layout.accelerator_link_item.description.endswith("Jetlink over Wi-Fi (172.20.10.1:5599).")
-      action._update_state()   # following the param each frame keeps the Wi-Fi pill highlighted
-      assert action.selected_button == 3
+      assert link_status() == "Join the device's hotspot and open Jetlink there."
+      assert layout.accelerator_link_item.description.endswith("Join the device's hotspot and open Jetlink there.")
+    with jetlink(present=True, transport='Wi-Fi (192.168.43.12)'):
+      assert link_status() == "Jetlink connected: Wi-Fi (192.168.43.12)."
     self.params.remove("JetlinkLink")
 
   def test_the_modes_are_inert_onroad(self):

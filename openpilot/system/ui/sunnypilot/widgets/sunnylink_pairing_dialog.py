@@ -55,15 +55,6 @@ class SunnylinkPairingDialog(PairingDialog):
 
     return qr_string
 
-  def _generate_qr_code(self) -> None:
-    try:
-      if self.qr_texture and self.qr_texture.id != 0:
-        rl.unload_texture(self.qr_texture)
-      self.qr_texture = make_texture(self._get_pairing_url())
-    except Exception:
-      cloudlog.exception("QR code generation failed")
-      self.qr_texture = None
-
   def _update_state(self):
     is_paired = ui_state.sunnylink_state.is_paired()
     if not self._is_paired_prev and is_paired:

@@ -42,6 +42,7 @@ def make_carstate(**overrides):
     leftBlinker=False, rightBlinker=False,
     leftBlindspot=False, rightBlindspot=False,
     canValid=True, steeringPressed=False, steeringTorque=0.0, brakePressed=False,
+    steeringAngleDeg=0.0,
   )
   state.update(overrides)
   return SimpleNamespace(**state)

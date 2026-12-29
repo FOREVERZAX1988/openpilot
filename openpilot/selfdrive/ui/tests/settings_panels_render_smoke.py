@@ -116,6 +116,7 @@ class _FakeUiState:
     self.started_time = 0.0
     self._experimental_mode_setting = False
     self.prime_state = _AnyAttr()
+    self.vehicle_info = []  # vehicle panel reads the rows opendbc publishes
 
   def set_experimental_mode(self, on: bool) -> None:
     """Mirror ui_state_zp.set_experimental_mode: param write + offroad cache."""
