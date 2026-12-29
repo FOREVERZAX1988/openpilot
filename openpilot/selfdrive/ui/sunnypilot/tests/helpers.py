@@ -22,7 +22,7 @@ def gui():
     # UI assertions are written against the English source strings; the device
     # defaults to Simplified Chinese, so pin the test process to English.
     from openpilot.system.ui.lib.multilang import multilang
-    multilang.change_language("en")
+    multilang.change_language("zh-CHS")
     import raylib_nb as rl
     rl.set_config_flags(rl.FLAG_WINDOW_HIDDEN)
     from openpilot.system.ui.lib.application import gui_app
