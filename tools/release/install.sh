@@ -73,6 +73,7 @@ MIN_TIME=1735689600   # 2025-01-01，时钟早于它视为无效（git/TLS 会�
 GH_PROXY="${GH_PROXY:-https://gh-proxy.com}"
 GH_PROXY="${GH_PROXY%/}"
 STATUS_FILE=/tmp/carrot_install_progress.json
+INSTALL_JOB="sh-$$-$(date +%s)"
 PROGRESS_PID=""
 LAST_GIT_ERROR=""
 LAST_INSTALLER_ERROR=""
@@ -95,9 +96,16 @@ write_status() {  # phase status progress detail error done
     ''|*[!0-9]*) progress=0 ;;
   esac
   [ "$progress" -gt 100 ] && progress=100
-  printf '{"title":"%s","status":"%s","progress":%s,"phase":"%s","detail":"%s","error":"%s","done":%s}\n' \
+  local active="true"
+  if [ "$done" = "true" ] || [ -n "$error" ] || [ "$phase" = "error" ]; then
+    active="false"
+  fi
+  # active/pid/job/ts: the web portal (websetup.py) and the screen wizard use
+  # these to sync with an SSH-driven install and to reject a second install.
+  printf '{"title":"%s","status":"%s","progress":%s,"phase":"%s","detail":"%s","error":"%s","done":%s,"active":%s,"pid":%s,"job":"%s","ts":%s}\n' \
     "正在安装 openpilot" "$(clean_json "$status")" "$progress" "$(clean_json "$phase")" \
-    "$(clean_json "$detail")" "$(clean_json "$error")" "$done" > "$STATUS_FILE.tmp" 2>/dev/null \
+    "$(clean_json "$detail")" "$(clean_json "$error")" "$done" "$active" "$$" "$INSTALL_JOB" "$(date +%s)" \
+    > "$STATUS_FILE.tmp" 2>/dev/null \
     && mv -f "$STATUS_FILE.tmp" "$STATUS_FILE" 2>/dev/null || true
 }
 
@@ -227,9 +235,16 @@ is_agnos_runit() {
 
 start_progress_ui() {
   if [ -n "$AGNOS_RUNIT" ] && [ -x /usr/comma/setup ] && [ -S /tmp/drmfd.sock ]; then
+    write_status resolving "正在准备安装…" 0 "$TARGET"
+    # On an unconfigured device comma.sh keeps the GUI setup wizard running;
+    # it mirrors /tmp/carrot_install_progress.json by itself, don't open a
+    # second window on top of it.
+    if pgrep -f '/usr/comma/setup$' >/dev/null 2>&1; then
+      echo "    设备屏幕上的安装向导会自动同步显示进度"
+      return
+    fi
     pkill -f 'comma/setup --install-progress' >/dev/null 2>&1 || true
     sleep 0.2
-    write_status resolving "正在准备安装…" 0 "$TARGET"
     setsid /usr/comma/setup --install-progress "$STATUS_FILE" >/dev/null 2>&1 < /dev/null &
     PROGRESS_PID=$!
     echo "    已在设备屏幕显示安装进度界面"
