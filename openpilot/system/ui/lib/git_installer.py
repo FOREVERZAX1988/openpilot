@@ -1,6 +1,6 @@
 """Install openpilot from any git repository or installer URL.
 
-Carrot library for the AGNOS setup wizard (also mirrored by
+Toyota library for the AGNOS setup wizard (also mirrored by
 tools/release/install.sh): install arbitrary "owner/branch" targets from real
 git repositories, custom/third-party domains, or comma's installer service:
 

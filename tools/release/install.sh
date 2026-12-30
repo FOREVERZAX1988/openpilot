@@ -2,7 +2,7 @@
 # openpilot 一键安装/重装脚本（统一版 v2）—— 绕过 AGNOS 安装器 UI，从任意 git 仓库或
 # 第三方安装器安装，解析链与 setup 向导（git_installer.build_install_plan）保持一致。
 #
-# 解析链（目标安装源 TARGET，默认是 Carrot 仓库）：
+# 解析链（目标安装源 TARGET，默认是 Toyota 仓库）：
 #   1) "owner/分支" 简写：并行探测各大 git 主机
 #        cnb.cool / gitee.com / gitcode.com(.net) / jihulab.com / atomgit.com /
 #        codeup.aliyun.com / git.code.tencent.com / gitlvb.teallvbs.xyz /
@@ -38,7 +38,7 @@
 #
 # 可选参数/环境变量：
 #   第 1 个参数 或 REPO_URL=...  安装源：owner/分支、完整仓库地址、自定义域名
-#                                 （都不传则默认 Carrot 仓库 + staging 分支）
+#                                 （都不传则默认 Toyota 仓库 + staging 分支）
 #   第 2 个参数 或 BRANCH=...    分支（自定义地址不传则用仓库默认分支）
 #   GITHUB_USER=...    SSH 公钥来源（默认 mouxangithub，注入到 GithubSshKeys）
 #   GH_PROXY=...       GitHub 反代地址（默认 https://gh-proxy.com，仅 GitHub 生效；
@@ -620,7 +620,7 @@ if [ "$AVAIL_KB" -lt "$MIN_KB" ]; then
 fi
 if is_agnos_runit; then
   AGNOS_RUNIT=1
-  echo "    检测到 Carrot AGNOS（runit 服务管理），安装期间屏幕将显示进度界面"
+  echo "    检测到 Toyota AGNOS（runit 服务管理），安装期间屏幕将显示进度界面"
 else
   echo "    未检测到 AGNOS 21 runit 环境，按传统 systemd 镜像处理"
 fi

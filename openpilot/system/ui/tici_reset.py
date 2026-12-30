@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Carrot China build of tici_reset.py (big screen: tici / tizi / c3 / c3x).
+# Toyota China build of tici_reset.py (big screen: tici / tizi / c3 / c3x).
 #
-# 设计要点（Carrot）：
+# 设计要点（Toyota）：
 #   * 硬编码简体中文（重置页必须永远中文，不依赖 LanguageSetting，故不用 tr()）
 #   * 深蓝渐变 + 青色霓虹 + 危险红警示的科技感深色 UI，与 tici_setup 同一套视觉语言
 #   * 状态机：初始提示 -> 二次确认 -> 擦除中（spinner）-> 失败可重启
@@ -51,7 +51,7 @@ TITLE_FONT_SIZE = 96
 BUTTON_HEIGHT = 136
 BUTTON_SPACING = 36
 
-# ---- 配色（与 carrot_tici_setup.py 一致）----
+# ---- 配色（与 tici setup 一致）----
 BG_TOP = rl.Color(5, 9, 18, 255)
 BG_BOTTOM = rl.Color(11, 20, 40, 255)
 CARD = rl.Color(15, 23, 42, 235)
@@ -292,7 +292,7 @@ class Reset(Widget):
     for i in range(5):
       rl.draw_circle(rl.Vector2(dot_x, dot_y), 22 - i * 4, rl.Color(248, 113, 113, 40 + i * 36))
     rl.draw_circle(rl.Vector2(dot_x, dot_y), 8, TEXT)
-    gui_label(rl.Rectangle(rect.x + MARGIN + 42, rect.y + 32, 260, 56), "CARROT", 40, TEXT, FontWeight.BOLD,
+    gui_label(rl.Rectangle(rect.x + MARGIN + 42, rect.y + 32, 260, 56), "TOYOTA", 40, TEXT, FontWeight.BOLD,
               TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
     gui_label(rl.Rectangle(rect.x + MARGIN + 214, rect.y + 32, 240, 56), "AGNOS", 40, ACCENT, FontWeight.MEDIUM,
               TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)

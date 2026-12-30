@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Carrot China build of mici_reset.py (small screen: mici).
+# Toyota China build of mici_reset.py (small screen: mici).
 #
-# 设计要点（Carrot）：
+# 设计要点（Toyota）：
 #   * 硬编码简体中文（重置页必须永远中文，不依赖 LanguageSetting，故不用 tr()）
 #   * 深蓝渐变 + 青色霓虹 + 危险红警示的科技感深色 UI，与 mici_setup 同一套视觉语言
 #   * 状态机：提示/确认 -> 擦除中（spinner + 动态点）-> 失败可重启
@@ -43,7 +43,7 @@ TEXT_CONFIRM_TITLE = "确认重置设备？"
 TEXT_CONFIRM_DESC = "此操作将立即清除所有用户数据与设置，且无法恢复。"
 TEXT_CONFIRM_HINT = "重置期间请保持供电，不要断电。"
 
-# ---- 配色（与 carrot_mici_setup.py 一致）----
+# ---- 配色（与 mici setup 一致）----
 BG_TOP = rl.Color(5, 9, 18, 255)
 BG_BOTTOM = rl.Color(11, 20, 40, 255)
 CARD = rl.Color(15, 23, 42, 235)
@@ -223,7 +223,7 @@ class Reset(Widget):
     for i in range(4):
       rl.draw_circle(rl.Vector2(dot_x, dot_y), 10 - i * 2.4, rl.Color(248, 113, 113, 50 + i * 50))
     rl.draw_circle(rl.Vector2(dot_x, dot_y), 3.2, TEXT)
-    gui_label(rl.Rectangle(rect.x + 36, rect.y + 6, 110, 24), "CARROT", 16, TEXT, FontWeight.BOLD,
+    gui_label(rl.Rectangle(rect.x + 36, rect.y + 6, 110, 24), "TOYOTA", 16, TEXT, FontWeight.BOLD,
               TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
     gui_label(rl.Rectangle(rect.x + 116, rect.y + 6, 90, 24), "AGNOS", 16, ACCENT, FontWeight.MEDIUM,
               TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
