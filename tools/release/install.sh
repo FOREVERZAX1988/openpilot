@@ -658,17 +658,26 @@ for _ in $(seq 1 30); do
   [ "$(date +%s)" -ge "$MIN_TIME" ] && break
   sleep 2
 done
-if [ "$(date +%s)" -lt "$MIN_TIME" ]; then
-  # 校时必须走 HTTP(80)：HTTPS 的证书校验本身依赖有效时钟（鸡生蛋）。
-  for TSYNC_URL in http://github.com http://www.qq.com http://www.baidu.com; do
-    HTTP_DATE=$(curl -fsSI -m 10 "$TSYNC_URL" 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
-    if [ -n "$HTTP_DATE" ]; then
-      echo "    从 $TSYNC_URL 校时: $HTTP_DATE"
-      sudo date -s "$HTTP_DATE" >/dev/null || true
-      [ "$(date +%s)" -ge "$MIN_TIME" ] && break
+# 校时必须走 HTTP(80)：HTTPS 的证书校验本身依赖有效时钟（鸡生蛋）。
+# 不能只判断"早于 MIN_TIME"：无 RTC 的克隆机冷启动会停在过去的某个日期（仍大于
+# MIN_TIME），新签发的证书会报 "certificate is not yet valid"（git 显示为
+# "server certificate verification failed. CAfile: none"，例如 gh-proxy）。
+# 所以与 HTTP Date 响应比对，偏差超过 120s 即校正。
+http_date_epoch() { date -d "${1/,/ }" +%s 2>/dev/null || true; }
+for TSYNC_URL in http://github.com http://www.qq.com http://www.baidu.com; do
+  HTTP_DATE=$(curl -fsSI -m 10 "$TSYNC_URL" 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
+  HTTP_EPOCH=$(http_date_epoch "$HTTP_DATE")
+  if [ -n "$HTTP_EPOCH" ] && [ "$HTTP_EPOCH" -ge "$MIN_TIME" ]; then
+    NOW_EPOCH=$(date +%s)
+    DRIFT=$(( NOW_EPOCH - HTTP_EPOCH ))
+    [ "$DRIFT" -lt 0 ] && DRIFT=$(( -DRIFT ))
+    if [ "$DRIFT" -gt 120 ]; then
+      echo "    设备时钟 $(date) 与 $TSYNC_URL 偏差 ${DRIFT}s，按 HTTP Date 校正: $HTTP_DATE"
+      sudo date -s "${HTTP_DATE/,/ }" >/dev/null || true
     fi
-  done
-fi
+    break
+  fi
+done
 if [ "$(date +%s)" -lt "$MIN_TIME" ]; then
   echo "错误：系统时钟无效且校时失败，git 克隆 TLS 校验会失败。车辆上电让 GPS/NTP 同步后重试。" >&2
   exit 1
