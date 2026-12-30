@@ -1,24 +1,34 @@
 #!/usr/bin/env bash
-# openpilot 一键安装/重装脚本（统一版）—— 绕过 AGNOS 安装器 UI，从任意 git 仓库安装。
+# openpilot 一键安装/重装脚本（统一版 v2）—— 绕过 AGNOS 安装器 UI，从任意 git 仓库或
+# 第三方安装器安装，解析链与 setup 向导（git_installer.build_install_plan）保持一致。
 #
-# 支持的仓库主机（REPO_URL 填完整 clone 地址即可，脚本不关心主机是谁）：
+# 解析链（目标安装源 TARGET，默认是 Toyota 仓库）：
+#   1) "owner/分支" 简写：并行探测各大 git 主机
+#        cnb.cool / gitee.com / gitcode.com(.net) / jihulab.com / atomgit.com /
+#        codeup.aliyun.com / git.code.tencent.com / gitlvb.teallvbs.xyz /
+#        codeberg.org / gitlab.com / gitea.com / bitbucket.org / github.com
+#        （github.com 额外走 gh-proxy；最后兜底 gitclone.com 镜像）
+#      找到唯一命中即 git clone；都没有则回退 installer.comma.ai/owner/分支
+#   2) 完整 git 仓库地址 / 自定义第三方域名：先 git clone（github 直连失败自动走
+#      gh-proxy 重试），失败再尝试把该地址当安装器下载；仍失败且能推导出 owner/repo
+#      时回退 installer.comma.ai/<owner>/<repo>
+#   3) 以上全部走不通：失败并在屏幕/终端列出每一次尝试的原因
+#
+# 支持的仓库主机（TARGET 填完整地址即可，脚本不关心主机是谁）：
 #   github.com / gitlab.com / jihulab.com(极狐) / gitee.com / gitea.com /
 #   gitcode.com / atomgit.com / codeup.aliyun.com(云效) / git.code.tencent.com(工蜂) /
 #   codeberg.org / bitbucket.org / cnb.cool / 自建仓库（内网 IP / 域名均可）
-# gh-proxy 加速仅对 GitHub 生效：REPO_URL 是 github.com 且直连失败时才自动走
-#   gh-proxy.com 反代（含子仓库 insteadOf 重写）；其他主机一律直连，不走代理。
+# gh-proxy 加速仅对 GitHub 生效（含子仓库 insteadOf 重写）；其他主机一律直连。
 #
-# 原理：等价于官方 installer.cc 的安装流程
-#   git clone <REPO_URL> -b <BRANCH> --depth=1 /data/tmppilot
-#   → 拉取子仓库（如有 .gitmodules）→ 拉取 LFS 资产（如有）→ 校验
-#   → 替换 /data/openpilot → 写 /data/continue.sh → 重启 openpilot
-#
-# 源码树（带 .gitmodules/LFS，如 openpilot test 分支）与精简/第三方发布树
-# （子仓库已并入，如 sunnypilot staging-tici）都支持：
-#   - 源码树首次启动 scons 现场编译，进入主界面比发布树慢几分钟
+# AGNOS 适配：
+#   * 自动识别我们的 AGNOS 21（runit：sv 服务 comma/ssh）与传统 systemd 镜像
+#   * 在 AGNOS 21 上安装期间会在设备屏幕弹出中文 loading/进度界面（进度条 + 阶段节点），
+#     由 setup zipapp 的 `--install-progress` 模式提供；SSH 断开不影响安装继续
 #
 # 用法（设备 SSH 可达即可，一条命令完成，不需要先传脚本）：
 #   ssh comma@<设备IP> "curl -fsSL https://raw.githubusercontent.com/mouxangithub/openpilot/refs/heads/test/tools/release/install.sh | bash"
+#   ssh comma@<设备IP> "curl -fsSL .../install.sh | bash -s -- '"'"'mouxancnb/staging'"'"'"
+#   ssh comma@<设备IP> "curl -fsSL .../install.sh | bash -s -- 'https://gitee.com/用户/openpilot.git' '分支名'"
 #
 # GitHub raw 不可达时，脚本本体走 gh-proxy 反代拉取：
 #   ssh comma@<设备IP> "curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/mouxangithub/openpilot/refs/heads/test/tools/release/install.sh | bash"
@@ -26,21 +36,33 @@
 # 或 PC 上先落地再管道推送：
 #   ssh comma@<设备IP> "bash -s" < tools/release/install.sh
 #
-# 可选环境变量（放进 ssh 的引号内，注意加在 bash 前面）：
-#   BRANCH=test         要安装的分支（默认 test）
-#   REPO_URL=...        任意 git clone 地址（默认 https://github.com/mouxangithub/openpilot.git）
-#                       例：https://gitee.com/用户/openpilot.git
-#                           https://gitlab.com/用户/openpilot.git
-#                           http://192.168.1.10:3000/用户/openpilot.git（自建 Gitea）
-#   GITHUB_USER=...     SSH 公钥来源 GitHub 用户名（默认 mouxangithub，注入到 GithubSshKeys）
-#   GH_PROXY=...        GitHub 反代地址（默认 https://gh-proxy.com，仅 REPO_URL 为 github.com
-#                       且直连失败时启用；设为 direct 强制直连）
-#                       注意：gh-proxy 不代理 LFS batch API，LFS 仍需 GitHub 直连
+# 可选参数/环境变量：
+#   第 1 个参数 或 REPO_URL=...  安装源：owner/分支、完整仓库地址、自定义域名
+#                                 （都不传则默认 Toyota 仓库 + staging 分支）
+#   第 2 个参数 或 BRANCH=...    分支（自定义地址不传则用仓库默认分支）
+#   GITHUB_USER=...    SSH 公钥来源（默认 mouxangithub，注入到 GithubSshKeys）
+#   GH_PROXY=...       GitHub 反代地址（默认 https://gh-proxy.com，仅 GitHub 生效；
+#                     设为 direct 强制直连）
+#                      注意：gh-proxy 不代理 LFS batch API，LFS 仍需 GitHub 直连
 #
 # 脚本跑在设备上（comma 用户）。
 
-REPO_URL="${REPO_URL:-https://github.com/mouxangithub/openpilot.git}"
-BRANCH="${BRANCH:-test}"
+DEFAULT_REPO_URL="https://cnb.cool/mouxancnb/openpilot.git"
+DEFAULT_BRANCH="staging"
+
+TARGET="${1:-}"
+ARG_BRANCH="${2:-}"
+# 向后兼容旧变量：REPO_URL / BRANCH
+if [ -z "$TARGET" ] && [ -n "${REPO_URL:-}" ]; then
+  TARGET="$REPO_URL"
+fi
+BRANCH_ARG="${ARG_BRANCH:-${BRANCH:-}}"
+DEFAULT_INSTALL=""
+if [ -z "$TARGET" ]; then
+  TARGET="$DEFAULT_REPO_URL"
+  BRANCH_ARG="${BRANCH_ARG:-$DEFAULT_BRANCH}"
+  DEFAULT_INSTALL=1
+fi
 
 INSTALL_PATH=/data/openpilot
 TMP_PATH=/data/tmppilot
@@ -48,18 +70,545 @@ CONTINUE=/data/continue.sh
 BACKUP=/data/safe_test/old_openpilot_github_install
 MIN_TIME=1735689600   # 2025-01-01，时钟早于它视为无效（git/TLS 会失败）
 
-set -u -o pipefail
+GH_PROXY="${GH_PROXY:-https://gh-proxy.com}"
+GH_PROXY="${GH_PROXY%/}"
+STATUS_FILE=/tmp/carrot_install_progress.json
+PROGRESS_PID=""
+LAST_GIT_ERROR=""
+LAST_INSTALLER_ERROR=""
+AGNOS_RUNIT=""
 
-echo "==> [1/6] 检查运行环境（分支=$BRANCH）"
+set -u -o pipefail
+# SSH 断开不影响正在进行的安装；进度界面会持续更新到结束
+trap '' HUP
+
+KNOWN_HOSTS=(cnb.cool gitee.com gitcode.com gitcode.net jihulab.com atomgit.com codeup.aliyun.com \
+  git.code.tencent.com gitlvb.teallvbs.xyz codeberg.org gitlab.com gitea.com bitbucket.org github.com)
+REPO_NAMES=(openpilot zoompilot sunnypilot dragonpilot FrogPilot StarPilot IQ.Pilot)
+
+# ---------------------------------------------------------------- 进度/状态文件
+clean_json() { printf '%s' "$1" | tr -d '\r\n"\\'; }
+
+write_status() {  # phase status progress detail error done
+  local phase="${1:-resolving}" status="${2:-}" progress="${3:-0}" detail="${4:-}" error="${5:-}" done="${6:-false}"
+  case "$progress" in
+    ''|*[!0-9]*) progress=0 ;;
+  esac
+  [ "$progress" -gt 100 ] && progress=100
+  printf '{"title":"%s","status":"%s","progress":%s,"phase":"%s","detail":"%s","error":"%s","done":%s}\n' \
+    "正在安装 openpilot" "$(clean_json "$status")" "$progress" "$(clean_json "$phase")" \
+    "$(clean_json "$detail")" "$(clean_json "$error")" "$done" > "$STATUS_FILE.tmp" 2>/dev/null \
+    && mv -f "$STATUS_FILE.tmp" "$STATUS_FILE" 2>/dev/null || true
+}
+
+fail() {
+  local msg="$1"
+  echo "错误：$msg" >&2
+  write_status error "安装失败" 0 "$TARGET" "$msg" false
+  if [ -n "$PROGRESS_PID" ]; then
+    echo "    设备屏幕正在显示失败原因；修复后可重新运行本脚本。" >&2
+  fi
+  exit 1
+}
+
+trap 'write_status error "安装已中断" 0 "$TARGET" "安装被中断" false; echo "安装已中断" >&2; exit 130' INT TERM
+
+# ---------------------------------------------------------------- 工具函数
+trim() {
+  local t="$1"
+  t="${t#"${t%%[![:space:]]*}"}"
+  t="${t%"${t##*[![:space:]]}"}"
+  printf '%s' "$t"
+}
+
+clean_target() {
+  local t
+  t="$(trim "$1")"
+  t="${t#\"}"; t="${t%\"}"
+  t="${t#\'}"; t="${t%\'}"
+  t="$(trim "$t")"
+  t="${t#git clone }"
+  t="$(trim "$t")"
+  printf '%s' "$t"
+}
+
+is_domain_like() {
+  local first="${1%%/*}"
+  [ -n "$first" ] || return 1
+  case "$first" in
+    *" "*) return 1 ;;
+    localhost*) return 0 ;;
+    *.*) return 0 ;;
+  esac
+  [[ "$first" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && return 0
+  return 1
+}
+
+is_shorthand() {
+  local t="$1" owner ref
+  case "$t" in
+    */*) ;;
+    *) return 1 ;;
+  esac
+  owner="${t%%/*}"; ref="${t#*/}"
+  [ -n "$owner" ] && [ -n "$ref" ] || return 1
+  case "$ref" in
+    */*) return 1 ;;
+  esac
+  case "$owner$ref" in
+    *:*|*@*|*" "*) return 1 ;;
+  esac
+  case "$t" in
+    *.git) return 1 ;;
+  esac
+  is_domain_like "$t" && return 1
+  return 0
+}
+
+url_host() {
+  local u="$1"
+  u="${u#*://}"
+  u="${u%%/*}"
+  u="${u##*@}"
+  u="${u%%:*}"
+  printf '%s' "${u,,}"
+}
+
+host_in_known() {
+  local h="$1" k
+  for k in "${KNOWN_HOSTS[@]}"; do
+    [ "$k" = "$h" ] && return 0
+  done
+  return 1
+}
+
+normalize_repo_url() {
+  local t
+  t="$(clean_target "$1")"
+  # git@host:path
+  if [[ "$t" =~ ^[^@[:space:]]+@([^:[:space:]]+):(.+)$ ]]; then
+    printf 'https://%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]#/}"
+    return 0
+  fi
+  case "$t" in
+    *://*) ;;
+    *) t="https://${t#/}" ;;
+  esac
+  # ssh:// / git:// -> https://（去 user@ 与端口）
+  if [[ "$t" =~ ^(ssh|git)://([^/]*@)?([^:/]+)(:[0-9]+)?(/.*)?$ ]]; then
+    t="https://${BASH_REMATCH[3]}${BASH_REMATCH[5]}"
+  fi
+  t="${t%/}"
+  printf '%s' "$t"
+}
+
+installer_url_from_repo() {
+  local u="$1" rest path p1 p2
+  rest="${u#*://}"
+  case "$rest" in
+    */*) ;;
+    *) return 1 ;;
+  esac
+  path="${rest#*/}"
+  path="${path%%\?*}"
+  path="${path%%#*}"
+  p1="${path%%/*}"
+  [ "$p1" != "$path" ] || return 1
+  rest="${path#*/}"
+  p2="${rest%%/*}"
+  [ -n "$p1" ] && [ -n "$p2" ] || return 1
+  p2="${p2%.git}"
+  printf 'https://installer.comma.ai/%s/%s' "$p1" "$p2"
+}
+
+is_agnos_runit() {
+  [ -x /usr/bin/sv ] && [ -e /usr/comma/comma.sh ] && [ -d /run/service ]
+}
+
+start_progress_ui() {
+  if [ -n "$AGNOS_RUNIT" ] && [ -x /usr/comma/setup ] && [ -S /tmp/drmfd.sock ]; then
+    pkill -f 'comma/setup --install-progress' >/dev/null 2>&1 || true
+    sleep 0.2
+    write_status resolving "正在准备安装…" 0 "$TARGET"
+    setsid /usr/comma/setup --install-progress "$STATUS_FILE" >/dev/null 2>&1 < /dev/null &
+    PROGRESS_PID=$!
+    echo "    已在设备屏幕显示安装进度界面"
+  fi
+}
+
+run_tracked() {  # phase status_text detail base_progress span cmd...
+  local phase="$1" status_text="$2" detail="$3" base="$4" span="$5"
+  shift 5
+  local logf=/tmp/carrot_install_cmd.log
+  : > "$logf"
+  write_status "$phase" "$status_text" "$base" "$detail"
+  "$@" >>"$logf" 2>&1 &
+  local pid=$! pct prog last_pct=""
+  while kill -0 "$pid" 2>/dev/null; do
+    pct="$(tr '\r' '\n' < "$logf" 2>/dev/null | grep -oE '[0-9]{1,3}%' | tail -1 | tr -d '%')"
+    if [ -n "$pct" ] && [ "$pct" != "$last_pct" ]; then
+      last_pct="$pct"
+      prog=$(( base + pct * span / 100 ))
+      [ "$prog" -gt 100 ] && prog=100
+      write_status "$phase" "$status_text $pct%" "$prog" "$detail"
+    fi
+    sleep 0.4
+  done
+  wait "$pid"
+}
+
+# ---------------------------------------------------------------- 解析链
+__probe_one() {  # url idx dir ref
+  local url="$1" idx="$2" dir="$3" ref="$4"
+  if [ -n "$ref" ]; then
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/true timeout 8 git ls-remote --exit-code "$url" "refs/heads/$ref" >/dev/null 2>&1
+  else
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/true timeout 8 git ls-remote --exit-code "$url" HEAD >/dev/null 2>&1
+  fi
+  if [ $? -eq 0 ]; then
+    printf '%s' "$url" > "$dir/$(printf '%04d' "$idx")"
+  fi
+}
+
+probe_git_hosts() {  # owner ref -> first hit (priority order) or return 1
+  local owner="$1" ref="$2" tmpdir i=0 pending=0 host name url
+  local -a pids=()
+  tmpdir="$(mktemp -d)" || return 1
+  for host in "${KNOWN_HOSTS[@]}"; do
+    for name in "${REPO_NAMES[@]}"; do
+      url="https://$host/$owner/$name.git"
+      __probe_one "$url" "$i" "$tmpdir" "$ref" &
+      pids+=($!); i=$((i+1)); pending=$((pending+1))
+      if [ "$host" = "github.com" ] && [ "$GH_PROXY" != "direct" ]; then
+        url="$GH_PROXY/https://$host/$owner/$name.git"
+        __probe_one "$url" "$i" "$tmpdir" "$ref" &
+        pids+=($!); i=$((i+1)); pending=$((pending+1))
+      fi
+      if [ "$pending" -ge 16 ]; then
+        wait "${pids[@]}" 2>/dev/null
+        pids=(); pending=0
+      fi
+    done
+  done
+  # gitclone.com 镜像兜底（最低优先级）
+  for name in "${REPO_NAMES[@]}"; do
+    url="https://gitclone.com/github.com/$owner/$name.git"
+    __probe_one "$url" "$i" "$tmpdir" "$ref" &
+    pids+=($!); i=$((i+1)); pending=$((pending+1))
+    if [ "$pending" -ge 16 ]; then
+      wait "${pids[@]}" 2>/dev/null
+      pids=(); pending=0
+    fi
+  done
+  if [ "${#pids[@]}" -gt 0 ]; then
+    wait "${pids[@]}" 2>/dev/null
+  fi
+
+  local f result=""
+  for f in "$tmpdir"/*; do
+    [ -f "$f" ] || continue
+    result="$(cat "$f")"
+    break
+  done
+  rm -rf "$tmpdir"
+  if [ -n "$result" ]; then
+    printf '%s' "$result"
+    return 0
+  fi
+  return 1
+}
+
+ATTEMPT_KIND=()
+ATTEMPT_URL=()
+ATTEMPT_BRANCH=()
+
+add_attempt() {  # kind url branch
+  local k="$1" u="$2" b="$3" j
+  for ((j=0; j<${#ATTEMPT_KIND[@]}; j++)); do
+    if [ "${ATTEMPT_KIND[$j]}" = "$k" ] && [ "${ATTEMPT_URL[$j]}" = "$u" ] && [ "${ATTEMPT_BRANCH[$j]}" = "$b" ]; then
+      return 0
+    fi
+  done
+  ATTEMPT_KIND+=("$k"); ATTEMPT_URL+=("$u"); ATTEMPT_BRANCH+=("$b")
+}
+
+build_plan() {  # target branch
+  local target="${1:-}" branch="${2:-}" owner ref hit url host fb
+  ATTEMPT_KIND=(); ATTEMPT_URL=(); ATTEMPT_BRANCH=()
+  target="$(clean_target "$target")"
+  [ -n "$target" ] || return 0
+
+  if is_shorthand "$target"; then
+    owner="${target%%/*}"; ref="${target#*/}"
+    echo "    简写安装源 $owner/分支 $ref：并行探测各大 git 主机…"
+    write_status resolving "正在探测各大 git 仓库…" 0 "$target"
+    if hit="$(probe_git_hosts "$owner" "$ref")"; then
+      echo "    命中 git 仓库: $hit (分支 $ref)"
+      add_attempt git "$hit" "$ref"
+    else
+      echo "    各大 git 主机均未找到 $owner/openpilot@$ref"
+    fi
+    add_attempt installer "https://installer.comma.ai/$owner/$ref" ""
+    return 0
+  fi
+
+  if [[ "$target" != */* ]] && ! is_domain_like "$target" && [[ "$target" != *.git ]]; then
+    return 0
+  fi
+
+  url="$(normalize_repo_url "$target")"
+  host="$(url_host "$url")"
+  if [ "$host" = "installer.comma.ai" ]; then
+    # 直接输入 installer.comma.ai 安装器地址：不做 git 克隆，直接按安装器下载执行
+    add_attempt installer "$url" ""
+    return 0
+  fi
+  add_attempt git "$url" "$branch"
+  if [ "$host" != "github.com" ] && [ "$host" != "www.github.com" ] && ! host_in_known "$host"; then
+    # 自定义第三方域名：可能是直接提供安装器的地址
+    add_attempt installer "$url" ""
+  fi
+  if fb="$(installer_url_from_repo "$url")" && [ "$fb" != "$url" ]; then
+    add_attempt installer "$fb" ""
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------- 安装执行
+install_git_attempt() {  # url branch
+  local url="$1" branch="$2" host
+  local -a brargs=()
+  host="$(url_host "$url")"
+  [ -n "$branch" ] && brargs=(-b "$branch")
+  sudo rm -rf "$TMP_PATH"
+
+  echo "    克隆 $url${branch:+（分支 $branch）}"
+  if run_tracked clone "正在克隆仓库…" "$url" 0 55 \
+      git clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
+    return 0
+  fi
+  if { [ "$host" = "github.com" ] || [ "$host" = "www.github.com" ]; } && [ "$GH_PROXY" != "direct" ]; then
+    echo "    GitHub 直连失败，改走代理 $GH_PROXY 重试…"
+    write_status clone "直连失败，改走 gh-proxy 加速…" 0 "$url"
+    sudo rm -rf "$TMP_PATH"
+    if run_tracked clone "正在克隆仓库（gh-proxy）…" "$url" 0 55 \
+        git -c "url.$GH_PROXY/https://github.com/.insteadOf=https://github.com/" \
+        clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
+      git -C "$TMP_PATH" config "url.$GH_PROXY/https://github.com/.insteadOf" "https://github.com/" >/dev/null 2>&1 || true
+      return 0
+    fi
+  fi
+  LAST_GIT_ERROR="克隆失败（检查网络、仓库地址、分支名，或仓库是否为私有）"
+  return 1
+}
+
+finish_git_install() {  # url branch
+  local url="$1"
+  local hdr
+
+  # ---- 子仓库：源码树带 .gitmodules 才需要拉（发布树/第三方并入树没有）----
+  if [ -f "$TMP_PATH/.gitmodules" ]; then
+    echo "    检测到 .gitmodules，拉取子仓库（浅克隆，可能需要几分钟）..."
+    if ! run_tracked submodules "正在拉取子模块…" "$url" 55 20 \
+        git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive; then
+      LAST_GIT_ERROR="子模块拉取失败，检查网络"
+      return 1
+    fi
+    local nsub
+    nsub="$(git -C "$TMP_PATH" submodule status --recursive 2>/dev/null | grep -cv '^-' || true)"
+    echo "    子仓库就绪: $nsub 个已 checkout"
+  else
+    echo "    无 .gitmodules（子仓库已并入或为发布树），跳过子仓库拉取"
+  fi
+
+  # ---- LFS 资产 ----
+  write_status deps "正在检查 LFS 资源…" 75 "$url"
+  git -C "$TMP_PATH" lfs install --local >/dev/null 2>&1 || true
+  if git -C "$TMP_PATH" lfs ls-files 2>/dev/null | grep -q .; then
+    echo "    检测到 LFS 指针，拉取 LFS 资产..."
+    write_status deps "正在拉取 LFS 资源…" 76 "$url"
+    if ! git -C "$TMP_PATH" lfs pull >/dev/null 2>&1; then
+      LAST_GIT_ERROR="LFS 拉取失败（字体/动画/模型仍是指针占位；gh-proxy 不支持 LFS，需直连 GitHub，可开手机热点重跑）"
+      return 1
+    fi
+    git -C "$TMP_PATH" submodule foreach --recursive git lfs pull >/dev/null 2>&1 || \
+      echo "    警告：个别子仓库 LFS 拉取未完成（不影响主程序，ai 模型缺失时相关功能不可用）"
+  else
+    echo "    无 LFS 指针文件，跳过 LFS 拉取"
+  fi
+
+  # ---- 校验 ----
+  write_status install "正在校验安装内容…" 90 "$url"
+  if [ ! -x "$TMP_PATH/launch_openpilot.sh" ]; then
+    LAST_GIT_ERROR="分支内容校验失败（缺 launch_openpilot.sh），不是有效的 openpilot 树"
+    return 1
+  fi
+  local probe="$TMP_PATH/openpilot/selfdrive/assets/fonts/Inter-Regular.ttf"
+  if [ -f "$probe" ]; then
+    hdr="$(head -c 30 "$probe" 2>/dev/null || true)"
+    case "$hdr" in
+      *git-lfs*)
+        LAST_GIT_ERROR="LFS 资产仍是指针占位（字体/UI 资源将损坏）"
+        return 1
+        ;;
+    esac
+  fi
+  return 0
+}
+
+replace_install() {  # url branch
+  local url="$1" branch="$2" src_commit
+  write_status install "正在写入安装…" 94 "$url"
+  src_commit="$(git -C "$TMP_PATH" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+  mkdir -p /data/safe_test
+  sudo rm -rf "$BACKUP"
+  if [ -d "$INSTALL_PATH" ]; then
+    echo "    旧安装备份到 $BACKUP"
+    mv "$INSTALL_PATH" "$BACKUP"
+  fi
+  mv "$TMP_PATH" "$INSTALL_PATH"
+  chmod +x "$INSTALL_PATH"/launch_*.sh 2>/dev/null || true
+  echo "    已安装版本: ${branch:-默认分支} @ $src_commit"
+  if [ -f "$INSTALL_PATH/.gitmodules" ]; then
+    echo "    提示：源码树首次启动会 scons 现场编译，进入主界面约需 3-5 分钟，属正常现象"
+  fi
+}
+
+install_via_installer() {  # url
+  local url="$1" dest=/tmp/carrot_installer tmp=/tmp/carrot_installer.part
+  local fetch host magic body rc
+  echo "    尝试作为安装器下载：$url"
+  write_status installer "正在下载安装器…" 10 "$url"
+  rm -f "$tmp" "$dest"
+  fetch="$url"
+  host="$(url_host "$url")"
+  if [ "$GH_PROXY" != "direct" ]; then
+    case "$host" in
+      raw.githubusercontent.com|objects.githubusercontent.com|codeload.github.com|gist.githubusercontent.com)
+        fetch="$GH_PROXY/$url" ;;
+    esac
+  fi
+  if ! curl -fsSL --connect-timeout 15 --max-time 300 -o "$tmp" "$fetch"; then
+    rm -f "$tmp"
+    LAST_INSTALLER_ERROR="下载失败（网络错误或 HTTP 404/409 等）"
+    return 1
+  fi
+  magic="$(od -An -tx1 -N4 "$tmp" 2>/dev/null | tr -d ' \n')"
+  if [ "$magic" != "7f454c46" ]; then
+    body="$(head -c 160 "$tmp" 2>/dev/null | tr '\r\n' '  ')"
+    rm -f "$tmp"
+    LAST_INSTALLER_ERROR="返回内容不是有效的安装器${body:+（$body）}"
+    return 1
+  fi
+  chmod +x "$tmp"
+  mv -f "$tmp" "$dest"
+  write_status install "正在运行安装器…" 50 "$url"
+  echo "    安装器已下载，正在运行（输出如下）..."
+  "$dest"
+  rc=$?
+  if [ "$rc" -ne 0 ] || [ ! -s "$CONTINUE" ]; then
+    LAST_INSTALLER_ERROR="安装器执行失败（退出码 $rc${rc:+，未生成 continue.sh}）"
+    return 1
+  fi
+  return 0
+}
+
+write_continue_sh() {
+  cat > /data/continue.sh.new <<'EOF'
+#!/usr/bin/env bash
+cd /data/openpilot
+exec ./launch_openpilot.sh
+EOF
+  chmod +x /data/continue.sh.new
+  mv /data/continue.sh.new "$CONTINUE"
+}
+
+inject_ssh_keys() {
+  mkdir -p /data/params/d
+  GITHUB_USER="${GITHUB_USER:-mouxangithub}"
+  local keys_tmp=/data/params/d/GithubSshKeys.new
+  local keys_path_raw="mouxangithub/openpilot/refs/heads/test/tools/release/github_keys.txt"
+  rm -f "$keys_tmp"
+  fetch_keys() {
+    if [ "$GITHUB_USER" = "mouxangithub" ]; then
+      curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/test/tools/release/github_keys.txt" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+      curl -fsSL -m 20 "https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+      [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+    fi
+    curl -fsSL -m 20 "https://github.com/${GITHUB_USER}.keys" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+    [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://github.com/${GITHUB_USER}.keys" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+    return 1
+  }
+  if fetch_keys && grep -qE '^(ssh-|ecdsa-|sk-)' "$keys_tmp"; then
+    mv "$keys_tmp" /data/params/d/GithubSshKeys
+    echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' /data/params/d/GithubSshKeys) 把，来源 $GITHUB_USER）"
+  else
+    rm -f "$keys_tmp"
+    echo "    警告：所有通道拉取公钥失败，SSH 可能无法登录；可稍后手动写入 /data/params/d/GithubSshKeys" >&2
+  fi
+  echo -n "1" > /data/params/d/SshEnabled
+  cp /data/params/d/GithubSshKeys /tmp/authorized_keys 2>/dev/null || true
+  sudo ssh-keygen -A -f /data >/dev/null 2>&1 || true
+}
+
+check_and_start_sshd() {
+  sleep 2
+  if [ -n "$AGNOS_RUNIT" ]; then
+    if sudo sv status ssh 2>/dev/null | grep -q '^run:' || pgrep -x sshd >/dev/null 2>&1; then
+      echo "    sshd 运行中，监听 22 端口。设备 IP: $(hostname -I 2>/dev/null || ip -4 addr show 2>/dev/null | grep -oE 'inet 192[0-9.]*' | awk '{print $2}' | tr '\n' ' ')"
+    else
+      echo "    警告：sshd 未运行，尝试手动拉起..." >&2
+      if sudo sv up ssh 2>/dev/null; then
+        sleep 1
+        echo "    sshd 已拉起，设备 IP: $(hostname -I 2>/dev/null)"
+      else
+        echo "    错误：sshd 拉起失败，请串口执行 'sudo sv up ssh' 排查" >&2
+      fi
+    fi
+    return
+  fi
+  if sudo systemctl is-active --quiet ssh; then
+    echo "    sshd 运行中，监听 22 端口。设备 IP: $(hostname -I 2>/dev/null || ip -4 addr show 2>/dev/null | grep -oE 'inet 192[0-9.]*' | awk '{print $2}' | tr '\n' ' ')"
+  else
+    echo "    警告：sshd 未运行，尝试手动拉起..." >&2
+    sudo systemctl start ssh && echo "    sshd 已拉起，设备 IP: $(hostname -I 2>/dev/null)" || echo "    错误：sshd 拉起失败，请串口执行 'sudo systemctl start ssh' 排查" >&2
+  fi
+}
+
+restart_openpilot() {
+  if [ -n "$AGNOS_RUNIT" ]; then
+    sudo sv up comma 2>/dev/null || sudo sv start comma 2>/dev/null || true
+    sleep 1
+    if sudo sv status comma 2>/dev/null | grep -q '^run:'; then
+      echo "完成！openpilot 已重启（AGNOS runit 服务 comma）。"
+    else
+      echo "完成！但 comma 服务启动失败，10 秒后重启设备..."
+      sleep 10
+      sudo reboot
+    fi
+    return
+  fi
+  if sudo systemctl start comma.service 2>/dev/null; then
+    echo "完成！openpilot 已重启（comma.service），屏幕将在 1-2 分钟内进入主界面。"
+  else
+    echo "完成！但 comma.service 启动失败，10 秒后重启设备..."
+    sleep 10
+    sudo reboot
+  fi
+}
+
+# ================================================================ main
+echo "==> [1/6] 检查运行环境"
 if [ "$(id -u)" = "0" ]; then
   echo "错误：请以 comma 用户运行（不要用 sudo bash）" >&2
   exit 1
 fi
-# 空间门槛：默认 test 源码树（子仓库+LFS+scons 编译）需 7GB；其他仓库按 5GB 起步，
-# 若同样是源码树仍可能超 5GB，装完失败时按提示清理重试。
+for bin in git curl; do
+  command -v "$bin" >/dev/null 2>&1 || { echo "错误：缺少命令 $bin" >&2; exit 1; }
+done
 AVAIL_KB=$(df -Pk /data | awk 'NR==2 {print $4}')
 echo "    /data 可用空间: $((AVAIL_KB / 1024)) MB"
-if [ "$REPO_URL" = "https://github.com/mouxangithub/openpilot.git" ] && [ "$BRANCH" = "test" ]; then
+if [ -n "$DEFAULT_INSTALL" ]; then
   MIN_KB=7340032
 else
   MIN_KB=5242880
@@ -69,9 +618,19 @@ if [ "$AVAIL_KB" -lt "$MIN_KB" ]; then
   echo "      先清理旧安装：ls /data/safe_test/ /data/safe_staging/ 再删旧目录" >&2
   exit 1
 fi
+if is_agnos_runit; then
+  AGNOS_RUNIT=1
+  echo "    检测到 Toyota AGNOS（runit 服务管理），安装期间屏幕将显示进度界面"
+else
+  echo "    未检测到 AGNOS 21 runit 环境，按传统 systemd 镜像处理"
+fi
 
 echo "==> [2/6] 停止 openpilot"
-sudo systemctl stop comma.service 2>/dev/null || true
+if [ -n "$AGNOS_RUNIT" ]; then
+  sudo sv stop comma 2>/dev/null || sudo sv down comma 2>/dev/null || true
+else
+  sudo systemctl stop comma.service 2>/dev/null || true
+fi
 tmux kill-session -t comma 2>/dev/null || true
 pkill -f launch_chffrplus 2>/dev/null || true
 pkill -f launch_openpilot 2>/dev/null || true
@@ -101,165 +660,79 @@ if [ "$(date +%s)" -lt "$MIN_TIME" ]; then
 fi
 echo "    时钟 OK: $(date)"
 
-echo "==> [4/6] 克隆 $REPO_URL (分支 $BRANCH)"
-sudo rm -rf "$TMP_PATH"
-# gh-proxy 仅加速 GitHub：REPO_URL 是 github.com 且直连失败才重试代理（git smart
-# 协议已实测可用）；其他主机（gitee/自建等）一律直连。GH_PROXY=direct 强制直连。
-GH_PROXY="${GH_PROXY:-https://gh-proxy.com}"
-case "$REPO_URL" in
-  *github.com*) IS_GITHUB=1 ;;
-  *)            IS_GITHUB="" ;;
-esac
-git_clone() {  # $1=克隆用的 URL 重写参数（空=直连）
-  if [ -n "$1" ]; then
-    git -c "url.$1/https://github.com/.insteadOf=https://github.com/" \
-      clone --progress "$REPO_URL" -b "$BRANCH" --depth=1 "$TMP_PATH" 2>&1 | tail -3
+start_progress_ui
+
+echo "==> [4/6] 解析安装源并安装：$TARGET"
+write_status resolving "正在解析安装源…" 0 "$TARGET"
+build_plan "$TARGET" "$BRANCH_ARG"
+if [ "${#ATTEMPT_KIND[@]}" -eq 0 ]; then
+  fail "无法识别的安装源。请输入 owner/分支、Git 仓库地址或域名。"
+fi
+echo "    安装计划（按顺序尝试 ${#ATTEMPT_KIND[@]} 个源）："
+for ((j=0; j<${#ATTEMPT_KIND[@]}; j++)); do
+  echo "      $((j+1)). [${ATTEMPT_KIND[$j]}] ${ATTEMPT_URL[$j]}${ATTEMPT_BRANCH[$j]:+ (分支 ${ATTEMPT_BRANCH[$j]})}"
+done
+
+SUCCESS_MODE=""
+INSTALLED_URL=""
+INSTALLED_BRANCH=""
+ATTEMPT_ERRORS=()
+for ((idx=0; idx<${#ATTEMPT_KIND[@]}; idx++)); do
+  kind="${ATTEMPT_KIND[$idx]}"
+  url="${ATTEMPT_URL[$idx]}"
+  br="${ATTEMPT_BRANCH[$idx]}"
+  if [ "$kind" = "git" ]; then
+    if install_git_attempt "$url" "$br" && finish_git_install "$url" "$br"; then
+      SUCCESS_MODE="git"; INSTALLED_URL="$url"; INSTALLED_BRANCH="$br"
+      break
+    fi
+    err="Git 源失败（$url）：${LAST_GIT_ERROR:-安装失败}"
+    ATTEMPT_ERRORS+=("$err")
+    echo "    ✗ $err"
   else
-    git clone --progress "$REPO_URL" -b "$BRANCH" --depth=1 "$TMP_PATH" 2>&1 | tail -3
+    if install_via_installer "$url"; then
+      SUCCESS_MODE="installer"; INSTALLED_URL="$url"; INSTALLED_BRANCH=""
+      break
+    fi
+    err="安装源失败（$url）：${LAST_INSTALLER_ERROR:-下载失败}"
+    ATTEMPT_ERRORS+=("$err")
+    echo "    ✗ $err"
   fi
-}
-PROXY_MODE=""
-if [ "$GH_PROXY" = "direct" ] || [ -z "$IS_GITHUB" ]; then
-  git_clone "" || { echo "错误：直连克隆失败。检查设备网络、仓库地址与分支名。" >&2; exit 1; }
-elif git_clone ""; then
-  :
-else
-  echo "    GitHub 直连失败，自动改走代理 $GH_PROXY 重试..."
-  sudo rm -rf "$TMP_PATH"
-  if git_clone "$GH_PROXY"; then
-    PROXY_MODE=1
-    # 把 insteadOf 写进 repo config：子仓库 URL 若是 github.com 开头，submodule update 一并走代理
-    git -C "$TMP_PATH" config "url.$GH_PROXY/https://github.com/.insteadOf" "https://github.com/"
-  else
-    echo "错误：直连与代理克隆均失败。检查设备网络（蜂窝/WiFi）与分支名。" >&2
-    exit 1
-  fi
+done
+
+if [ -z "$SUCCESS_MODE" ]; then
+  n=${#ATTEMPT_ERRORS[@]}
+  start=$(( n > 3 ? n - 3 : 0 ))
+  reason="所有安装源均不可用："
+  for ((j=start; j<n; j++)); do
+    [ "$j" -gt "$start" ] && reason="$reason | "
+    reason="$reason${ATTEMPT_ERRORS[$j]}"
+  done
+  fail "$reason"
 fi
 
-# ---- 子仓库：源码树带 .gitmodules 才需要拉（发布树/第三方并入树没有）----
-# launch_chffrplus.sh 的 link_repos() 只建 symlink，不会拉仓库；缺了它们 scons/import 全挂。
-if [ -f "$TMP_PATH/.gitmodules" ]; then
-  SOURCE_TREE=1
-  echo "    检测到 .gitmodules，拉取子仓库（浅克隆，可能需要几分钟）..."
-  if ! git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive 2>&1 | tail -5; then
-    echo "错误：子仓库拉取失败。检查设备网络后重试。" >&2
-    exit 1
-  fi
-  N_SUB=$(git -C "$TMP_PATH" submodule status --recursive 2>/dev/null | grep -cv '^-' || true)
-  echo "    子仓库就绪: $N_SUB 个已 checkout"
-else
-  echo "    无 .gitmodules（子仓库已并入或为发布树），跳过子仓库拉取"
+echo "==> [5/6] 校验并替换安装"
+if [ "$SUCCESS_MODE" = "git" ]; then
+  replace_install "$INSTALLED_URL" "$INSTALLED_BRANCH"
+elif [ "$SUCCESS_MODE" = "installer" ]; then
+  echo "    安装器已完成安装并写入 $CONTINUE"
 fi
 
-# ---- LFS 资产：源码树带 LFS 指针（字体/动画/模型等），无指针则跳过 ----
-# 设备端 .gitconfig 已带 lfs filter，clone checkout 时通常已自动 smudge；
-# 这里显式兜底拉取 + 指针校验，防止 LFS CDN 抖动留下指针占位。
-# 注意：gh-proxy 不代理 LFS batch API（/info/lfs），代理模式下 LFS 仍走直连 GitHub。
-git -C "$TMP_PATH" lfs install --local >/dev/null 2>&1 || true
-if git -C "$TMP_PATH" lfs ls-files 2>/dev/null | grep -q .; then
-  echo "    检测到 LFS 指针，拉取 LFS 资产..."
-  if ! git -C "$TMP_PATH" lfs pull >/dev/null 2>&1; then
-    echo "错误：主仓 LFS 拉取失败（字体/动画/模型文件仍是指针占位）。检查网络后重试。" >&2
-    [ -n "$PROXY_MODE" ] && echo "      提示：gh-proxy 不支持 LFS，LFS 需直连 GitHub；可临时开手机热点重跑本脚本。" >&2
-    exit 1
-  fi
-  # 子仓库自身的 LFS（如 ai 仓库内模型）逐仓兜底；个别子仓无 LFS 时 git lfs pull 静默成功。
-  git -C "$TMP_PATH" submodule foreach --recursive git lfs pull >/dev/null 2>&1 || \
-    echo "    警告：个别子仓库 LFS 拉取未完成（不影响主程序，ai 模型缺失时相关功能不可用）"
-else
-  echo "    无 LFS 指针文件，跳过 LFS 拉取"
+echo "==> [6/6] 写入 continue.sh、注入 SSH 公钥并重启 openpilot"
+if [ "$SUCCESS_MODE" = "git" ]; then
+  write_continue_sh
 fi
-
-echo "==> [5/6] 校验并替换 $INSTALL_PATH"
-# 统一用 git rev-parse 取版本（打包树的 git_src_commit 与 HEAD 一致，源码树没有该文件）
-if [ ! -x "$TMP_PATH/launch_openpilot.sh" ]; then
-  echo "错误：分支内容校验失败（缺 launch_openpilot.sh），不是有效的 openpilot 树" >&2
-  exit 1
-fi
-# LFS 指针残留校验：真字体二进制不可能以 "version https://git-lfs" 开头；
-# 第三方树无此字体文件时跳过（指针残留已在 [4/6] LFS 拉取环节拦截）。
-LFS_PROBE="$TMP_PATH/openpilot/selfdrive/assets/fonts/Inter-Regular.ttf"
-if [ -f "$LFS_PROBE" ] && head -c 30 "$LFS_PROBE" | grep -q "git-lfs"; then
-  echo "错误：LFS 资产仍是指针占位（$LFS_PROBE），字体/UI 资源将损坏" >&2
-  exit 1
-fi
-SRC_COMMIT=$(git -C "$TMP_PATH" rev-parse --short=12 HEAD)
-mkdir -p /data/safe_test
-sudo rm -rf "$BACKUP"
-if [ -d "$INSTALL_PATH" ]; then
-  echo "    旧安装备份到 $BACKUP"
-  mv "$INSTALL_PATH" "$BACKUP"
-fi
-mv "$TMP_PATH" "$INSTALL_PATH"
-chmod +x "$INSTALL_PATH"/launch_*.sh 2>/dev/null || true
-echo "    已安装版本: $BRANCH @ $SRC_COMMIT"
-if [ -n "${SOURCE_TREE:-}" ]; then
-  echo "    提示：源码树首次启动会 scons 现场编译，进入主界面约需 3-5 分钟，属正常现象"
-fi
-
-echo "==> [6/6] 写入 continue.sh 并重启 openpilot"
-cat > /data/continue.sh.new <<'EOF'
-#!/usr/bin/env bash
-cd /data/openpilot
-exec ./launch_openpilot.sh
-EOF
-chmod +x /data/continue.sh.new
-mv /data/continue.sh.new "$CONTINUE"
-mkdir -p /data/params/d
-# AGNOS sshd 的 AuthorizedKeysFile 是 /data/params/d/GithubSshKeys /tmp/authorized_keys，
-# 只认密钥（PasswordAuthentication no）。先注入公钥再写 SshEnabled，
-# ssh-param-watcher 检测到 SshEnabled 变化后 set_ssh.sh 会拉起 sshd。
-# 公钥默认取仓库内 tools/release/github_keys.txt（mouxangithub 的 6 把 ed25519），
-# 四条通道逐级降级：CNB raw（国内直连）→ GitHub raw → gh-proxy raw → github.com/<user>.keys。
-GITHUB_USER="${GITHUB_USER:-mouxangithub}"
-KEYS_TMP=/data/params/d/GithubSshKeys.new
-rm -f "$KEYS_TMP"
-KEYS_PATH_RAW="mouxangithub/openpilot/refs/heads/test/tools/release/github_keys.txt"
-fetch_keys() {
-  # 默认用户：优先仓库内公钥文件（CNB/GitHub/代理三通道；公钥文件固定取 test 分支）
-  if [ "$GITHUB_USER" = "mouxangithub" ]; then
-    curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/test/tools/release/github_keys.txt" -o "$KEYS_TMP" 2>/dev/null && [ -s "$KEYS_TMP" ] && return 0
-    curl -fsSL -m 20 "https://raw.githubusercontent.com/$KEYS_PATH_RAW" -o "$KEYS_TMP" 2>/dev/null && [ -s "$KEYS_TMP" ] && return 0
-    [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://raw.githubusercontent.com/$KEYS_PATH_RAW" -o "$KEYS_TMP" 2>/dev/null && [ -s "$KEYS_TMP" ] && return 0
-  fi
-  # 自定义用户或仓库文件全部失败：GitHub .keys 端点（直连/代理）
-  curl -fsSL -m 20 "https://github.com/${GITHUB_USER}.keys" -o "$KEYS_TMP" 2>/dev/null && [ -s "$KEYS_TMP" ] && return 0
-  [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://github.com/${GITHUB_USER}.keys" -o "$KEYS_TMP" 2>/dev/null && [ -s "$KEYS_TMP" ] && return 0
-  return 1
-}
-if fetch_keys && grep -qE '^(ssh-|ecdsa-|sk-)' "$KEYS_TMP"; then
-  mv "$KEYS_TMP" /data/params/d/GithubSshKeys
-  echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' /data/params/d/GithubSshKeys) 把，来源 $GITHUB_USER）"
-else
-  rm -f "$KEYS_TMP"
-  echo "    警告：所有通道拉取公钥失败，SSH 可能无法登录；可稍后手动写入 /data/params/d/GithubSshKeys" >&2
-fi
-echo -n "1" > /data/params/d/SshEnabled
-# 保险带：AuthorizedKeysFile 的第二通道 + 预生成主机密钥（避免首启 ExecStartPre 依赖）
-cp /data/params/d/GithubSshKeys /tmp/authorized_keys 2>/dev/null || true
-sudo ssh-keygen -A -f /data >/dev/null 2>&1 || true
+inject_ssh_keys
 sync
-# ---- SSH 自检：参数注入成功 ≠ sshd 已拉起。sshd 由 ssh-param-watcher 拉起，
-# .path 只监听 SshEnabled 的"修改事件"，rootfs 若没启用 watcher.service 开机自启，
-# 重启后 sshd 无人拉起（launch_chffrplus.sh 已加开机兜底，双保险）。
+check_and_start_sshd
+
+write_status done "安装完成，正在启动…" 100 "$INSTALLED_URL" "" true
 sleep 2
-if sudo systemctl is-active --quiet ssh; then
-  echo "    sshd 运行中，监听 22 端口。设备 IP: $(hostname -I 2>/dev/null || ip -4 addr show 2>/dev/null | grep -oE 'inet 192[0-9.]*' | awk '{print $2}' | tr '\n' ' ')"
-else
-  echo "    警告：sshd 未运行，尝试手动拉起..." >&2
-  sudo systemctl start ssh && echo "    sshd 已拉起，设备 IP: $(hostname -I 2>/dev/null)" || echo "    错误：sshd 拉起失败，请串口执行 'sudo systemctl start ssh' 排查" >&2
+if [ -n "$PROGRESS_PID" ]; then
+  kill "$PROGRESS_PID" 2>/dev/null || true
 fi
 
-if sudo systemctl start comma.service 2>/dev/null; then
-  if [ -n "${SOURCE_TREE:-}" ]; then
-    echo "完成！openpilot 已重启（comma.service），首次启动 scons 编译后 3-5 分钟进入主界面。"
-  else
-    echo "完成！openpilot 已重启（comma.service），屏幕将在 1-2 分钟内进入主界面。"
-  fi
-else
-  echo "完成！但 comma.service 启动失败，10 秒后重启设备..."
-  sleep 10
-  sudo reboot
-fi
+restart_openpilot
+
 echo "回滚方法（如需恢复旧版本）："
 echo "  ssh comma@<设备IP> 'mv $BACKUP $INSTALL_PATH && sudo reboot'"

@@ -18,6 +18,7 @@ from openpilot.selfdrive.ui.sunnypilot.mici.layouts.cruise import CruiseLayoutMi
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.developer import DeveloperLayoutMiciSP
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.display import DisplayLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import ModelsLayoutMici
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.bluetooth import BluetoothLayoutMici as PhoneBluetoothLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.bluetooth import BluetoothLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.navigation import NavigationLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.osm import OSMLayoutMici
@@ -71,7 +72,10 @@ class SettingsLayoutSP(OP.SettingsLayout):
 
     # SP panels, keyed by their lowercase mici label
     panels = {
-      "bluetooth": (BluetoothLayoutMici, gui_app.texture("icons/bluetooth.png", 64, 64)),
+      # upstream's phone-connection page keeps the Bluetooth entry; the fork's HID remote page
+      # (pairing + button mapping, backed by carrot_server) stays one row below it
+      "bluetooth": (PhoneBluetoothLayoutMici, gui_app.texture(f"{SP_ICON}/icon_bluetooth.png", 64, 64)),
+      "bluetooth remote": (BluetoothLayoutMici, gui_app.texture("icons/bluetooth.png", 64, 64)),
       "models": (ModelsLayoutMici, gui_app.texture(f"{SP_ICON}/icon_models.png", 64, 64)),
       "storage": (StorageLayoutMici, gui_app.texture(f"{SP_ICON}/icon_models.png", 64, 64)),
       "cruise": (CruiseLayoutMici, gui_app.texture(f"{SP_ICON}/icon_vehicle.png", 64, 64)),
@@ -131,7 +135,7 @@ class SettingsLayoutSP(OP.SettingsLayout):
 
     # panel order mirrors the Big GUI sidebar (driving is mici-specific and stays
     # first); every entry must resolve to a button or the layout is incomplete
-    order = ["driving", "device", "network", "bluetooth", "sunnylink", "toggles", "software", "models", "storage",
+    order = ["driving", "device", "network", "bluetooth", "bluetooth remote", "sunnylink", "toggles", "software", "models", "storage",
              "steering", "cruise", "visuals", "display", "osm", "navigation", "carrot", "trips", "vehicle",
              "firehose", "imu calibration", "developer"]
 

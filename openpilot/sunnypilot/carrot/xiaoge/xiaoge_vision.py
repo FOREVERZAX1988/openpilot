@@ -70,7 +70,7 @@ def lane_width_meters(meta, field: str) -> float:
   now defined in this fork's ModelDataV2.MetaData (@10/@11) and filled by modeld
   (selfdrive/modeld/lane_width.py). The defensive getattr stays: the manager forks
   children from its boot-time memory, so a process restarted without a full
-  ``systemctl restart comma`` still runs the pre-change schema and fails closed here.
+  ``sv restart comma`` still runs the pre-change schema and fails closed here.
   """
   try:
     return float(getattr(meta, field, 0.0))

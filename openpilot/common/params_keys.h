@@ -250,6 +250,8 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"BlinkerLateralReengageDelay", {PERSISTENT | BACKUP, INT, "0"}},  // seconds
     {"BlinkerMinLateralControlSpeed", {PERSISTENT | BACKUP, INT, "20"}},  // MPH or km/h
     {"BlinkerPauseLateralControl", {PERSISTENT | BACKUP, INT, "0"}},
+    {"BluetoothAllowed", {PERSISTENT | BACKUP, BOOL, "1"}},
+    {"BluetoothEnabled", {PERSISTENT, BOOL, "0"}},
     {"Brightness", {PERSISTENT | BACKUP, INT, "0"}},
     {"CarList", {PERSISTENT, JSON}},
     {"CarParamsSP", {CLEAR_ON_MANAGER_START | CLEAR_ON_ONROAD_TRANSITION, BYTES}},
@@ -344,6 +346,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"SunnylinkdPid", {PERSISTENT, INT}},
     {"StarPilotTogglesUpdated", {PERSISTENT, BOOL, "0"}},  // toggle-refresh signal (Galaxy)
     {"SunnylinkEnabled", {PERSISTENT, BOOL, "1"}},
+    {"SunnylinkLocalConnectPhoneRequest", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},
+    {"SunnylinkLocalConnectPhoneWindow", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},
+    {"SunnylinkLocalBleGrants", {PERSISTENT | DONT_LOG, JSON}},
+    {"SunnylinkLocalBleKey", {PERSISTENT | DONT_LOG, BYTES}},
+    {"SunnylinkLocalBluetoothStatus", {CLEAR_ON_MANAGER_START | DONT_LOG, JSON}},
     {"SunnylinkTempFault", {CLEAR_ON_MANAGER_START | CLEAR_ON_OFFROAD_TRANSITION, BOOL, "0"}},
 
     {"SunnylinkLocalApps", {PERSISTENT, JSON}},
@@ -493,11 +500,11 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // Fork-gap alignment wave 6 params. Consumers fall back to in-code defaults when a key is
     // unset, so registered defaults only feed UI discovery and stock_value reporting.
     {"HyundaiCameraSccHint", {PERSISTENT | BACKUP, BOOL, "0"}},  // CP-3: hint on CAN error for hyundai cars without camera SCC
-    {"BluetoothAudioEnabled", {PERSISTENT, BOOL, "0"}},  // ST-7: bluez-based audio out; NOT available on AGNOS (qcom stack), kept inert
+    {"BluetoothAudioEnabled", {PERSISTENT, BOOL, "0"}},  // ST-7: bluez-based audio out (bluetooth_managerd); also its own power switch, separate from sunnypilot's image-radio param BluetoothEnabled
     // Carrot Bluetooth daemon keys. The daemon (sunnypilot/system/bluetooth) reads and
     // writes these on every tick, so an unregistered name is not "silently ignored" --
     // Params raises UnknownKeyName and the process dies on its first line of work.
-    {"BluetoothEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},  // carrot_bluetooth master switch
+    // BluetoothEnabled is declared with the sunnypilot Bluetooth contract above.
     {"BluetoothAudioAddress", {PERSISTENT, STRING}},  // selected A2DP sink, uppercase MAC
     {"BluetoothAudioTestActive", {CLEAR_ON_MANAGER_START, BOOL, "0"}},  // a test session owns the sink
     {"BluetoothDisconnectControllersOffroad", {PERSISTENT | BACKUP, BOOL, "0"}},  // drop gamepads when parked

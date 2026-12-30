@@ -254,7 +254,7 @@ class BluetoothClient:
       params = Params()
       return BluetoothStatus(
         available=Path(BLUETOOTH_RADIO_HELPER).is_file(),
-        enabled=params.get_bool("BluetoothEnabled"),
+        enabled=params.get_bool("BluetoothAudioEnabled"),
         offroad=params.get_bool("IsOffroad"),
         selected_audio=params.get("BluetoothAudioAddress", encoding="utf-8") or "",
       )
@@ -273,18 +273,18 @@ class BluetoothClient:
     params = Params()
     bootstrap = enabled and not os.path.exists(self.socket_path)
     if bootstrap:
-      params.put_bool("BluetoothEnabled", True)
+      params.put_bool("BluetoothAudioEnabled", True)
       deadline = time.monotonic() + max(self.timeout, 45.0)
       while not os.path.exists(self.socket_path):
         if time.monotonic() >= deadline:
-          params.put_bool("BluetoothEnabled", False)
+          params.put_bool("BluetoothAudioEnabled", False)
           raise RuntimeError("Bluetooth service did not start")
         time.sleep(0.05)
     try:
       self.call("set_power", enabled=enabled)
     except Exception:
       if bootstrap:
-        params.put_bool("BluetoothEnabled", False)
+        params.put_bool("BluetoothAudioEnabled", False)
       raise
 
   def start_scan(self) -> None:

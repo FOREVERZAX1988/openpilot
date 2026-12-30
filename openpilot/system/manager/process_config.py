@@ -286,19 +286,15 @@ def speed_limit_vision_enabled(started: bool, params: Params, CP: car.CarParams)
 
 def bluetooth_audio_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
   """Bluetooth audio manager (bluetooth_managerd, ported from StarPilot): opt-in
-  through BluetoothAudioEnabled (default off, code-level - not in params_keys.h).
+  through BluetoothAudioEnabled (default off, params_keys.h), which is also the
+  daemon's own power switch (StarPilot's BluetoothEnabled is reserved for
+  sunnypilot's image radio contract here).
 
-  The daemon itself further gates every radio operation behind its own
-  BluetoothEnabled param, mirroring StarPilot's bluetooth_enabled gate.
-
-  KNOWN LIMITATION (kept documented, mirrors the task's feasibility report): AGNOS
-  does not ship bluez/D-Bus or the bluez-alsa plugin, and sunnypilot does not
-  install StarPilot's /usr/comma/bluetooth-radio helper or its radio systemd
-  service. With the param on, the daemon starts, reports available=False and
-  every Bluetooth operation fails with "Bluetooth radio support is not
-  installed"; it never touches the Qualcomm stack (/dev/btpower, /dev/ttyHS1)
-  that AGNOS actually uses. This port is for forks/images that do ship bluez
-  (e.g. custom radio bring-up); keep the param off on stock devices.
+  AGNOS 21 ships bluez/D-Bus and the bluez-alsa plugin, and this fork's image
+  provides StarPilot's /usr/comma/bluetooth-radio helper as the runit service
+  `bluetooth-radio` (shared with the Carrot HID remote and the BLE phone link).
+  The image attaches the radio while /data/params/d/BluetoothEnabled is 1; the
+  daemon only raises it through `sv up bluetooth-radio`.
   """
   return params.get_bool("BluetoothAudioEnabled")
 
@@ -347,6 +343,18 @@ def carrot_recovery_enabled(started: bool, params: Params, CP: car.CarParams) ->
 
 def mapd_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   return bool(os.path.exists(Paths.mapd_root()))
+
+def bluetooth_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
+  if not params.get_bool("BluetoothAllowed"):
+    # Upstream runs the daemon once more after Bluetooth is turned off so it
+    # can clear BluetoothEnabled and release the adapter. The fork keeps that
+    # param at 1 from boot for the shared Carrot HID radio, so the shared BLE
+    # manager never writes it and there is nothing to release here.
+    return False
+  # bluetooth_manager moves on in this order, writing the next one before it clears the last: read them in the same order
+  return (params.get("SunnylinkLocalConnectPhoneRequest") is not None or
+          (params.get("SunnylinkLocalConnectPhoneWindow") or {}).get("state", "closed") != "closed" or
+          bool(params.get("SunnylinkLocalBleGrants")))
 
 def uploader_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   if not params.get_bool("OnroadUploads"):
@@ -661,11 +669,15 @@ procs += [
 
   # Bluetooth audio device manager (bluetooth_managerd), ported from StarPilot's
   # starpilot/system/bluetooth (bluez D-Bus + bluez-alsa A2DP output). Opt-in through
-  # BluetoothAudioEnabled (default off). See the feasibility note on the gate function
-  # above: stock AGNOS has no bluez, so this is inert on comma hardware unless a
-  # custom image ships bluez + the radio helper. Distinct from carrot_bluetooth
-  # (HID remotes via evdev) - that one stays always_run.
+  # BluetoothAudioEnabled (default off). See the note on the gate function above:
+  # AGNOS 21 ships bluez + D-Bus and the fork's image provides the shared runit
+  # radio service `bluetooth-radio`. Distinct from carrot_bluetooth (HID remotes
+  # via evdev) - that one stays always_run.
   PythonProcess("bluetooth_managerd", "openpilot.sunnypilot.system.bluetooth.daemon", bluetooth_audio_enabled),
+
+  # Sunnypilot BLE phone connection (upstream: system/ble/bluetooth_manager). Only runs while a
+  # Connect phone window is open or phones are granted; adapted to the AGNOS radio the fork packages.
+  PythonProcess("bluetooth_manager", "openpilot.sunnypilot.system.ble.bluetooth_manager", bluetooth_ready, enabled=not PC),
 ]
 procs = extend_procs(procs)
 

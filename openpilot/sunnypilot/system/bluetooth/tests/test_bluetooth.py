@@ -335,7 +335,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_disabled_status_does_not_start_radio_or_bluez(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=False)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=False)
     radio = FakeRadio()
     created = []
     controller = BluetoothController(params, lambda: created.append(FakeBlueZ()) or created[-1], radio, FakeParams())
@@ -345,7 +345,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_enabled_initialization_registers_bluetooth_agent_without_ui_poll(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     radio = FakeRadio()
     created = []
     controller = BluetoothController(params, lambda: created.append(FakeBlueZ()) or created[-1], radio, FakeParams())
@@ -357,12 +357,12 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_power_pair_audio_and_offroad_enforcement(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=False)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=False)
     radio = FakeRadio()
     clients = []
     controller = BluetoothController(params, lambda: clients.append(FakeBlueZ()) or clients[-1], radio, FakeParams())
     controller.handle({"command": "set_power", "enabled": True})
-    assert params.get_bool("BluetoothEnabled") and radio.starts == 1 and clients[0].powered
+    assert params.get_bool("BluetoothAudioEnabled") and radio.starts == 1 and clients[0].powered
     controller.handle({"command": "select_audio", "address": "00:11:22:33:44:55"})
     assert params.get("BluetoothAudioAddress") == "00:11:22:33:44:55"
     controller.handle({"command": "select_audio", "address": ""})
@@ -375,11 +375,11 @@ class TestBluetooth(OpenpilotTestCase):
     assert clients[0].actions[-1] == ("connect", "00:11:22:33:44:55")
     params.values["IsOffroad"] = True
     controller.handle({"command": "set_power", "enabled": False})
-    assert not params.get_bool("BluetoothEnabled") and radio.stops == 1 and clients[0].closed
+    assert not params.get_bool("BluetoothAudioEnabled") and radio.stops == 1 and clients[0].closed
 
 
   def test_disconnect_is_idempotent_and_suppresses_auto_reconnect(self):
-    params = FakeParams(IsOffroad=False, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=False, BluetoothAudioEnabled=True)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
     controller._policy_disconnected.add(client.device["address"].upper())
@@ -394,7 +394,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_power_off_preserves_saved_audio_selection(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=False, BluetoothAudioAddress="00:11:22:33:44:55")
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=False, BluetoothAudioAddress="00:11:22:33:44:55")
     controller = BluetoothController(params, FakeBlueZ, FakeRadio(), FakeParams())
 
     controller.handle({"command": "set_power", "enabled": True})
@@ -404,7 +404,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_status_does_not_restart_radio_during_disable(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     radio = BlockingStopRadio()
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, radio, FakeParams())
@@ -448,11 +448,11 @@ class TestBluetooth(OpenpilotTestCase):
     assert radio.stops == 1
     status = status_result[0]
     assert not status["enabled"]
-    assert not params.get_bool("BluetoothEnabled")
+    assert not params.get_bool("BluetoothAudioEnabled")
 
 
   def test_audio_uses_soundd_engage_alert_and_cleans_up(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     params_memory = FakeParams()
     client = FakeBlueZ()
     client.device["connected"] = True
@@ -470,7 +470,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_audio_requires_connected_device_and_offroad(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
 
@@ -482,7 +482,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_scan_stops_after_timeout(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
     controller.handle({"command": "start_scan"})
@@ -493,7 +493,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_controller_offroad_disconnect_policy_is_opt_in_and_delayed(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True, BluetoothDisconnectControllersOffroad=False)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True, BluetoothDisconnectControllersOffroad=False)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
     controller._bluez = client
@@ -518,7 +518,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_controller_offroad_disconnect_policy_reconnects_onroad(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True, BluetoothDisconnectControllersOffroad=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True, BluetoothDisconnectControllersOffroad=True)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
     controller._bluez = client
@@ -553,7 +553,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_controller_auto_reconnect_uses_fixed_short_retry(self):
-    params = FakeParams(IsOffroad=False, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=False, BluetoothAudioEnabled=True)
     client = FakeBlueZ()
     client.connect_error = RuntimeError("Host is down")
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
@@ -572,7 +572,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_pair_keeps_discovery_until_pair_starts(self):
-    params = FakeParams(IsOffroad=True, BluetoothEnabled=True)
+    params = FakeParams(IsOffroad=True, BluetoothAudioEnabled=True)
     client = FakeBlueZ()
     controller = BluetoothController(params, lambda: client, FakeRadio(), FakeParams())
     controller.handle({"command": "start_scan"})
@@ -588,7 +588,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_audio_queue_is_nonblocking_and_falls_back(self):
-    params = FakeParams(BluetoothEnabled=True, BluetoothAudioAddress="00:11:22:33:44:55")
+    params = FakeParams(BluetoothAudioEnabled=True, BluetoothAudioAddress="00:11:22:33:44:55")
     process = FakeProcess()
     sink = BluetoothAudioSink(params, popen_factory=lambda *_args, **_kwargs: process, start_thread=False)
     sink._aplay = "/usr/bin/aplay"
@@ -611,7 +611,7 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_full_audio_queue_immediately_restores_local_output(self):
-    params = FakeParams(BluetoothEnabled=True, BluetoothAudioAddress="00:11:22:33:44:55")
+    params = FakeParams(BluetoothAudioEnabled=True, BluetoothAudioAddress="00:11:22:33:44:55")
     process = FakeProcess()
     sink = BluetoothAudioSink(params, start_thread=False)
     sink._aplay = "/usr/bin/aplay"
@@ -629,6 +629,6 @@ class TestBluetooth(OpenpilotTestCase):
 
 
   def test_audio_address_decodes_device_params_bytes(self):
-    params = FakeParams(BluetoothEnabled=True, BluetoothAudioAddress=b"00:11:22:33:44:55")
+    params = FakeParams(BluetoothAudioEnabled=True, BluetoothAudioAddress=b"00:11:22:33:44:55")
     sink = BluetoothAudioSink(params, start_thread=False)
     assert sink.desired_address() == "00:11:22:33:44:55"

@@ -3,8 +3,8 @@ A2DP audio output: streams soundd's PCM to a paired Bluetooth audio device
 through `aplay` + the bluez-alsa ALSA plugin.
 
 Ported from StarPilot's `starpilot/system/bluetooth/audio.py` unchanged except
-for the module import paths. NOTE (AGNOS): `aplay -D bluealsa:DEV=...` requires
-the bluez-alsa plugin, which AGNOS does not ship.
+for the module import paths. AGNOS 21 ships bluez-alsa (`bluealsa` runit
+service + libasound2-plugin-bluez), so `aplay -D bluealsa:DEV=...` is available.
 """
 import queue
 import re
@@ -55,7 +55,7 @@ class BluetoothAudioSink:
       self._thread.join(timeout=1.0)
 
   def desired_address(self) -> str:
-    if not self.params.get_bool("BluetoothEnabled"):
+    if not self.params.get_bool("BluetoothAudioEnabled"):
       return ""
     address = (self.params.get("BluetoothAudioAddress", encoding="utf-8") or "").strip().upper()
     if isinstance(address, bytes):

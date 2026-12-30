@@ -1,38 +1,148 @@
 #!/usr/bin/env python3
+# Toyota China build of mici_reset.py (small screen: mici).
+#
+# 设计要点（Toyota）：
+#   * 硬编码简体中文（重置页必须永远中文，不依赖 LanguageSetting，故不用 tr()）
+#   * 深蓝渐变 + 青色霓虹 + 危险红警示的科技感深色 UI，与 mici_setup 同一套视觉语言
+#   * 状态机：提示/确认 -> 擦除中（spinner + 动态点）-> 失败可重启
+#   * 擦除逻辑与超时自动退出行为与原版一致（RECOVER 模式不自动退出）
+import math
 import subprocess
 import sys
-import time
 import threading
+import time
 from enum import IntEnum
 
 import raylib_nb as rl
 
 from openpilot.common.hardware import HARDWARE, PC
-from openpilot.system.ui.lib.application import gui_app
-from openpilot.system.ui.widgets.scroller import Scroller
-from openpilot.system.ui.mici_setup import GreyBigButton, FailedPage
-from openpilot.selfdrive.ui.mici.widgets.dialog import BigDialog, BigConfirmationCircleButton
+from openpilot.system.ui.lib.application import gui_app, FontWeight, TextAlignment, TextAlignmentVertical
+from openpilot.system.ui.widgets import Widget
+from openpilot.system.ui.widgets.label import gui_label
 
 USERDATA = "/dev/disk/by-partlabel/userdata"
 TIMEOUT = 3*60
 
-# Strings are hardcoded Simplified Chinese on purpose: the reset screen must
-# come up in Chinese no matter what LanguageSetting says (it can be English,
-# and a factory reset wipes it anyway), so tr() is deliberately not used here.
+# 硬编码中文（见文件头说明）
 TEXT_FAILED_TITLE = "重置失败"
-TEXT_FAILED_SUBTITLE = "请重启以重试"
+TEXT_FAILED_SUBTITLE = "请重启设备以重试。"
 TEXT_RESETTING_TITLE = "正在重置设备"
-TEXT_RESETTING_SUBTITLE = "最多需要\n一分钟..."
-TEXT_RESETTING_DOTS = "最多需要\n一分钟{dots}"
-TEXT_RESET_ERASE = "重置并\n清除"
+TEXT_RESETTING_SUBTITLE = "最多需要一分钟，请保持供电"
+TEXT_RESET_ERASE = "重置并清除"
+TEXT_CONFIRM_RESET = "确认重置"
 TEXT_CANCEL = "取消"
-TEXT_REBOOT_DEVICE = "重启\n设备"
+TEXT_BACK = "返回"
+TEXT_REBOOT_DEVICE = "重启设备"
 TEXT_FACTORY_RESET = "恢复出厂设置"
-TEXT_RESET_ERASE_DESC = "重置将清除\n所有用户内容与数据"
-TEXT_ERASE_NOTICE = "重置会擦除所有用户内容和数据。"
-TEXT_UNMOUNTED = "用户数据分区\n无法挂载"
-TEXT_TAP_RESET = "由点按屏幕\n触发的重置"
-TEXT_DEEPER_RESET = "如需彻底重置，请访问\nhttps://flash.comma.ai"
+TEXT_RESET_ERASE_DESC = "重置将清除所有用户内容与数据"
+TEXT_ERASE_NOTICE = "重置会擦除所有用户内容和数据，此操作不可撤销。"
+TEXT_UNMOUNTED = "用户数据分区无法挂载"
+TEXT_TAP_RESET = "由点按屏幕触发的重置"
+TEXT_DEEPER_RESET = "如需彻底重置，请访问 https://flash.comma.ai"
+TEXT_CONFIRM_TITLE = "确认重置设备？"
+TEXT_CONFIRM_DESC = "此操作将立即清除所有用户数据与设置，且无法恢复。"
+TEXT_CONFIRM_HINT = "重置期间请保持供电，不要断电。"
+
+# ---- 配色（与 mici setup 一致）----
+BG_TOP = rl.Color(5, 9, 18, 255)
+BG_BOTTOM = rl.Color(11, 20, 40, 255)
+CARD = rl.Color(15, 23, 42, 235)
+CARD_HI = rl.Color(22, 35, 61, 245)
+CARD_PRESSED = rl.Color(28, 45, 78, 250)
+BORDER = rl.Color(255, 255, 255, 24)
+BORDER_HI = rl.Color(56, 189, 248, 180)
+ACCENT = rl.Color(56, 189, 248, 255)
+TEXT = rl.Color(241, 245, 249, 255)
+TEXT_DIM = rl.Color(148, 163, 184, 255)
+TEXT_FAINT = rl.Color(100, 116, 139, 255)
+DANGER = rl.Color(248, 113, 113, 255)
+DANGER_FILL = rl.Color(239, 68, 68, 255)
+DARK_TEXT = rl.Color(4, 12, 24, 255)
+
+
+def _mix(a: rl.Color, b: rl.Color, t: float) -> rl.Color:
+  t = max(0.0, min(1.0, t))
+  return rl.Color(int(a.r + (b.r - a.r) * t), int(a.g + (b.g - a.g) * t),
+                  int(a.b + (b.b - a.b) * t), int(a.a + (b.a - a.a) * t))
+
+
+def draw_background(rect: rl.Rectangle):
+  bands = 20
+  for i in range(bands):
+    c = _mix(BG_TOP, BG_BOTTOM, i / max(1, bands - 1))
+    y = rect.y + rect.height * i / bands
+    rl.draw_rectangle_rec(rl.Rectangle(rect.x, y, rect.width, rect.height / bands + 1), c)
+
+  t = rl.get_time()
+  grid = rl.Color(255, 255, 255, 8)
+  step = max(36, int(rect.width / 16))
+  x = rect.x + step / 2
+  while x < rect.x + rect.width:
+    rl.draw_line_ex(rl.Vector2(x, rect.y), rl.Vector2(x, rect.y + rect.height), 1.0, grid)
+    x += step
+  y = rect.y + step / 2
+  while y < rect.y + rect.height:
+    rl.draw_line_ex(rl.Vector2(rect.x, y), rl.Vector2(rect.x + rect.width, y), 1.0, grid)
+    y += step
+
+  pulse = 0.85 + 0.15 * math.sin(t * 0.8)
+  for i in range(12):
+    r = int((rect.width * 0.34) * (i + 1) / 12)
+    alpha = int(4 * pulse * (1 - i / 12))
+    rl.draw_circle(rl.Vector2(rect.x + rect.width * 0.88, rect.y + rect.height * 0.04), r, rl.Color(248, 113, 113, alpha))
+  for i in range(10):
+    r = int((rect.width * 0.28) * (i + 1) / 10)
+    alpha = int(3 * pulse * (1 - i / 10))
+    rl.draw_circle(rl.Vector2(rect.x + rect.width * 0.08, rect.y + rect.height * 0.96), r, rl.Color(99, 102, 241, alpha))
+
+
+def draw_card(rect: rl.Rectangle, radius: float = 0.14, fill: rl.Color = CARD,
+              border: rl.Color = BORDER, border_width: float = 1.5, glow: bool = False):
+  if glow:
+    rl.draw_rectangle_rounded(rl.Rectangle(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6),
+                              radius, 10, rl.Color(248, 113, 113, 30))
+  rl.draw_rectangle_rounded(rect, radius, 10, fill)
+  if border_width > 0:
+    rl.draw_rectangle_rounded_lines_ex(rect, radius, 10, border_width, border)
+
+
+def draw_pill(rect: rl.Rectangle, text: str, size: int, bg: rl.Color, fg: rl.Color,
+              border: rl.Color = None, weight=FontWeight.MEDIUM, pad: int = 10):
+  rl.draw_rectangle_rounded(rect, 1.0, 10, bg)
+  if border is not None:
+    rl.draw_rectangle_rounded_lines_ex(rect, 1.0, 10, 1.5, border)
+  gui_label(rl.Rectangle(rect.x + pad, rect.y, rect.width - pad * 2, rect.height), text, size, fg,
+            weight, TextAlignment.CENTER, TextAlignmentVertical.MIDDLE, elide_right=False)
+
+
+class MButton(Widget):
+  """Small-screen pill button: primary (accent) / danger (red) / neutral (glass)."""
+
+  def __init__(self, label: str, callback=None, style: str = "neutral", font_size: int = 17):
+    super().__init__()
+    self._label = label
+    self._style = style
+    self._font_size = font_size
+    if callback is not None:
+      self.set_click_callback(callback)
+
+  def _render(self, _):
+    r = self._rect
+    pressed = self.is_pressed and self.enabled
+    if self._style == "primary":
+      rl.draw_rectangle_rounded(rl.Rectangle(r.x - 2, r.y - 2, r.width + 4, r.height + 4), 1.0, 10,
+                                rl.Color(56, 189, 248, 56 if pressed else 36))
+      rl.draw_rectangle_rounded(r, 1.0, 10, rl.Color(125, 211, 252, 255) if pressed else ACCENT)
+      fg = DARK_TEXT
+    elif self._style == "danger":
+      rl.draw_rectangle_rounded(rl.Rectangle(r.x - 2, r.y - 2, r.width + 4, r.height + 4), 1.0, 10,
+                                rl.Color(248, 113, 113, 56 if pressed else 32))
+      rl.draw_rectangle_rounded(r, 1.0, 10, rl.Color(252, 165, 165, 255) if pressed else DANGER_FILL)
+      fg = rl.Color(255, 255, 255, 255)
+    else:
+      draw_card(r, 1.0, CARD_PRESSED if pressed else CARD_HI, BORDER_HI if pressed else BORDER, 1.5)
+      fg = TEXT
+    gui_label(r, self._label, self._font_size, fg, FontWeight.BOLD, TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
 
 
 class ResetMode(IntEnum):
@@ -41,82 +151,43 @@ class ResetMode(IntEnum):
   TAP_RESET = 2   # user initiated a factory reset by tapping the screen during boot
 
 
-class ResetFailedPage(FailedPage):
-  def __init__(self):
-    super().__init__(None, TEXT_FAILED_TITLE, TEXT_FAILED_SUBTITLE, icon="icons_mici/setup/reset_failed.png")
-
-  def show_event(self):
-    super().show_event()
-    self._nav_bar._alpha = 0.0  # not dismissable
-
-  def _back_enabled(self) -> bool:
-    return False
+class ResetState(IntEnum):
+  NONE = 0
+  CONFIRM = 1
+  RESETTING = 2
+  FAILED = 3
 
 
-class ResettingPage(BigDialog):
-  DOT_STEP = 0.6
-
-  def __init__(self):
-    super().__init__(TEXT_RESETTING_TITLE, TEXT_RESETTING_SUBTITLE,
-                     gui_app.texture("icons_mici/setup/factory_reset.png", 64, 64))
-    self._show_time = 0.0
-
-  def show_event(self):
-    super().show_event()
-    self._nav_bar._alpha = 0.0  # not dismissable
-    self._show_time = rl.get_time()
-
-  def _back_enabled(self) -> bool:
-    return False
-
-  def _render(self, _):
-    t = (rl.get_time() - self._show_time) % (self.DOT_STEP * 2)
-    dots = "." * min(int(t / (self.DOT_STEP / 4)), 3)
-    self._card.set_value(TEXT_RESETTING_DOTS.format(dots=dots))
-    super()._render(_)
-
-
-class Reset(Scroller):
+class Reset(Widget):
   def __init__(self, mode):
     super().__init__()
     self._mode = mode
-    self._previous_active_widget = None
-    self._reset_failed = False
+    self._reset_state = ResetState.NONE
+    self._previous_reset_state = None
     self._timeout_st = time.monotonic()
 
-    self._resetting_page = ResettingPage()
-    self._reset_failed_page = ResetFailedPage()
+    self._cancel_button = MButton(TEXT_CANCEL, self._cancel, "neutral")
+    self._reboot_button = MButton(TEXT_REBOOT_DEVICE, self._reboot, "neutral")
+    self._reset_button = MButton(TEXT_RESET_ERASE, self._to_confirm, "danger")
+    self._back_button = MButton(TEXT_BACK, self._back, "neutral")
+    self._confirm_button = MButton(TEXT_CONFIRM_RESET, self._start_reset, "danger")
+    self._failed_reboot_button = MButton(TEXT_REBOOT_DEVICE, self._reboot, "primary", 18)
 
-    self._reset_button = BigConfirmationCircleButton(TEXT_RESET_ERASE, gui_app.texture("icons_mici/settings/device/uninstall.png", 70, 70),
-                                                     self._start_reset, exit_on_confirm=False, red=True)
-    self._cancel_button = BigConfirmationCircleButton(TEXT_CANCEL, gui_app.texture("icons_mici/setup/cancel.png", 64, 64),
-                                                      gui_app.request_close, exit_on_confirm=False)
-    self._reboot_button = BigConfirmationCircleButton(TEXT_REBOOT_DEVICE, gui_app.texture("icons_mici/settings/device/reboot.png", 64, 70),
-                                                      HARDWARE.reboot, exit_on_confirm=False)
+  def _reboot(self):
+    self._timeout_st = time.monotonic()
+    HARDWARE.reboot()
 
-    # show reboot button if in recover mode
-    self._cancel_button.set_visible(mode != ResetMode.RECOVER)
-    self._reboot_button.set_visible(mode == ResetMode.RECOVER)
+  def _cancel(self):
+    self._timeout_st = time.monotonic()
+    gui_app.request_close()
 
-    main_card = GreyBigButton(TEXT_FACTORY_RESET, TEXT_RESET_ERASE_DESC,
-                              gui_app.texture("icons_mici/setup/factory_reset.png", 64, 64))
-    self._scroller.add_widget(main_card)
+  def _to_confirm(self):
+    self._timeout_st = time.monotonic()
+    self._reset_state = ResetState.CONFIRM
 
-    if mode != ResetMode.USER_RESET:
-      self._scroller.add_widget(GreyBigButton("", TEXT_ERASE_NOTICE))
-      if mode == ResetMode.RECOVER:
-        main_card.set_value(TEXT_UNMOUNTED)
-      elif mode == ResetMode.TAP_RESET:
-        main_card.set_value(TEXT_TAP_RESET)
-
-    self._scroller.add_widgets([
-      GreyBigButton("", TEXT_DEEPER_RESET),
-      self._cancel_button,
-      self._reboot_button,
-      self._reset_button,
-    ])
-
-    gui_app.add_nav_stack_tick(self._nav_stack_tick)
+  def _back(self):
+    self._timeout_st = time.monotonic()
+    self._reset_state = ResetState.NONE
 
   def _do_erase(self):
     if PC:
@@ -130,26 +201,131 @@ class Reset(Scroller):
     if rm == 0 or fmt == 0:
       subprocess.run("sudo reboot", shell=True)
     else:
-      self._reset_failed = True
+      self._reset_state = ResetState.FAILED
 
   def _start_reset(self):
-    def do_erase_thread():
-      threading.Thread(target=self._do_erase, daemon=True).start()
+    self._timeout_st = time.monotonic()
+    self._reset_state = ResetState.RESETTING
+    threading.Timer(0.1, self._do_erase).start()
 
-    self._resetting_page.set_shown_callback(do_erase_thread)
-    gui_app.push_widget(self._resetting_page)
-
-  def _nav_stack_tick(self):
-    if self._reset_failed:
-      self._reset_failed = False
-      gui_app.pop_widgets_to(self, lambda: gui_app.push_widget(self._reset_failed_page))
-
-    active_widget = gui_app.get_active_widget()
-    if active_widget != self._previous_active_widget:
-      self._previous_active_widget = active_widget
+  def _update_state(self):
+    super()._update_state()
+    if self._reset_state != self._previous_reset_state:
+      self._previous_reset_state = self._reset_state
       self._timeout_st = time.monotonic()
-    elif self._mode != ResetMode.RECOVER and active_widget != self._resetting_page and (time.monotonic() - self._timeout_st) > TIMEOUT:
+    elif self._mode != ResetMode.RECOVER and self._reset_state != ResetState.RESETTING and \
+        (time.monotonic() - self._timeout_st) > TIMEOUT:
       sys.exit(0)
+
+  # ---------- rendering ----------
+  def _render_chrome(self, rect: rl.Rectangle):
+    dot_x, dot_y = rect.x + 22, rect.y + 18
+    for i in range(4):
+      rl.draw_circle(rl.Vector2(dot_x, dot_y), 10 - i * 2.4, rl.Color(248, 113, 113, 50 + i * 50))
+    rl.draw_circle(rl.Vector2(dot_x, dot_y), 3.2, TEXT)
+    gui_label(rl.Rectangle(rect.x + 36, rect.y + 6, 110, 24), "TOYOTA", 16, TEXT, FontWeight.BOLD,
+              TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
+    gui_label(rl.Rectangle(rect.x + 116, rect.y + 6, 90, 24), "AGNOS", 16, ACCENT, FontWeight.MEDIUM,
+              TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
+
+    ver = f"AGNOS {HARDWARE.get_os_version()}"
+    chip_w = max(92, len(ver) * 8 + 24)
+    draw_pill(rl.Rectangle(rect.x + rect.width - 16 - chip_w, rect.y + 9, chip_w, 20), ver, 11,
+              rl.Color(255, 255, 255, 14), TEXT_DIM, BORDER, FontWeight.MEDIUM, 6)
+
+  def _draw_spinner(self, center: rl.Vector2, radius: float):
+    t = rl.get_time()
+    for i in range(10):
+      angle = t * 2.8 + i * (math.tau / 10)
+      px = center.x + math.cos(angle) * radius
+      py = center.y + math.sin(angle) * radius
+      alpha = int(50 + 205 * ((i + 1) / 10))
+      r = 3.0 + 2.4 * ((i + 1) / 10)
+      rl.draw_circle(rl.Vector2(px, py), r, rl.Color(248, 113, 113, alpha))
+
+  def _render(self, _):
+    rect = rl.Rectangle(0, 0, gui_app.width, gui_app.height)
+    draw_background(rect)
+    self._render_chrome(rect)
+
+    m = 18
+    x = rect.x + m
+    w = rect.width - m * 2
+    st = self._reset_state
+
+    if st == ResetState.RESETTING:
+      cx = rect.x + rect.width / 2
+      self._draw_spinner(rl.Vector2(cx, rect.y + 82), 18)
+      t = rl.get_time()
+      dots = "." * (1 + int(t * 2.5) % 3)
+      gui_label(rl.Rectangle(x, rect.y + 110, w, 30), TEXT_RESETTING_TITLE + dots, 22, TEXT, FontWeight.BOLD,
+                TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
+      gui_label(rl.Rectangle(x, rect.y + 144, w, 20), TEXT_RESETTING_SUBTITLE, 13, TEXT_DIM, FontWeight.NORMAL,
+                TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
+      # indeterminate sliding bar
+      bar = rl.Rectangle(cx - 130, rect.y + 180, 260, 8)
+      rl.draw_rectangle_rounded(bar, 1.0, 10, rl.Color(255, 255, 255, 24))
+      seg = bar.width * 0.28
+      off = (rl.get_time() * 0.5) % 1.0
+      rl.draw_rectangle_rounded(rl.Rectangle(bar.x + (bar.width - seg) * off, bar.y, seg, bar.height),
+                                1.0, 10, DANGER)
+      gui_label(rl.Rectangle(x, rect.y + 200, w, 18), "请勿断电", 11, TEXT_FAINT, FontWeight.NORMAL,
+                TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
+      return
+
+    if st == ResetState.FAILED:
+      gui_label(rl.Rectangle(x, rect.y + 56, w, 36), TEXT_FAILED_TITLE, 30, DANGER, FontWeight.BOLD,
+                TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
+      gui_label(rl.Rectangle(x, rect.y + 98, w, 22), TEXT_FAILED_SUBTITLE, 14, TEXT_DIM, FontWeight.NORMAL,
+                TextAlignment.CENTER, TextAlignmentVertical.MIDDLE)
+      self._failed_reboot_button.render(rl.Rectangle(x, rect.y + 156, w, 46))
+      return
+
+    if st == ResetState.CONFIRM:
+      gui_label(rl.Rectangle(x, rect.y + 40, w, 36), TEXT_CONFIRM_TITLE, 26, DANGER, FontWeight.BOLD,
+                TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
+      card = rl.Rectangle(x, rect.y + 84, w, 92)
+      draw_card(card, 0.18, CARD, _mix(BORDER, DANGER, 0.55), 1.5, glow=True)
+      rl.draw_rectangle_rounded(rl.Rectangle(card.x, card.y + 10, 4, card.height - 20), 1.0, 6, DANGER)
+      gui_label(rl.Rectangle(card.x + 18, card.y + 12, card.width - 32, 26), TEXT_CONFIRM_DESC, 17, TEXT,
+                FontWeight.BOLD, TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+      gui_label(rl.Rectangle(card.x + 18, card.y + 42, card.width - 32, 20), TEXT_CONFIRM_HINT, 12, TEXT_DIM,
+                FontWeight.NORMAL, TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+      gui_label(rl.Rectangle(card.x + 18, card.y + 64, card.width - 32, 18), TEXT_ERASE_NOTICE, 11, TEXT_FAINT,
+                FontWeight.NORMAL, TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+      btn_y = rect.y + 192
+      self._back_button.render(rl.Rectangle(x, btn_y, 140, 34))
+      self._confirm_button.render(rl.Rectangle(x + w - 190, btn_y, 190, 34))
+      return
+
+    # NONE: initial page
+    if self._mode == ResetMode.RECOVER:
+      title, line1 = "数据分区异常", TEXT_UNMOUNTED
+    elif self._mode == ResetMode.TAP_RESET:
+      title, line1 = "系统重置", TEXT_TAP_RESET
+    else:
+      title, line1 = TEXT_FACTORY_RESET, TEXT_RESET_ERASE_DESC
+
+    gui_label(rl.Rectangle(x, rect.y + 40, w, 36), title, 26, TEXT, FontWeight.BOLD,
+              TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
+    card = rl.Rectangle(x, rect.y + 84, w, 92)
+    draw_card(card, 0.18, CARD, BORDER, 1.5, glow=False)
+    rl.draw_rectangle_rounded(rl.Rectangle(card.x, card.y + 10, 4, card.height - 20), 1.0, 6, DANGER)
+    gui_label(rl.Rectangle(card.x + 18, card.y + 12, card.width - 32, 26), line1, 18, TEXT, FontWeight.BOLD,
+              TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+    gui_label(rl.Rectangle(card.x + 18, card.y + 42, card.width - 32, 20), TEXT_ERASE_NOTICE, 12, TEXT_DIM,
+              FontWeight.NORMAL, TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+    gui_label(rl.Rectangle(card.x + 18, card.y + 64, card.width - 32, 18), TEXT_DEEPER_RESET, 11, TEXT_FAINT,
+              FontWeight.NORMAL, TextAlignment.LEFT, TextAlignmentVertical.MIDDLE, elide_right=True)
+
+    btn_y = rect.y + 192
+    gap = 10
+    bw = (w - gap) / 2
+    if self._mode == ResetMode.RECOVER:
+      self._reboot_button.render(rl.Rectangle(x, btn_y, bw, 34))
+    else:
+      self._cancel_button.render(rl.Rectangle(x, btn_y, bw, 34))
+    self._reset_button.render(rl.Rectangle(x + bw + gap, btn_y, bw, 34))
 
 
 def main():
@@ -159,6 +335,13 @@ def main():
       mode = ResetMode.RECOVER
     elif sys.argv[1] == '--tap-reset':
       mode = ResetMode.TAP_RESET
+
+  # 界面文案硬编码中文：切到 zh-CHS 运行时语言（不写回参数）以启用中文字体回退
+  try:
+    from openpilot.system.ui.lib.multilang import multilang
+    multilang._language = "zh-CHS"
+  except Exception:
+    pass
 
   gui_app.init_window("系统重置")
   reset = Reset(mode)

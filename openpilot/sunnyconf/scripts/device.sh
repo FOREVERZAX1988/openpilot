@@ -7,8 +7,8 @@
 #   quickboot-on   touch prebuilt   (skip build.py on boot)
 #   quickboot-off  rm prebuilt      (rebuild on boot)
 #   op-stop        stop openpilot (tmux kill-session comma / pkill manager.py)
-#   op-start       sudo systemctl start comma
-#   op-restart     sudo systemctl restart comma
+#   op-start       sudo sv up comma      (AGNOS 21 runs runit)
+#   op-restart     sudo sv restart comma
 #   op-attach      attach the openpilot tmux session (interactive terminal only)
 #   shell          interactive shell on the device in $OP_DIR
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -17,7 +17,7 @@ pybool() { dsh "cd $OP_DIR && PYTHONPATH=$OP_DIR $REMOTE_PY -c 'from openpilot.c
 
 case "${1:-}" in
   status)
-    dsh "cd $OP_DIR && echo -n 'branch: '; git rev-parse --abbrev-ref HEAD 2>/dev/null; git rev-parse --short HEAD 2>/dev/null; echo -n 'openpilot service: '; systemctl is-active comma.service 2>/dev/null; echo -n 'tmux: '; tmux ls 2>/dev/null; PYTHONPATH=$OP_DIR $REMOTE_PY -c 'from openpilot.common.params import Params as P; p=P(); print(\"IsOnroad=\",p.get_bool(\"IsOnroad\"),\"DisableUpdates=\",p.get_bool(\"DisableUpdates\"))'; echo -n 'prebuilt: '; test -f $OP_DIR/prebuilt && echo yes || echo no" ;;
+    dsh "cd $OP_DIR && echo -n 'branch: '; git rev-parse --abbrev-ref HEAD 2>/dev/null; git rev-parse --short HEAD 2>/dev/null; echo -n 'openpilot service: '; sv status comma 2>/dev/null | head -1; echo -n 'tmux: '; tmux ls 2>/dev/null; PYTHONPATH=$OP_DIR $REMOTE_PY -c 'from openpilot.common.params import Params as P; p=P(); print(\"IsOnroad=\",p.get_bool(\"IsOnroad\"),\"DisableUpdates=\",p.get_bool(\"DisableUpdates\"))'; echo -n 'prebuilt: '; test -f $OP_DIR/prebuilt && echo yes || echo no" ;;
   updates-off)
     pybool DisableUpdates True; dsh "sh $OP_DIR/scripts/stop_updater.sh 2>/dev/null || true"; say "DisableUpdates=1 — on-device edits now survive reboot/OTA" ;;
   updates-on)
@@ -29,15 +29,15 @@ case "${1:-}" in
   op-stop)
     dsh "tmux kill-session -t comma 2>/dev/null || pkill -f '[m]anager.py'; echo 'openpilot stopped'" ;;
   op-start)
-    dsh "sudo systemctl start comma; echo 'openpilot start requested'" ;;
+    dsh "sudo sv up comma; echo 'openpilot start requested'" ;;
   op-restart)
-    # WARNING: `systemctl restart comma` re-runs launch_openpilot.sh, which includes AGNOS's boot-time
+    # WARNING: `sv restart comma` re-runs launch_openpilot.sh, which includes AGNOS's boot-time
     # hold-screen-to-reset check. If the touchscreen registers taps during the ~30s relaunch, it shows the
     # factory-RESET screen instead of booting openpilot (nothing is erased unless you confirm it). Do NOT
     # touch the screen during a restart. For iterating on daemon code, prefer the STANDALONE daemon
     # (sunnyconf/scripts/daemon.sh) which loads fresh disk code with no manager restart and no tap check.
     say "restarting openpilot — DO NOT touch the screen during boot (~30s) or AGNOS may show the reset prompt"
-    dsh "sudo systemctl restart comma; echo 'openpilot restart requested'" ;;
+    dsh "sudo sv restart comma; echo 'openpilot restart requested'" ;;
   op-attach)
     dsht "tmux a -t comma" ;;
   shell)

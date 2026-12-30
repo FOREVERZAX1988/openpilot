@@ -2,9 +2,10 @@
 
 Ported from CarrotPilot (cp). Requires jeepney for D-Bus async support.
 
-D-Bus bus: SYSTEM (not session). Requires write access to /data/bluetooth/ENABLED
-and bluetooth service control (systemctl start/stop bluetooth). Typically accessed
-via sudo in the HTTP API layer.
+D-Bus bus: SYSTEM (not session). Requires access to org.bluez as user comma
+(see /etc/dbus-1/system.d/carrot-bluetooth.conf). The image attaches the radio
+from sunnypilot's BluetoothEnabled param (runit `bluetooth-radio` service) and
+keeps bluetoothd up as the runit `bluetooth` service.
 """
 import asyncio
 from contextlib import suppress
