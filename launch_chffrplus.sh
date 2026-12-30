@@ -1035,57 +1035,71 @@ function ensure_params_registry {
 }
 
 # AGNOS 21 ships BlueZ and D-Bus and runs the Bluetooth stack under runit
-# (services.sh): dbus, bluetooth (bluetoothd -P battery), bluealsa and
-# bluetooth-radio (the WCN3990 bring-up helper, down by default).
+# (services.sh): dbus, bluetooth (bluetoothd -P battery), bluealsa,
+# bluetooth-radio (the WCN3990 bring-up helper) and bluetooth-param-watcher.
 #
-# /data/bluetooth/ENABLED is openpilot's opt-in marker for the shared radio
-# (Carrot HID remote, BLE phone link), and `sv up bluetooth-radio` asks runsv to
-# attach the radio and power hci0 on. The radio helper needs /dev/btpower and
-# /dev/ttyHS1: on an image whose kernel lacks the WCN3990 Bluetooth UART we
-# still create the marker (so the radio comes up after an AGNOS update) but
-# leave bluetooth-radio down instead of letting runsv crash-loop it.
+# Radio contract (same one upstream sunnypilot's AGNOS image uses):
+#   /data/params/d/BluetoothEnabled == "1"  -> bluetooth-param-watcher raises
+#                                              bluetooth-radio (adapter attaches)
+#   cleared / anything else                 -> the watcher detaches the radio
+# Upstream's BLE phone manager writes that param itself; this fork keeps it at
+# 1 from boot because the Carrot Bluetooth HID remote needs the adapter even
+# when sunnypilot's phone connection is off (the Carrot panel's radio switch
+# can still clear it). The watcher and the radio helper need /dev/btpower and
+# /dev/ttyHS1; without them the watcher leaves the radio down instead of
+# letting runsv crash-loop it.
 #
-# BlueZ is part of the image; the apt fallback below only exists for older
-# AGNOS images that still boot this checkout without the package.
+# BlueZ and D-Bus are part of the image; the apt fallback below only exists for
+# older AGNOS images that still boot this checkout without the package.
 ensure_bluez() {
-  # Helper: create /data/bluetooth/ENABLED and make sure bluetoothd is up.
-  # Idempotent - safe to call multiple times.
-  start_bluez_dbus() {
-    sudo mkdir -p /data/bluetooth
-    sudo chmod 777 /data/bluetooth
-    sudo touch /data/bluetooth/ENABLED
-    sudo chmod 666 /data/bluetooth/ENABLED
-    sudo sv up bluetooth >> /tmp/bluez_install.log 2>&1 || true
+  local param=/data/params/d/BluetoothEnabled
+  local log=/tmp/bluez_install.log
+
+  # Hold the image radio lease: the param watcher translates BluetoothEnabled=1
+  # into `sv up bluetooth-radio`, exactly like upstream's set_bluetooth.sh did
+  # for btattach.service.
+  hold_radio_lease() {
+    sudo mkdir -p /data/bluetooth >> "$log" 2>&1 || true
+    if [ "$(cat "$param" 2>/dev/null)" != "1" ]; then
+      printf '1' > "$param" 2>/dev/null || sudo sh -c "printf 1 > '$param'" 2>/dev/null || true
+    fi
   }
 
-  # Helper: raise the bluetooth-radio runit service only if the underlying
-  # hardware nodes are available.  Without /dev/ttyHS1 the helper's EDL probe
-  # fails and runsv would restart it forever, so keep it down and log why.
+  # bluetoothd and bluealsa are always-on runit services; recover them if
+  # something (e.g. the Carrot panel's stop button) took them down.
+  start_bluez_services() {
+    sudo sv up bluetooth bluealsa >> "$log" 2>&1 || true
+  }
+
+  # Raise the radio service right away instead of waiting for the watcher's
+  # next poll. Keep it down when the radio hardware is missing: the helper's
+  # EDL probe fails there and runsv would restart it forever.
   start_carrot_bt_radio() {
     if [ ! -e /dev/ttyHS1 ] || [ ! -e /dev/btpower ]; then
       local missing=""
       [ ! -e /dev/ttyHS1 ] && missing="/dev/ttyHS1"
       [ ! -e /dev/btpower ] && missing="${missing}${missing:+, }/dev/btpower"
-      echo "[ensure_bluez] ${missing} missing; this device/AGNOS lacks Bluetooth radio hardware, leaving bluetooth-radio down" >> /tmp/bluez_install.log
-      sudo sv down bluetooth-radio >> /tmp/bluez_install.log 2>&1 || true
+      echo "[ensure_bluez] ${missing} missing; this device/AGNOS lacks Bluetooth radio hardware, leaving bluetooth-radio down" >> "$log"
+      sudo sv down bluetooth-radio >> "$log" 2>&1 || true
       return 0
     fi
-    sudo sv up bluetooth-radio >> /tmp/bluez_install.log 2>&1 || true
+    sudo sv up bluetooth-radio >> "$log" 2>&1 || true
   }
 
+  hold_radio_lease
+
   if command -v bluetoothctl >/dev/null 2>&1 && command -v bluetoothd >/dev/null 2>&1; then
-    # Fast path: BlueZ is in the image - create ENABLED and bring up the radio now.
-    echo "[ensure_bluez] bluez already present; ensuring radio is up" >> /tmp/bluez_install.log
-    start_bluez_dbus
+    # Fast path: BlueZ is in the image - hold the lease and raise the services now.
+    echo "[ensure_bluez] bluez already present; BluetoothEnabled=1, raising radio" >> "$log"
+    start_bluez_services
     start_carrot_bt_radio
     return 0
   fi
 
-  # Fallback for images without bluez: marker and radio first, then install the
-  # package in the background (the radio helper keeps retrying until dbus/bluetoothd exist).
-  echo "[ensure_bluez] bluez missing; creating ENABLED and starting the radio before background install" >> /tmp/bluez_install.log
-  start_bluez_dbus
-  start_carrot_bt_radio
+  # Fallback for images without bluez: hold the lease, then install the package
+  # in the background; the param watcher raises the radio once bluetoothd and
+  # the hardware nodes exist (and start_carrot_bt_radio runs again here).
+  echo "[ensure_bluez] bluez missing; BluetoothEnabled=1, installing in background" >> "$log"
 
   # If a previous install attempt already ran (and failed), do NOT retry here.
   # If BlueZ eventually gets installed later, a subsequent call to ensure_bluez()
@@ -1094,16 +1108,16 @@ ensure_bluez() {
   touch /tmp/.bluez_install_attempted
 
   (
-    if sudo apt-get update >> /tmp/bluez_install.log 2>&1; then
-      if sudo apt-get install -y bluez >> /tmp/bluez_install.log 2>&1; then
-        start_bluez_dbus
+    if sudo apt-get update >> "$log" 2>&1; then
+      if sudo apt-get install -y bluez >> "$log" 2>&1; then
+        start_bluez_services
         start_carrot_bt_radio
-        echo "[ensure_bluez] installed and started" >> /tmp/bluez_install.log
+        echo "[ensure_bluez] installed and started" >> "$log"
       else
-        echo "[ensure_bluez] install failed" >> /tmp/bluez_install.log
+        echo "[ensure_bluez] install failed" >> "$log"
       fi
     else
-      echo "[ensure_bluez] apt-get update failed" >> /tmp/bluez_install.log
+      echo "[ensure_bluez] apt-get update failed" >> "$log"
     fi
   ) &
 }
@@ -1218,8 +1232,9 @@ launch() {
   ensure_params_build
   launch_stage "params .so ready"
 
-  # BlueZ is required for the Carrot Bluetooth HID remote panel. It is not
-  # present on a fresh C3 image, so install it on first boot if missing.
+  # Hold the image's Bluetooth radio lease (BluetoothEnabled=1, upstream
+  # sunnypilot's contract) and raise bluetoothd/bluetooth-radio for the Carrot
+  # Bluetooth HID remote. Falls back to installing bluez on older images.
   ensure_bluez
 
   # The AGNOS updater needs pyserial before agnos_init ever runs (see

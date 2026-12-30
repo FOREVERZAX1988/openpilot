@@ -495,7 +495,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     // Fork-gap alignment wave 6 params. Consumers fall back to in-code defaults when a key is
     // unset, so registered defaults only feed UI discovery and stock_value reporting.
     {"HyundaiCameraSccHint", {PERSISTENT | BACKUP, BOOL, "0"}},  // CP-3: hint on CAN error for hyundai cars without camera SCC
-    {"BluetoothAudioEnabled", {PERSISTENT, BOOL, "0"}},  // ST-7: bluez-based audio out; NOT available on AGNOS (qcom stack), kept inert
+    {"BluetoothAudioEnabled", {PERSISTENT, BOOL, "0"}},  // ST-7: bluez-based audio out (bluetooth_managerd); also its own power switch, separate from sunnypilot's image-radio param BluetoothEnabled
     {"StoppingAccel", {PERSISTENT | BACKUP, FLOAT, "0.0"}},  // CP-4: m/s^2, 0 = per-car default, clamped [-4.0, -0.3]
     {"BlinkerLatchedTurn", {PERSISTENT | BACKUP, FLOAT, "0.0"}},  // CP-1: kph gate for latched-stalk turn intent, 0 = off
     {"AdjustLaneOffsetEnabled", {PERSISTENT | BACKUP, BOOL, "0"}},  // CP-2: keep-away offset from the adjacent lane

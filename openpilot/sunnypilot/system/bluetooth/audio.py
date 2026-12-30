@@ -55,7 +55,7 @@ class BluetoothAudioSink:
       self._thread.join(timeout=1.0)
 
   def desired_address(self) -> str:
-    if not self.params.get_bool("BluetoothEnabled"):
+    if not self.params.get_bool("BluetoothAudioEnabled"):
       return ""
     address = (self.params.get("BluetoothAudioAddress", encoding="utf-8") or "").strip().upper()
     if isinstance(address, bytes):

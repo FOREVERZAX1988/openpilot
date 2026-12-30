@@ -410,7 +410,8 @@ class TestGate(OpenpilotTestCase):
     from openpilot.system.manager.process_config import bluetooth_ready
     cases = [
       ({"BluetoothAllowed": False, "SunnylinkLocalBleGrants": [{"spki": "x"}]}, False),
-      ({"BluetoothAllowed": False, "BluetoothEnabled": True}, True),
+      # the fork holds BluetoothEnabled=1 for the shared HID radio; the BLE manager does not run to release it
+      ({"BluetoothAllowed": False, "BluetoothEnabled": True}, False),
       ({"BluetoothAllowed": True}, False),
       ({"BluetoothAllowed": True, "BluetoothEnabled": True}, False),
       ({"BluetoothAllowed": True, cp.WINDOW_KEY: {"state": "closed"}}, False),

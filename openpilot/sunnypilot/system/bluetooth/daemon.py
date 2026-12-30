@@ -68,7 +68,7 @@ class BluetoothController:
       if self._bluez is not None:
         self._bluez.close()
         self._bluez = None
-    if not self.params.get_bool("BluetoothEnabled"):
+    if not self.params.get_bool("BluetoothAudioEnabled"):
       try:
         self._radio.stop()
       except Exception:
@@ -77,7 +77,7 @@ class BluetoothController:
   def _client(self) -> BlueZClient:
     with self._lock:
       if self._bluez is None:
-        if not self.params.get_bool("BluetoothEnabled"):
+        if not self.params.get_bool("BluetoothAudioEnabled"):
           raise RuntimeError("Bluetooth is disabled")
         self._radio.start()
         self._bluez = self._bluez_factory()
@@ -90,7 +90,7 @@ class BluetoothController:
       return self._bluez
 
   def initialize(self) -> None:
-    if not self.params.get_bool("BluetoothEnabled"):
+    if not self.params.get_bool("BluetoothAudioEnabled"):
       return
     try:
       self._client()
@@ -114,7 +114,7 @@ class BluetoothController:
     with self._lock:
       result = {
         "available": self._radio.available,
-        "enabled": self.params.get_bool("BluetoothEnabled"),
+        "enabled": self.params.get_bool("BluetoothAudioEnabled"),
         "powered": False,
         "discovering": False,
         "offroad": self._offroad(),
@@ -165,7 +165,7 @@ class BluetoothController:
   def _test_audio_worker(self, address: str, deadline: float) -> None:
     try:
       self._sleep(max(0.0, deadline - time.monotonic()))
-      if (not self._offroad() or not self.params.get_bool("BluetoothEnabled") or
+      if (not self._offroad() or not self.params.get_bool("BluetoothAudioEnabled") or
           (self.params.get("BluetoothAudioAddress", encoding="utf-8") or "").upper() != address.upper()):
         return
       device = self._client().device_for_address(address)
@@ -191,10 +191,10 @@ class BluetoothController:
       with self._lock:
         if enabled:
           try:
-            self.params.put_bool("BluetoothEnabled", True)
+            self.params.put_bool("BluetoothAudioEnabled", True)
             self._client()
           except Exception:
-            self.params.put_bool("BluetoothEnabled", False)
+            self.params.put_bool("BluetoothAudioEnabled", False)
             self._reset_client()
             try:
               self._radio.stop()
@@ -209,10 +209,10 @@ class BluetoothController:
           finally:
             self._reset_client()
             self._radio.stop()
-            self.params.put_bool("BluetoothEnabled", False)
+            self.params.put_bool("BluetoothAudioEnabled", False)
             self._scan_deadline = 0.0
     elif command == "start_scan":
-      if not self.params.get_bool("BluetoothEnabled"):
+      if not self.params.get_bool("BluetoothAudioEnabled"):
         raise RuntimeError("Enable Bluetooth before scanning")
       self._pairing_error = ""
       self._client().start_discovery()
@@ -401,7 +401,7 @@ class BluetoothController:
     while True:
       time.sleep(2)
       now = time.monotonic()
-      if not self.params.get_bool("BluetoothEnabled"):
+      if not self.params.get_bool("BluetoothAudioEnabled"):
         self._maintain_controller_offroad_policy({"offroad": self._offroad(), "devices": []}, now)
         continue
       try:

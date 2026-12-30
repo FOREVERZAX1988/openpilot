@@ -6,20 +6,19 @@ See the LICENSE.md file in the root directory for more details.
 
 AGNOS radio bridge for the BLE phone-connection manager.
 
-Upstream's AGNOS attaches the Bluetooth adapter when the `BluetoothEnabled` param flips
-and detaches it when the param clears, so upstream's manager can power the adapter off on
-teardown. The AGNOS 21 image this fork packages is different: it runs the Bluetooth stack
-as runit services from services.sh (dbus, bluetooth, bluealsa, bluetooth-radio) and the
-WCN3990 radio is attached by `bluetooth-radio` (btattach on ttyHS1, bluetoothd with
-battery plugin, power on), raised on demand with `sv up bluetooth-radio`. That single
-adapter is shared with the Carrot Bluetooth HID remote feature (carrot_server
-`/api/bluetooth`, carrot_bluetooth daemon). `/data/bluetooth/ENABLED` is openpilot's
-opt-in marker for the radio; `launch_chffrplus.sh::ensure_bluez` creates it and raises
-the services.
+AGNOS 21 runs the Bluetooth stack as runit services from services.sh: dbus,
+bluetooth (bluetoothd -P battery, always on), bluealsa (always on),
+bluetooth-radio (the WCN3990 attach helper, down until requested) and
+bluetooth-param-watcher. The watcher implements the same contract as upstream
+sunnypilot's AGNOS image: `/data/params/d/BluetoothEnabled == "1"` attaches the
+adapter (sv up bluetooth-radio) and anything else detaches it.
 
-`AgnosRadio` detects that image and can bring the image's own Bluetooth services back up
-if something stopped them (e.g. the Carrot Bluetooth panel's radio toggle stops
-`bluetooth`), so the BLE manager always finds the adapter it needs.
+Upstream's BluetoothManager writes that param itself and lets the image attach
+and detach the adapter. This fork shares the single adapter with the always-on
+Carrot Bluetooth HID remote; its manager therefore leaves the param alone (the
+fork holds BluetoothEnabled=1 from boot) and only needs a helper that can
+re-assert the radio if something stopped it (e.g. the Carrot panel's radio
+switch cleared the param and took bluetooth-radio down).
 """
 import subprocess
 from pathlib import Path
@@ -28,7 +27,7 @@ from openpilot.common.swaglog import cloudlog
 
 
 RADIO_HELPER = Path("/usr/comma/bluetooth-radio")
-ENABLED_FLAG = Path("/data/bluetooth/ENABLED")
+RADIO_PARAM = Path("/data/params/d/BluetoothEnabled")  # upstream sunnypilot's radio contract
 HCI0 = Path("/sys/class/bluetooth/hci0")
 UART = Path("/dev/ttyHS1")
 BTPOWER = Path("/dev/btpower")
@@ -36,10 +35,10 @@ START_TIMEOUT = 25.0  # seconds: one firmware download attempt
 
 
 class AgnosRadio:
-  def __init__(self, helper: Path = RADIO_HELPER, enabled_flag: Path = ENABLED_FLAG, hci0: Path = HCI0,
+  def __init__(self, helper: Path = RADIO_HELPER, param: Path = RADIO_PARAM, hci0: Path = HCI0,
                uart: Path = UART, btpower: Path = BTPOWER, runner=None):
     self._helper = Path(helper)
-    self._enabled_flag = Path(enabled_flag)
+    self._param = Path(param)
     self._hci0 = Path(hci0)
     self._uart = Path(uart)
     self._btpower = Path(btpower)
@@ -62,6 +61,21 @@ class AgnosRadio:
   def ready(self) -> bool:
     return self._hci0.exists()
 
+  @property
+  def wanted(self) -> bool:
+    try:
+      return self._param.read_text().strip() == "1"
+    except OSError:
+      return False
+
+  def _request_radio(self) -> None:
+    # Same flag upstream's manager writes: the image's bluetooth-param-watcher
+    # raises bluetooth-radio for BluetoothEnabled=1.
+    if self.wanted:
+      return
+    self._param.parent.mkdir(parents=True, exist_ok=True)
+    self._param.write_text("1")
+
   def _service_active(self, name: str) -> bool:
     # runit: `sv status` prints "run: <name>: ..." for a running service and
     # exits 0 as long as the command reached runsv, so look at the state prefix.
@@ -76,12 +90,10 @@ class AgnosRadio:
       return True
 
     if not self.ready:
-      # openpilot's opt-in marker, same as launch_chffrplus.sh::ensure_bluez
-      if not self._enabled_flag.exists():
-        self._run_cmd(["sudo", "-n", "mkdir", "-p", str(self._enabled_flag.parent)], 5.0)
-        self._run_cmd(["sudo", "-n", "chmod", "777", str(self._enabled_flag.parent)], 5.0)
-        self._run_cmd(["sudo", "-n", "touch", str(self._enabled_flag)], 5.0)
-        self._run_cmd(["sudo", "-n", "chmod", "666", str(self._enabled_flag)], 5.0)
+      try:
+        self._request_radio()
+      except OSError as e:
+        cloudlog.warning(f"bluetooth: could not set BluetoothEnabled: {e}")
       # raise the runit service: bluetooth-radio attaches the WCN3990 and powers hci0 on
       ok, err = self._run_cmd(["sudo", "-n", "sv", "up", "bluetooth-radio"], START_TIMEOUT)
       if not ok:

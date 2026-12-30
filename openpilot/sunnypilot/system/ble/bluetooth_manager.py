@@ -119,8 +119,8 @@ class BluetoothManager:
     return self._conn
 
   def set_enabled(self, enabled: bool):
-    # upstream's AGNOS attaches the adapter when BluetoothEnabled flips. The fork's AGNOS brings its radio up
-    # through the runit service bluetooth-radio (AgnosRadio) and shares the adapter, so the param is left alone there.
+    # upstream's AGNOS attaches the adapter when BluetoothEnabled flips. The fork's AGNOS image also follows that
+    # param, but holds it at 1 for the shared Carrot HID remote, so the shared manager leaves it alone.
     if not self._shared_radio and enabled and not self._params.get_bool("BluetoothEnabled"):
       self._params.put_bool("BluetoothEnabled", True)
     self._enabled = enabled
@@ -258,9 +258,9 @@ class BluetoothManager:
       self._teardown()
       self._set_connected(frozenset())
       # otherwise the firmware stays loaded with the radio off: a cold start takes 4 s, and 25 s when its download hangs.
-      # On the shared radio the param drives nothing here; clearing it only releases the process gate (bluetooth_ready)
-      # if a stale value asked for one last run after Bluetooth was turned off.
-      if not self._params.get_bool("BluetoothAllowed") and self._params.get_bool("BluetoothEnabled"):
+      # Only the exclusive (upstream) manager releases the image radio lease; on the fork the param is the shared
+      # coverage lease held since boot for the Carrot HID remote and is not ours to clear.
+      if not self._shared_radio and not self._params.get_bool("BluetoothAllowed") and self._params.get_bool("BluetoothEnabled"):
         self._params.put_bool("BluetoothEnabled", False)
       return
 
@@ -486,7 +486,7 @@ class Daemon:
     # the gate stops this process with a window open only when Bluetooth was turned off
     self._window.cancel("bluetooth_off")
     self._params.put(WINDOW_KEY, self._window.state(), block=True)
-    # upstream AGNOS detaches the adapter once BluetoothEnabled clears; the fork's radio is not driven by it
+    # upstream AGNOS detaches the adapter once BluetoothEnabled clears; the fork's lease belongs to the image
     if not self._shared_radio and not self._params.get_bool("BluetoothAllowed"):
       self._params.put_bool("BluetoothEnabled", False, block=True)
 
@@ -514,9 +514,9 @@ class Daemon:
       cloudlog.exception("bluetooth: tick failed")
 
   def _ensure_radio(self, now: float):
-    # upstream's AGNOS attaches the adapter when BluetoothEnabled flips; the fork's AGNOS attaches
-    # it at boot and shares it with the Carrot Bluetooth feature, so recover it through the image's
-    # own service if something stopped it (e.g. the Carrot panel's radio switch)
+    # upstream's AGNOS attaches the adapter when BluetoothEnabled flips; the fork holds that param at 1
+    # from boot for the Carrot HID remote, so if something cleared it or stopped the radio (e.g. the
+    # Carrot panel's radio switch), re-assert the lease through AgnosRadio and let the image attach it
     if not self._shared_radio or self._radio_busy or now < self._radio_retry_at:
       return
     self._radio_retry_at = now + RADIO_RETRY_SECONDS
@@ -578,7 +578,7 @@ class Daemon:
       self._retry_delay = min(self._retry_delay * 2, ENABLE_RETRY_MAX)
       self._retry_at = now + self._retry_delay
       if self._shared_radio:
-        # ask AgnosRadio to bring the image's radio back up instead of poking upstream's BluetoothEnabled
+        # ask AgnosRadio to re-assert the image's radio lease instead of poking the param directly here
         self._radio_retry_at = 0.0
         cloudlog.warning("bluetooth: no adapter, retrying the AGNOS radio")
       else:
@@ -633,7 +633,8 @@ def main():
       break
     daemon.new_manager()
   # upstream: run() has already powered the adapter off, and AGNOS detaches it once shutdown() clears
-  # BluetoothEnabled; on the fork's shared radio shutdown only unregisters and restores the adapter
+  # BluetoothEnabled; on the fork's shared radio shutdown only unregisters and restores the adapter,
+  # and the image lease held by ensure_bluez stays untouched
   daemon.shutdown()
 
 

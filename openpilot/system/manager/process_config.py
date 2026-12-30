@@ -268,16 +268,15 @@ def speed_limit_vision_enabled(started: bool, params: Params, CP: car.CarParams)
 
 def bluetooth_audio_enabled(started: bool, params: Params, CP: car.CarParams) -> bool:
   """Bluetooth audio manager (bluetooth_managerd, ported from StarPilot): opt-in
-  through BluetoothAudioEnabled (default off, code-level - not in params_keys.h).
-
-  The daemon itself further gates every radio operation behind its own
-  BluetoothEnabled param, mirroring StarPilot's bluetooth_enabled gate.
+  through BluetoothAudioEnabled (default off, params_keys.h), which is also the
+  daemon's own power switch (StarPilot's BluetoothEnabled is reserved for
+  sunnypilot's image radio contract here).
 
   AGNOS 21 ships bluez/D-Bus and the bluez-alsa plugin, and this fork's image
   provides StarPilot's /usr/comma/bluetooth-radio helper as the runit service
   `bluetooth-radio` (shared with the Carrot HID remote and the BLE phone link).
-  The daemon talks to that helper through `sv up/down bluetooth-radio`; keep the
-  param off unless Bluetooth audio is wanted, since the radio is shared.
+  The image attaches the radio while /data/params/d/BluetoothEnabled is 1; the
+  daemon only raises it through `sv up bluetooth-radio`.
   """
   return params.get_bool("BluetoothAudioEnabled")
 
@@ -329,8 +328,11 @@ def mapd_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
 
 def bluetooth_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   if not params.get_bool("BluetoothAllowed"):
-    # once more after Bluetooth is turned off, to release the adapter it keeps attached between uses
-    return params.get_bool("BluetoothEnabled")
+    # Upstream runs the daemon once more after Bluetooth is turned off so it
+    # can clear BluetoothEnabled and release the adapter. The fork keeps that
+    # param at 1 from boot for the shared Carrot HID radio, so the shared BLE
+    # manager never writes it and there is nothing to release here.
+    return False
   # bluetooth_manager moves on in this order, writing the next one before it clears the last: read them in the same order
   return (params.get("SunnylinkLocalConnectPhoneRequest") is not None or
           (params.get("SunnylinkLocalConnectPhoneWindow") or {}).get("state", "closed") != "closed" or
