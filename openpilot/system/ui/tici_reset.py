@@ -99,11 +99,11 @@ def draw_background(rect: rl.Rectangle):
   for i in range(18):
     r = int((rect.width * 0.34) * (i + 1) / 18)
     alpha = int(5 * pulse * (1 - i / 18))
-    rl.draw_circle(rl.Vector2(rect.x + rect.width * 0.86, rect.y + rect.height * 0.05), r, rl.Color(248, 113, 113, alpha))
+    rl.draw_circle_v(rl.Vector2(rect.x + rect.width * 0.86, rect.y + rect.height * 0.05), r, rl.Color(248, 113, 113, alpha))
   for i in range(16):
     r = int((rect.width * 0.30) * (i + 1) / 16)
     alpha = int(4 * pulse * (1 - i / 16))
-    rl.draw_circle(rl.Vector2(rect.x + rect.width * 0.08, rect.y + rect.height * 0.95), r, rl.Color(99, 102, 241, alpha))
+    rl.draw_circle_v(rl.Vector2(rect.x + rect.width * 0.08, rect.y + rect.height * 0.95), r, rl.Color(99, 102, 241, alpha))
 
 
 def draw_card(rect: rl.Rectangle, radius: float = 0.06, fill: rl.Color = CARD,
@@ -281,7 +281,7 @@ class Reset(Widget):
       py = cy + math.sin(angle) * radius
       alpha = int(40 + 215 * ((i + 1) / 12))
       r = 10 + 8 * ((i + 1) / 12)
-      rl.draw_circle(rl.Vector2(px, py), r, rl.Color(248, 113, 113, alpha))
+      rl.draw_circle_v(rl.Vector2(px, py), r, rl.Color(248, 113, 113, alpha))
 
   def _render(self, _):
     rect = rl.Rectangle(0, 0, gui_app.width, gui_app.height)
@@ -290,8 +290,8 @@ class Reset(Widget):
     # chrome: brand lockup + version chip
     dot_x, dot_y = rect.x + MARGIN + 12, rect.y + 62
     for i in range(5):
-      rl.draw_circle(rl.Vector2(dot_x, dot_y), 22 - i * 4, rl.Color(248, 113, 113, 40 + i * 36))
-    rl.draw_circle(rl.Vector2(dot_x, dot_y), 8, TEXT)
+      rl.draw_circle_v(rl.Vector2(dot_x, dot_y), 22 - i * 4, rl.Color(248, 113, 113, 40 + i * 36))
+    rl.draw_circle_v(rl.Vector2(dot_x, dot_y), 8, TEXT)
     gui_label(rl.Rectangle(rect.x + MARGIN + 42, rect.y + 32, 260, 56), "TOYOTA", 40, TEXT, FontWeight.BOLD,
               TextAlignment.LEFT, TextAlignmentVertical.MIDDLE)
     gui_label(rl.Rectangle(rect.x + MARGIN + 214, rect.y + 32, 240, 56), "AGNOS", 40, ACCENT, FontWeight.MEDIUM,
