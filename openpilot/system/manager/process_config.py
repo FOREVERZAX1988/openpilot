@@ -330,6 +330,15 @@ def carrot_recovery_enabled(started: bool, params: Params, CP: car.CarParams) ->
 def mapd_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   return bool(os.path.exists(Paths.mapd_root()))
 
+def bluetooth_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
+  if not params.get_bool("BluetoothAllowed"):
+    # once more after Bluetooth is turned off, to release the adapter it keeps attached between uses
+    return params.get_bool("BluetoothEnabled")
+  # bluetooth_manager moves on in this order, writing the next one before it clears the last: read them in the same order
+  return (params.get("SunnylinkLocalConnectPhoneRequest") is not None or
+          (params.get("SunnylinkLocalConnectPhoneWindow") or {}).get("state", "closed") != "closed" or
+          bool(params.get("SunnylinkLocalBleGrants")))
+
 def uploader_ready(started: bool, params: Params, CP: car.CarParams) -> bool:
   if not params.get_bool("OnroadUploads"):
     return only_offroad(started, params, CP)
@@ -634,6 +643,10 @@ procs += [
   # custom image ships bluez + the radio helper. Distinct from carrot_bluetooth
   # (HID remotes via evdev) - that one stays always_run.
   PythonProcess("bluetooth_managerd", "openpilot.sunnypilot.system.bluetooth.daemon", bluetooth_audio_enabled),
+
+  # Sunnypilot BLE phone connection (upstream: system/ble/bluetooth_manager). Only runs while a
+  # Connect phone window is open or phones are granted; adapted to the AGNOS radio the fork packages.
+  PythonProcess("bluetooth_manager", "openpilot.sunnypilot.system.ble.bluetooth_manager", bluetooth_ready, enabled=not PC),
 ]
 procs = extend_procs(procs)
 

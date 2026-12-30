@@ -5,12 +5,14 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 import math
+import time
 
 import raylib_nb as rl
 
 from openpilot.selfdrive.ui.mici.layouts.home import MiciHomeLayout, HOME_PADDING
 from openpilot.selfdrive.ui.sunnypilot.onroad.speed_assist_badge import LongitudinalIcon, SpeedAssistIcon
 from openpilot.selfdrive.ui.ui_state import ui_state, ChestnutState
+from openpilot.sunnypilot.system.ble.connect_phone import phone_indicator, read_status
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.widgets.icon_widget import IconWidget
 from openpilot.system.ui.widgets.label import UnifiedLabel, gui_label
@@ -19,6 +21,8 @@ MODEL_FONT_SIZE = 32
 MODEL_ROW_HEIGHT = 48  # upstream's footer row
 MODEL_ICON_GAP = 24
 MODEL_COLOR = rl.Color(255, 255, 255, int(255 * 0.9 * 0.65))
+BT_POLL_SECONDS = 1.0
+BT_WAITING_OPACITY = 0.35
 
 
 class MiciHomeLayoutSP(MiciHomeLayout):
@@ -43,6 +47,11 @@ class MiciHomeLayoutSP(MiciHomeLayout):
     self._carrot_web_icon.set_visible(lambda: ui_state.params.get_bool("CarrotWebEnabled"))
     self._status_bar_layout.add_widget(self._carrot_web_icon)
 
+    self._bluetooth_icon = IconWidget("../../sunnypilot/selfdrive/assets/offroad/icon_bluetooth.png", (40, 40))
+    self._bluetooth_icon.set_visible(False)
+    self._bt_polled_at = float("-inf")
+    self._status_bar_layout.add_widget(self._bluetooth_icon)
+
   def _handle_mouse_release(self, mouse_pos):
     if ui_state.params.get_bool("CarrotWebEnabled"):
       rect = self._carrot_web_icon.rect
@@ -51,6 +60,15 @@ class MiciHomeLayoutSP(MiciHomeLayout):
         gui_app.push_widget(CarrotWebDialog())
         return
     super()._handle_mouse_release(mouse_pos)
+
+  def _update_state(self):
+    super()._update_state()
+    now = time.monotonic()
+    if now - self._bt_polled_at >= BT_POLL_SECONDS:
+      self._bt_polled_at = now
+      state = phone_indicator(read_status(ui_state.params))
+      self._bluetooth_icon.set_visible(state != "hidden")
+      self._bluetooth_icon.set_opacity(1.0 if state == "connected" else BT_WAITING_OPACITY)
 
   def _set_chestnut_visibility(self):
     usb_connected = ui_state.usb_connected
