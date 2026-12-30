@@ -1,45 +1,58 @@
-"""Install openpilot from any git repository (github / gitee / cnb / ...).
+"""Install openpilot from any git repository or installer URL.
 
-Carrot library for the AGNOS setup wizard: mirrors the flow of
-tools/release/install.sh so the custom-software screen can install arbitrary
-"owner/branch" targets from real git repositories instead of only
-installer.comma.ai builds:
+Carrot library for the AGNOS setup wizard (also mirrored by
+tools/release/install.sh): install arbitrary "owner/branch" targets from real
+git repositories, custom/third-party domains, or comma's installer service:
 
-  resolve_git_repo()  — probe known hosts in parallel, first hit wins
-                        (China-reachable hosts first; github is also probed
-                        via gh-proxy and gitclone.com caching mirrors)
-  install_from_git()  — git clone --depth=1 → submodules → LFS assets →
-                        validate → replace /data/openpilot (old tree backed
-                        up) → write /data/continue.sh
+  build_install_plan() — resolve a user supplied target into an ordered list
+                         of attempts:
+                           * "owner/branch" shorthand -> probe known hosts
+                             (cnb/gitee/gitcode/gitlab/.../github) for
+                             owner/<repo>@branch, then fall back to
+                             https://installer.comma.ai/<owner>/<branch>
+                           * full git URL / custom domain -> clone directly
+                             (github retries through gh-proxy), then try the
+                             same URL as an installer download, then
+                             installer.comma.ai/<owner>/<repo> if derivable
+  install_from_git()   — git clone --depth=1 → submodules → LFS assets →
+                         validate → replace /data/openpilot (old tree backed
+                         up) → write /data/continue.sh
+  download_installer() — fetch an AGNOS installer ELF (upstream setup flow,
+                         https://installer.comma.ai/<owner>/<repo>) into
+                         /tmp/installer with gh-proxy redirect rewriting
 
 Pure stdlib; no hardware/UI dependencies so it can run inside the setup
-zipapp. The callers own the user-facing status/error texts (and their
-translations); this module reports phase keys and raises GitInstallError.
+zipapp. The callers own the user-facing status texts; this module reports
+phase keys and raises GitInstallError.
 """
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urljoin, urlparse
 
-GIT_REPO_HOSTS = (
-  "https://cnb.cool",
-  "https://gitee.com",
-  "https://gitcode.com",
-  "https://gitcode.net",
-  "https://jihulab.com",
-  "https://atomgit.com",
-  "https://gitlvb.teallvbs.xyz",
-  "https://gitclone.com/github.com",
-  "https://codeberg.org",
-  "https://gitlab.com",
-  "https://gitclone.com/gitlab.com",
-  "https://gitea.com",
-  "https://bitbucket.org",
-  "https://github.com",
+KNOWN_GIT_HOSTS = (
+  "cnb.cool",
+  "gitee.com",
+  "gitcode.com",
+  "gitcode.net",
+  "jihulab.com",
+  "atomgit.com",
+  "codeup.aliyun.com",
+  "git.code.tencent.com",
+  "gitlvb.teallvbs.xyz",
+  "codeberg.org",
+  "gitlab.com",
+  "gitea.com",
+  "bitbucket.org",
+  "github.com",
 )
+GIT_REPO_HOSTS = tuple(f"https://{host}" for host in KNOWN_GIT_HOSTS) + ("https://gitclone.com/github.com",)
 # a short "owner/branch" target is probed against every host x repo-name pair;
 # first hit wins (host order is the priority). Entries may carry a path
 # prefix (gitclone.com is a caching proxy: https://gitclone.com/<host>/...).
@@ -52,9 +65,11 @@ GIT_REPO_NAMES = (
   "StarPilot",
   "IQ.Pilot",
 )
-# gh-proxy only mirrors github.com git traffic; other hosts are always direct.
+# gh-proxy only mirrors github.com traffic; other hosts are always direct.
 GH_PROXY_PREFIX = "https://gh-proxy.com/"
-GH_PROXY_HOSTS = ("https://github.com",)
+GH_PROXY_HOSTS = ("github.com", "www.github.com")
+INSTALLER_BASE_URL = "https://installer.comma.ai/"
+SHORTHAND_RE = re.compile(r"^([^/.:@\s]+)/([^/:\s]+)$")
 
 INSTALL_PATH = "/data/openpilot"
 TMP_PATH = "/data/tmppilot"
@@ -77,6 +92,109 @@ class GitInstallError(Exception):
     self.detail = detail
 
 
+def clean_target(target: str) -> str:
+  """Strip whitespace, quotes and a pasted `git clone ` prefix."""
+  t = (target or "").strip().strip("\"'")
+  if t.startswith("git clone "):
+    t = t[len("git clone "):].strip()
+  return t
+
+
+def is_domain_like(text: str) -> bool:
+  """True for `host.tld...`, `localhost...` or a bare IPv4 host/path."""
+  first = text.split("/", 1)[0]
+  if not first or " " in first:
+    return False
+  return "." in first or first == "localhost" or bool(re.match(r"^\d{1,3}(\.\d{1,3}){3}$", first))
+
+
+def normalize_repo_url(text: str) -> str:
+  """Turn a URL / domain/path / git@host:path into an https clone URL."""
+  t = clean_target(text)
+  m = re.match(r"^[^@\s]+@([^:\s]+):(.+)$", t)
+  if m:  # git@github.com:owner/repo.git
+    return f"https://{m.group(1)}/{m.group(2).lstrip('/')}"
+  if "://" not in t:
+    t = "https://" + t.lstrip("/")
+  parsed = urlparse(t)
+  if parsed.scheme in ("http", "https", "ssh", "git"):
+    if parsed.scheme in ("ssh", "git"):
+      netloc = parsed.netloc.split("@")[-1].split(":")[0]
+      t = f"https://{netloc}{parsed.path}"
+    return t.rstrip("/")
+  return t
+
+
+def _host_of(url: str) -> str:
+  try:
+    return (urlparse(url).hostname or "").lower()
+  except ValueError:
+    return ""
+
+
+def _installer_url_from_path(url: str) -> str | None:
+  """Derive https://installer.comma.ai/<owner>/<repo> from a repo URL."""
+  path = urlparse(url).path.strip("/")
+  if not path:
+    return None
+  parts = [p for p in path.split("/") if p]
+  if parts and parts[-1].endswith(".git"):
+    parts[-1] = parts[-1][:-4]
+  if len(parts) >= 2:
+    return f"{INSTALLER_BASE_URL}{parts[0]}/{parts[1]}"
+  return None
+
+
+def _target_to_attempt(target: str, branch: str | None) -> list[tuple[str, str, str | None]]:
+  """Resolve a single cleaned target into ordered zero/one-hop attempts."""
+  shorthand = SHORTHAND_RE.match(target)
+  # `owner/branch` shorthand; if it ends in .git or the first segment is a
+  # domain-like host it's a repo URL/domain instead.
+  if shorthand and not target.endswith(".git") and not is_domain_like(target):
+    owner, ref = shorthand.group(1), shorthand.group(2)
+    clone_url = resolve_git_repo(owner, ref)
+    plan: list[tuple[str, str, str | None]] = []
+    if clone_url:
+      plan.append(("git", clone_url, ref))
+    plan.append(("installer", f"{INSTALLER_BASE_URL}{owner}/{ref}", None))
+    return plan
+
+  if not ("/" in target or is_domain_like(target) or target.endswith(".git")):
+    return []
+
+  url = normalize_repo_url(target)
+  host = _host_of(url)
+  if host == "installer.comma.ai":
+    # Explicit installer.comma.ai URL/domain: skip git, download the installer directly.
+    return [("installer", url, None)]
+  plan = [("git", url, branch)]
+  if host not in GH_PROXY_HOSTS and host not in KNOWN_GIT_HOSTS:
+    # custom third-party domain: it may serve an installer directly
+    plan.append(("installer", url, None))
+  fallback = _installer_url_from_path(url)
+  if fallback and fallback != url and urlparse(fallback).netloc == "installer.comma.ai":
+    plan.append(("installer", fallback, None))
+  return plan
+
+
+def build_install_plan(target: str, branch: str | None = None) -> list[tuple[str, str, str | None]]:
+  """Return ordered (kind, url, branch) install attempts for a user target.
+
+  kind is "git" (install_from_git) or "installer" (download_installer, the
+  upstream installer.comma.ai ELF flow). Returns an empty list only for
+  unusable input.
+  """
+  t = clean_target(target)
+  if not t:
+    return []
+  # Already an explicit installer.comma.ai URL/domain? Keep the user's URL.
+  plan: list[tuple[str, str, str | None]] = []
+  for attempt in _target_to_attempt(t, branch):
+    if attempt not in plan:
+      plan.append(attempt)
+  return plan
+
+
 def resolve_git_repo(owner: str, branch: str, repo_names: tuple[str, ...] = GIT_REPO_NAMES) -> str | None:
   """Return a clone URL where owner/<one of repo_names>@branch exists, or None.
 
@@ -85,8 +203,8 @@ def resolve_git_repo(owner: str, branch: str, repo_names: tuple[str, ...] = GIT_
   via gh-proxy).
   """
   # git ls-remote over HTTPS fails certificate validation on an RTC-less
-  # device (clock at 1970), which silently made EVERY probe fail and the
-  # wizard fall back to installer.comma.ai. Sync the clock first.
+  # device (clock at 1970), which silently made EVERY probe fail. Sync the
+  # clock first.
   sync_clock()
 
   candidates: list[str] = []
@@ -94,7 +212,7 @@ def resolve_git_repo(owner: str, branch: str, repo_names: tuple[str, ...] = GIT_
     for name in repo_names:
       url = f"{host}/{owner}/{name}.git"
       candidates.append(url)
-      if host in GH_PROXY_HOSTS:
+      if _host_of(url) in GH_PROXY_HOSTS:
         candidates.append(GH_PROXY_PREFIX + url)
 
   def probe(url: str) -> bool:
@@ -147,7 +265,18 @@ def _stream_progress(cmd: list[str], on_progress=None) -> None:
           on_progress(int(m.group(1)))
   returncode = proc.wait()
   if returncode != 0:
-    raise GitInstallError("git_failed", f"exit {returncode}: {' '.join(cmd[:4])} ...")
+    raise GitInstallError("git_failed", f"exit {returncode}: {' '.join(cmd[-4:])}")
+
+
+def _clone_cmd(clone_url: str, branch: str | None, use_proxy: bool) -> list[str]:
+  cmd = ["git"]
+  if use_proxy:
+    cmd += ["-c", f"url.{GH_PROXY_PREFIX}https://github.com/.insteadOf=https://github.com/"]
+  cmd += ["clone", "--progress", clone_url, "--depth=1"]
+  if branch:
+    cmd += ["-b", branch]
+  cmd.append(TMP_PATH)
+  return cmd
 
 
 def install_from_git(clone_url: str, branch: str | None = None, on_status=None, on_progress=None) -> None:
@@ -163,14 +292,24 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
   if on_progress is not None:
     on_progress(0)
   shutil.rmtree(TMP_PATH, ignore_errors=True)
-  cmd = ["git", "clone", "--progress", clone_url, "--depth=1"]
-  if branch:
-    cmd += ["-b", branch]
-  cmd.append(TMP_PATH)
+  github = _host_of(clone_url) in GH_PROXY_HOSTS
   try:
-    _stream_progress(cmd, on_progress)
+    _stream_progress(_clone_cmd(clone_url, branch, use_proxy=False), on_progress)
   except GitInstallError as e:
-    raise GitInstallError("clone_failed", e.detail) from e
+    if not github:
+      raise GitInstallError("clone_failed", e.detail) from e
+    # GitHub direct failed: retry through gh-proxy and persist the rewrite
+    # for submodules inside the repo.
+    if on_status is not None:
+      on_status("proxy")
+    shutil.rmtree(TMP_PATH, ignore_errors=True)
+    try:
+      _stream_progress(_clone_cmd(clone_url, branch, use_proxy=True), on_progress)
+    except GitInstallError as e2:
+      raise GitInstallError("clone_failed", e2.detail) from e2
+    subprocess.run(["git", "-C", TMP_PATH, "config",
+                    f"url.{GH_PROXY_PREFIX}https://github.com/.insteadOf", "https://github.com/"],
+                   capture_output=True)
 
   if os.path.isfile(os.path.join(TMP_PATH, ".gitmodules")):
     if on_status is not None:
@@ -229,6 +368,88 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
     raise GitInstallError("install_failed", str(e)) from e
 
   write_continue_sh()
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self, req, fp, code, msg, headers, newurl):
+    return None
+
+
+def _proxied_url(url: str) -> str:
+  host = _host_of(url)
+  if host in ("raw.githubusercontent.com", "objects.githubusercontent.com",
+              "codeload.github.com", "gist.githubusercontent.com"):
+    return GH_PROXY_PREFIX + url
+  return url
+
+
+def download_installer(url: str, dest_path: str, headers: dict | None = None,
+                       on_progress=None, timeout: float = 30.0) -> None:
+  """Download an AGNOS installer ELF (upstream installer.comma.ai flow).
+
+  Follows redirects manually so GitHub asset redirects go through gh-proxy;
+  verifies the ELF magic before atomically replacing dest_path.
+  Raises GitInstallError("download_failed" | "not_elf", detail).
+  """
+  sync_clock()
+  headers = dict(headers or {})
+  opener = urllib.request.build_opener(_NoRedirect)
+  current = url
+  tmp_path = dest_path + ".part"
+  try:
+    for _ in range(10):
+      req = urllib.request.Request(_proxied_url(current), headers=headers)
+      try:
+        response = opener.open(req, timeout=timeout)
+        break
+      except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308):
+          location = e.headers.get("Location")
+          if not location:
+            raise
+          current = urljoin(current, location)
+          continue
+        if e.code == 409:
+          try:
+            detail = e.read().decode("utf-8", "replace").strip()
+          except Exception:
+            detail = ""
+          raise GitInstallError("download_failed", detail or "HTTP 409") from e
+        raise GitInstallError("download_failed", f"HTTP {e.code}") from e
+    else:
+      raise GitInstallError("download_failed", "too many redirects")
+
+    with response, open(tmp_path, "wb") as f:
+      total = int(response.headers.get("content-length", 0) or 0)
+      downloaded = 0
+      while True:
+        chunk = response.read(65536)
+        if not chunk:
+          break
+        f.write(chunk)
+        downloaded += len(chunk)
+        if total and on_progress is not None:
+          on_progress(min(100, int(downloaded * 100 / total)))
+      f.flush()
+      os.fsync(f.fileno())
+    with open(tmp_path, "rb") as f:
+      if f.read(4) != b"\x7fELF":
+        raise GitInstallError("not_elf", "")
+    os.replace(tmp_path, dest_path)
+    if on_progress is not None:
+      on_progress(100)
+  except GitInstallError:
+    try:
+      os.unlink(tmp_path)
+    except OSError:
+      pass
+    raise
+  except Exception as e:
+    try:
+      os.unlink(tmp_path)
+    except OSError:
+      pass
+    raise GitInstallError("download_failed", str(e)[:200]) from e
 
 
 def write_continue_sh() -> None:
