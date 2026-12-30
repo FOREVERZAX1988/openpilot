@@ -107,7 +107,7 @@ def draw_background(rect: rl.Rectangle):
 
 
 def draw_card(rect: rl.Rectangle, radius: float = 0.06, fill: rl.Color = CARD,
-              border: rl.Color = BORDER, border_width: float = 2.0, glow: rl.Color | None = None):
+              border: rl.Color = BORDER, border_width: float = 2.0, glow: rl.Color = None):
   if glow is not None:
     rl.draw_rectangle_rounded(rl.Rectangle(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12),
                               radius, 12, glow)
@@ -117,7 +117,7 @@ def draw_card(rect: rl.Rectangle, radius: float = 0.06, fill: rl.Color = CARD,
 
 
 def draw_pill(rect: rl.Rectangle, text: str, size: int, bg: rl.Color, fg: rl.Color,
-              border: rl.Color | None = None, weight=FontWeight.MEDIUM, pad: int = 28):
+              border: rl.Color = None, weight=FontWeight.MEDIUM, pad: int = 28):
   rl.draw_rectangle_rounded(rect, 1.0, 12, bg)
   if border is not None:
     rl.draw_rectangle_rounded_lines_ex(rect, 1.0, 12, 2.0, border)

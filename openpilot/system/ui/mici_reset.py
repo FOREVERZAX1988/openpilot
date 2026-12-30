@@ -107,7 +107,7 @@ def draw_card(rect: rl.Rectangle, radius: float = 0.14, fill: rl.Color = CARD,
 
 
 def draw_pill(rect: rl.Rectangle, text: str, size: int, bg: rl.Color, fg: rl.Color,
-              border: rl.Color | None = None, weight=FontWeight.MEDIUM, pad: int = 10):
+              border: rl.Color = None, weight=FontWeight.MEDIUM, pad: int = 10):
   rl.draw_rectangle_rounded(rect, 1.0, 10, bg)
   if border is not None:
     rl.draw_rectangle_rounded_lines_ex(rect, 1.0, 10, 1.5, border)
