@@ -13,8 +13,8 @@ state on every device. One endpoint now serves both, and it reads the same
 daemon writes, so the phone and the on-device screen can never disagree.
 
 HTTP can configure mappings; it cannot fire them. Pairing and scanning are confined to a
-stationary, disengaged device (`guard`), and every D-Bus or systemctl call is wrapped so
-a missing bluez answers with JSON instead of a 500 traceback.
+stationary, disengaged device (`guard`), and every D-Bus or runit (`sv`) call is wrapped
+so a missing bluez answers with JSON instead of a 500 traceback.
 """
 import asyncio
 import json
@@ -65,8 +65,10 @@ async def _command(argv, limit_sec: float = 20.0):
   return (out or b"").decode("utf-8", "replace").strip()
 
 
-async def _systemctl(action: str) -> None:
-  await _command(["sudo", "-n", "systemctl", action, "bluetooth"])
+async def _service(start: bool) -> None:
+  # AGNOS 21 runs runit: bluetoothd is the always-on `bluetooth` service in
+  # services.sh (the radio itself is the `bluetooth-radio` helper service).
+  await _command(["sudo", "-n", "sv", "up" if start else "down", "bluetooth"])
 
 
 def _has_bluez() -> bool:
@@ -87,8 +89,9 @@ def _hardware_present() -> dict:
 
 async def _service_running() -> bool:
   try:
-    await _command(["systemctl", "is-active", "bluetooth"], limit_sec=5.0)
-    return True
+    # sv status exits 0 once the command reaches runsv, so judge the state prefix
+    out = await _command(["sudo", "-n", "sv", "status", "bluetooth"], limit_sec=5.0)
+    return out.startswith("run:")
   except ValueError:
     return False
   except FileNotFoundError:
@@ -198,7 +201,7 @@ async def api_mutate(request: web.Request) -> web.Response:
       elif operation == "service":
         if not isinstance(body.get("start"), bool):
           raise ValueError("start must be boolean")
-        await _systemctl("start" if body["start"] else "stop")
+        await _service(body["start"])
       elif operation == "radio":
         if not isinstance(body.get("enabled"), bool):
           raise ValueError("enabled must be boolean")

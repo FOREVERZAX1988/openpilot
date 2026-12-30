@@ -4,9 +4,9 @@ BlueZ D-Bus client and pairing agent.
 Ported from StarPilot's `starpilot/system/bluetooth/bluez.py` with only the agent
 D-Bus path renamed. Behaviour is unchanged.
 
-NOTE (AGNOS): this module talks to org.bluez over the system D-Bus and depends on
-the `jeepney` package, neither of which ships on AGNOS. See the registration
-comment in system/manager/process_config.py for the feasibility notes.
+NOTE (AGNOS 21): this module talks to org.bluez over the system D-Bus; the image
+ships bluez, dbus and jeepney (runit services `dbus`/`bluetooth` in
+services.sh). See the registration comment in system/manager/process_config.py.
 """
 import threading
 import time

@@ -120,7 +120,7 @@ class BluetoothManager:
 
   def set_enabled(self, enabled: bool):
     # upstream's AGNOS attaches the adapter when BluetoothEnabled flips. The fork's AGNOS brings its radio up
-    # through carrot-bluetooth-radio.service and shares the adapter, so the param is left alone there.
+    # through the runit service bluetooth-radio (AgnosRadio) and shares the adapter, so the param is left alone there.
     if not self._shared_radio and enabled and not self._params.get_bool("BluetoothEnabled"):
       self._params.put_bool("BluetoothEnabled", True)
     self._enabled = enabled
@@ -603,7 +603,7 @@ def main():
   # selfdrived blocks engagement while a process that should run is dead, and the manager never restarts it:
   # only a signal ends this loop
   exiting = threading.Event()
-  # on the fork's AGNOS the adapter belongs to the image (carrot-bluetooth-radio) and is shared
+  # on the fork's AGNOS the adapter belongs to the image (runit bluetooth-radio) and is shared
   radio = AgnosRadio()
   daemon = Daemon(Params(), ConnectPhoneWindow(), shared_radio=radio.available, radio=radio)
 

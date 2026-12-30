@@ -8,8 +8,9 @@ is unchanged.
 Serves a line-delimited JSON command protocol on the unix socket
 (/tmp/sunnypilot-bluetooth.sock) and keeps paired audio/controller devices
 connected. Off by default: the process is gated on the BluetoothAudioEnabled
-param (see system/manager/process_config.py) and the AGNOS image does not ship
-bluez, so this daemon is inert on stock devices.
+param (see system/manager/process_config.py). AGNOS 21 ships bluez/D-Bus and
+runs the radio as the runit service `bluetooth-radio` (shared with the Carrot
+HID remote and the BLE phone link), so radio start/stop goes through `sv`.
 """
 import json
 import os

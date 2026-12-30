@@ -40,9 +40,11 @@ class TestAgnosRadio(OpenpilotTestCase):
 
     def runner(argv, timeout):
       calls.append(argv)
-      if argv[:3] == ["sudo", "-n", "systemctl"] and argv[-1] == "carrot-bluetooth-radio":
+      if argv == ["sudo", "-n", "sv", "up", "bluetooth-radio"]:
         hci0.parent.mkdir(parents=True, exist_ok=True)
         hci0.write_text("")
+      if argv == ["sudo", "-n", "sv", "status", "bluetooth"]:
+        return True, "run: bluetooth: (pid 100) 1s; run: log: (pid 101) 1s"
       return True, ""
 
     radio = AgnosRadio(helper=helper, enabled_flag=flag, hci0=hci0, uart=uart, btpower=btpower, runner=runner)
@@ -51,8 +53,8 @@ class TestAgnosRadio(OpenpilotTestCase):
     assert radio.ensure()
     assert radio.ready
     assert ["sudo", "-n", "touch", str(flag)] in calls
-    assert ["sudo", "-n", "systemctl", "start", "carrot-bluetooth-radio"] in calls
-    assert ["sudo", "-n", "systemctl", "start", "bluetooth"] in calls
+    assert ["sudo", "-n", "sv", "up", "bluetooth-radio"] in calls
+    assert ["sudo", "-n", "sv", "up", "bluetooth"] in calls
 
   def test_ensure_is_a_noop_when_the_radio_is_already_up(self):
     _, helper, flag, hci0, uart, btpower = self._paths()
@@ -63,8 +65,8 @@ class TestAgnosRadio(OpenpilotTestCase):
 
     def runner(argv, timeout):
       calls.append(argv)
-      return True, ""
+      return True, "run: bluetooth: (pid 100) 1s; run: log: (pid 101) 1s"
 
     radio = AgnosRadio(helper=helper, enabled_flag=flag, hci0=hci0, uart=uart, btpower=btpower, runner=runner)
     assert radio.ensure()
-    assert calls == [["systemctl", "is-active", "--quiet", "bluetooth"]]
+    assert calls == [["sudo", "-n", "sv", "status", "bluetooth"]]

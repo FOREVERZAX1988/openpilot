@@ -8,15 +8,18 @@ AGNOS radio bridge for the BLE phone-connection manager.
 
 Upstream's AGNOS attaches the Bluetooth adapter when the `BluetoothEnabled` param flips
 and detaches it when the param clears, so upstream's manager can power the adapter off on
-teardown. The AGNOS image this fork packages is different: the WCN3990 radio is brought up
-at boot by `carrot-bluetooth-radio.service` (btattach on ttyHS1 + bluetoothd + power on),
-gated on the `/data/bluetooth/ENABLED` marker, and that single adapter is shared with the
-Carrot Bluetooth HID remote feature (carrot_server `/api/bluetooth`, carrot_bluetooth
-daemon). `launch_chffrplus.sh::ensure_bluez` creates the marker and starts the units.
+teardown. The AGNOS 21 image this fork packages is different: it runs the Bluetooth stack
+as runit services from services.sh (dbus, bluetooth, bluealsa, bluetooth-radio) and the
+WCN3990 radio is attached by `bluetooth-radio` (btattach on ttyHS1, bluetoothd with
+battery plugin, power on), raised on demand with `sv up bluetooth-radio`. That single
+adapter is shared with the Carrot Bluetooth HID remote feature (carrot_server
+`/api/bluetooth`, carrot_bluetooth daemon). `/data/bluetooth/ENABLED` is openpilot's
+opt-in marker for the radio; `launch_chffrplus.sh::ensure_bluez` creates it and raises
+the services.
 
-`AgnosRadio` detects that image and can bring the image's own Bluetooth service back up if
-something stopped it (e.g. the Carrot Bluetooth panel's radio toggle stops
-`bluetooth.service`), so the BLE manager always finds the adapter it needs.
+`AgnosRadio` detects that image and can bring the image's own Bluetooth services back up
+if something stopped them (e.g. the Carrot Bluetooth panel's radio toggle stops
+`bluetooth`), so the BLE manager always finds the adapter it needs.
 """
 import subprocess
 from pathlib import Path
@@ -29,7 +32,7 @@ ENABLED_FLAG = Path("/data/bluetooth/ENABLED")
 HCI0 = Path("/sys/class/bluetooth/hci0")
 UART = Path("/dev/ttyHS1")
 BTPOWER = Path("/dev/btpower")
-START_TIMEOUT = 25.0  # seconds: one firmware download attempt plus the unit's ready probe
+START_TIMEOUT = 25.0  # seconds: one firmware download attempt
 
 
 class AgnosRadio:
@@ -59,30 +62,32 @@ class AgnosRadio:
   def ready(self) -> bool:
     return self._hci0.exists()
 
-  def _service_active(self, unit: str) -> bool:
-    ok, _ = self._run_cmd(["systemctl", "is-active", "--quiet", unit], 5.0)
-    return ok
+  def _service_active(self, name: str) -> bool:
+    # runit: `sv status` prints "run: <name>: ..." for a running service and
+    # exits 0 as long as the command reached runsv, so look at the state prefix.
+    ok, out = self._run_cmd(["sudo", "-n", "sv", "status", name], 5.0)
+    return ok and out.startswith("run:")
 
   def ensure(self) -> bool:
-    """Bring AGNOS's Bluetooth service up if needed. Idempotent; blocking, call from a worker thread."""
+    """Bring AGNOS's Bluetooth services up if needed. Idempotent; blocking, call from a worker thread."""
     if not self.available:
       return False
     if self.ready and self._service_active("bluetooth"):
       return True
 
     if not self.ready:
-      # the unit's ExecCondition tests this marker before it will btattach the radio
+      # openpilot's opt-in marker, same as launch_chffrplus.sh::ensure_bluez
       if not self._enabled_flag.exists():
-        # same as launch_chffrplus.sh::ensure_bluez: the flag wakes carrot-bluetooth-radio.service
         self._run_cmd(["sudo", "-n", "mkdir", "-p", str(self._enabled_flag.parent)], 5.0)
         self._run_cmd(["sudo", "-n", "chmod", "777", str(self._enabled_flag.parent)], 5.0)
         self._run_cmd(["sudo", "-n", "touch", str(self._enabled_flag)], 5.0)
         self._run_cmd(["sudo", "-n", "chmod", "666", str(self._enabled_flag)], 5.0)
-      ok, err = self._run_cmd(["sudo", "-n", "systemctl", "start", "carrot-bluetooth-radio"], START_TIMEOUT)
+      # raise the runit service: bluetooth-radio attaches the WCN3990 and powers hci0 on
+      ok, err = self._run_cmd(["sudo", "-n", "sv", "up", "bluetooth-radio"], START_TIMEOUT)
       if not ok:
-        cloudlog.warning(f"bluetooth: carrot-bluetooth-radio start failed: {err[:200]}")
+        cloudlog.warning(f"bluetooth: bluetooth-radio up failed: {err[:200]}")
 
-    ok, err = self._run_cmd(["sudo", "-n", "systemctl", "start", "bluetooth"], 10.0)
+    ok, err = self._run_cmd(["sudo", "-n", "sv", "up", "bluetooth"], 10.0)
     if not ok:
-      cloudlog.warning(f"bluetooth: bluetooth.service start failed: {err[:200]}")
+      cloudlog.warning(f"bluetooth: bluetooth service up failed: {err[:200]}")
     return self.ready and self._service_active("bluetooth")

@@ -3,7 +3,7 @@
 Ported from CarrotPilot (cp). Requires jeepney for D-Bus async support.
 
 D-Bus bus: SYSTEM (not session). Requires write access to /data/bluetooth/ENABLED
-and bluetooth service control (systemctl start/stop bluetooth). Typically accessed
+and bluetooth service control (runit: `sv up/down bluetooth`). Typically accessed
 via sudo in the HTTP API layer.
 """
 import asyncio
