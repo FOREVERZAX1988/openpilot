@@ -616,6 +616,19 @@ class GuiApplication(GuiApplicationExt):
       # keep the setup lines, forward only warnings and errors from here on
       rl.set_trace_log_level(rl.TraceLogLevel.LOG_WARNING)
 
+      # raylib55's COMMA backend ignores InitPlatform()'s return value: when
+      # DRM/EGL init fails (stale /tmp/drmfd.sock, missing touch, wrong EGL
+      # vendor), the GL function pointers stay NULL while is_window_ready() is
+      # False. Continuing into _load_fonts() then dereferences NULL and
+      # SIGSEGVs. Fail fast so manager restarts us once magic/touch are ready.
+      if not rl.is_window_ready() or rl.get_screen_width() <= 0 or rl.get_screen_height() <= 0:
+        cloudlog.error(
+          f"gui_app: raylib window not ready after init_window: "
+          f"ready={rl.is_window_ready()} size={rl.get_screen_width()}x{rl.get_screen_height()}; "
+          "aborting before _load_fonts"
+        )
+        raise RuntimeError("raylib window initialization failed")
+
       # Watch the software-rasterizer context for out-of-band teardown (see
       # _RLSWSentinel): this is the only reliable dead-renderer signal on the
       # COMMA backend, where window_should_close() is hardcoded to False.
@@ -1384,6 +1397,8 @@ class GuiApplication(GuiApplicationExt):
         cloudlog.info(f"raylib: {text_str}")
       elif log_level == rl.TraceLogLevel.LOG_DEBUG:
         cloudlog.debug(f"raylib: {text_str}")
+      elif log_level == rl.TraceLogLevel.LOG_FATAL:
+        cloudlog.error(f"raylib: FATAL: {text_str}")
       else:
         cloudlog.error(f"raylib: Unknown level {log_level}: {text_str}")
 

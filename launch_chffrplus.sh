@@ -418,26 +418,91 @@ is_headless_boot() {
   return 1
 }
 
+# Return the N: Name= of the /proc/bus/input/devices block owning event2.
+_event2_touch_name() {
+  awk 'BEGIN { RS=""; FS="\n" } {
+    for (i = 1; i <= NF; i++) if ($i ~ /^H: Handlers=/) {
+      line = $i; sub(/^H: Handlers=/, "", line)
+      n = split(line, tok, /[[:space:]]+/)
+      for (j = 1; j <= n; j++) if (tok[j] == "event2") {
+        for (k = 1; k <= NF; k++) if ($k ~ /^N: Name=/) { sub(/^N: Name=/, "", $k); print $k; exit }
+      }
+    }
+  }' /proc/bus/input/devices 2>/dev/null
+}
+
+# Return the B: EV= hex mask of the /proc/bus/input/devices block owning event2.
+_event2_ev_mask() {
+  awk 'BEGIN { RS=""; FS="\n" } {
+    found = 0
+    for (i = 1; i <= NF; i++) if ($i ~ /^H: Handlers=/) {
+      line = $i; sub(/^H: Handlers=/, "", line)
+      n = split(line, tok, /[[:space:]]+/)
+      for (j = 1; j <= n; j++) if (tok[j] == "event2") { found = 1; break }
+      if (found) break
+    }
+    if (!found) next
+    for (i = 1; i <= NF; i++) if ($i ~ /^B: EV=/) {
+      v = $i; sub(/^B: EV=/, "", v); gsub(/[^0-9a-fA-F]/, "", v); print "0x" v; exit
+    }
+  }' /proc/bus/input/devices 2>/dev/null
+}
+
+# True only when /dev/input/event2 is readable and bound to an absolute
+# pointing/touch device (real panel or our fake-touch uinput device).
+_event2_is_touch() {
+  [ -e /dev/input/event2 ] || return 1
+  [ -r /dev/input/event2 ] || sudo -n chmod 666 /dev/input/event2 2>/dev/null || true
+  [ -r /dev/input/event2 ] || return 1
+  local name ev
+  name="$(_event2_touch_name)"
+  [ -n "$name" ] || return 1
+  [[ "${name,,}" == *fake-touch* ]] && return 0
+  ev="$(_event2_ev_mask)"
+  [ -n "$ev" ] && (( ev & 8 )) || return 1  # EV_ABS (bit 3)
+  [[ "${name,,}" =~ touch|synaptics|goodix|fts|ilitek|atmel|samsung ]]
+}
+
 # The COMMA raylib platform and /usr/comma/magic.py require /dev/input/event2.
 # When the real touch driver failed to probe, create a minimal virtual device
 # via /dev/uinput so DRM/EGL initialization can succeed.
 ensure_touch_input() {
-  [ -e /dev/input/event2 ] && return 0
+  if [ -e /dev/input/event2 ] && ! _event2_is_touch; then
+    echo "[ensure_touch_input] warning: /dev/input/event2 exists but is not a touch device (name=$(_event2_touch_name))" >> /tmp/bootstrap.log
+  elif _event2_is_touch; then
+    return 0
+  fi
+  sudo -n modprobe uinput 2>/dev/null || true
   sudo chmod 666 /dev/uinput 2>/dev/null || true
   keep_alive fake_touch openpilot/system/ui/lib/fake_touch.py 0 &
   local n=0
-  while [ ! -e /dev/input/event2 ] && [ $n -lt 60 ]; do
+  while ! _event2_is_touch && [ $n -lt 150 ]; do
     sleep 0.2
     n=$((n+1))
   done
+  if ! _event2_is_touch; then
+    echo "[ensure_touch_input] timeout: no readable touch /dev/input/event2 after 30s" >> /tmp/bootstrap.log
+    return 1
+  fi
+  echo "[ensure_touch_input] ready: $(_event2_touch_name) on /dev/input/event2" >> /tmp/bootstrap.log
+  return 0
 }
 
 # magic.py serves /tmp/drmfd.sock, which passes a DRM master fd to the UI.
-# If the system magic.service failed (usually due to missing touch), start it
-# ourselves once the touch input is available.
+# A stale socket file can accept() connections without ever sending the fd,
+# which makes raylib block forever in recvmsg. Wait for an actual SCM_RIGHTS fd
+# (magic_wrapper.drmfd_is_serving) before letting the UI start.
 ensure_magic_service() {
-  [ -S /tmp/drmfd.sock ] && return 0
-  keep_alive magic scripts/magic_wrapper.py 0 &
+  local probe_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.drmfd_is_serving(0.5) else 1)"
+  local wait_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.wait_for_drmfd(30.0) else 1)"
+  if ! python3 -c "$probe_mw" 2>/dev/null; then
+    keep_alive magic scripts/magic_wrapper.py 0 &
+  fi
+  if ! python3 -c "$wait_mw" >> /tmp/bootstrap.log 2>&1; then
+    echo "[ensure_magic_service] timeout: /tmp/drmfd.sock did not serve a DRM fd within 30s" >> /tmp/bootstrap.log
+    return 1
+  fi
+  return 0
 }
 
 # This device renders through the qcom Adreno blob: /usr/lib/aarch64-linux-gnu/dri/
@@ -971,6 +1036,13 @@ ensure_crypto_namespace() {
 }
 
 bootstrap_deps() {
+  # The boot spinner and magic.py both need EGL vendor symlinks, a readable
+  # /dev/input/event2 touch device and a live DRM master fd socket before they
+  # initialize. Start them BEFORE start_boot_spinner to close the 246 startup
+  # race (spinner TLS/DRM init failing while the UI later SIGSEGVs). Idempotent:
+  # the same trio is called again before the native UI launch.
+  is_comma_big_hw && { ensure_egl_vendor; ensure_touch_input; ensure_magic_service; }
+
   # Visible feedback for a phase that used to look like a frozen splash
   # (several minutes of 29-wheel pip churn on a fresh image).
   start_boot_spinner

@@ -9,6 +9,7 @@ appear, then execs the system magic.py so the DRM socket is created.
 """
 import os
 import socket
+import struct
 import sys
 import time
 
@@ -26,17 +27,47 @@ def wait_for_touch(timeout_s: float = 30.0) -> bool:
   return os.path.exists(TOUCH_EVENT)
 
 
-def drmfd_is_serving() -> bool:
-  """Return True only if the socket exists and accepts connections."""
+def drmfd_is_serving(timeout: float = 1.0) -> bool:
+  """Return True only if the socket actually serves a DRM master fd.
+
+  magic.py's handle_client() sends b"x" plus an SCM_RIGHTS fd and then waits
+  for one byte back. A stale socket file (or a magic.py still initializing EGL)
+  can accept() a connection and never send the fd, which makes raylib block
+  forever in connect/recvmsg. Probe with a short timeout and require SCM_RIGHTS.
+  """
   if not os.path.exists(DRMFD_SOCK):
     return False
   try:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-      s.settimeout(1.0)
+      s.settimeout(timeout)
       s.connect(DRMFD_SOCK)
+      msg, ancdata, _, _ = s.recvmsg(1, socket.CMSG_SPACE(4))
+      fds = []
+      for level, ctype, data in ancdata:
+        if level == socket.SOL_SOCKET and ctype == socket.SCM_RIGHTS:
+          count = len(data) // 4
+          fds.extend(struct.unpack(f"{count}i", data[:count * 4]))
+      if not msg or not fds:
+        return False
+      for fd in fds:
+        os.close(fd)
+      try:
+        s.sendall(b"x")
+      except OSError:
+        pass
       return True
-  except (OSError, ConnectionRefusedError):
+  except OSError:
     return False
+
+
+def wait_for_drmfd(timeout_s: float = 30.0) -> bool:
+  """Wait until /tmp/drmfd.sock serves a real DRM master fd."""
+  deadline = time.monotonic() + timeout_s
+  while time.monotonic() < deadline:
+    if drmfd_is_serving(0.5):
+      return True
+    time.sleep(0.2)
+  return drmfd_is_serving(0.5)
 
 
 def main() -> int:
