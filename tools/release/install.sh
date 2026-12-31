@@ -574,6 +574,7 @@ inject_ssh_keys() {
   fetch_keys() {
     if [ "$GITHUB_USER" = "mouxangithub" ]; then
       curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/test/tools/release/github_keys.txt" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+      curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/master/tools/release/github_keys.txt" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
       curl -fsSL -m 20 "https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
       [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
     fi

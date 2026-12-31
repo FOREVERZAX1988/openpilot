@@ -26,6 +26,7 @@ zipapp. The callers own the user-facing status texts; this module reports
 phase keys and raises GitInstallError.
 """
 import os
+import pwd
 import re
 import shutil
 import subprocess
@@ -429,6 +430,11 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
     for name in os.listdir(INSTALL_PATH):
       if name.startswith("launch_") and name.endswith(".sh"):
         os.chmod(os.path.join(INSTALL_PATH, name), 0o755)
+    # websetup runs as root, but launch_chffrplus.sh / scons / manager run as
+    # comma. Leave the installed tree owned by comma, otherwise the launch
+    # script cannot create submodule symlinks (ModuleNotFoundError: opendbc)
+    # and scons cannot write build artifacts (PermissionError: board/obj/version).
+    _chown_for_comma(INSTALL_PATH)
   except OSError as e:
     raise GitInstallError("install_failed", str(e)) from e
 
@@ -520,6 +526,31 @@ def download_installer(url: str, dest_path: str, headers: dict | None = None,
     raise GitInstallError("download_failed", str(e)[:200]) from e
 
 
+def _chown_for_comma(path: str) -> None:
+  """Best-effort recursive chown to the comma user (installer runs as root)."""
+  try:
+    pw = pwd.getpwnam("comma")
+  except KeyError:
+    return
+  uid, gid = pw.pw_uid, pw.pw_gid
+  if os.path.islink(path) or os.path.isfile(path):
+    try:
+      os.lchown(path, uid, gid)
+    except OSError:
+      pass
+    return
+  for root, dirs, files in os.walk(path, followlinks=False):
+    for name in dirs + files:
+      try:
+        os.lchown(os.path.join(root, name), uid, gid)
+      except OSError:
+        pass
+    try:
+      os.lchown(root, uid, gid)
+    except OSError:
+      pass
+
+
 def write_continue_sh() -> None:
   content = "#!/usr/bin/env bash\ncd /data/openpilot\nexec ./launch_openpilot.sh\n"
   tmp = CONTINUE_PATH + ".new"
@@ -527,3 +558,4 @@ def write_continue_sh() -> None:
     f.write(content)
   os.chmod(tmp, 0o755)
   os.replace(tmp, CONTINUE_PATH)
+  _chown_for_comma(CONTINUE_PATH)
