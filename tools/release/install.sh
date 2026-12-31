@@ -493,13 +493,22 @@ replace_install() {  # url branch
   local url="$1" branch="$2" src_commit
   write_status install "正在写入安装…" 94 "$url"
   src_commit="$(git -C "$TMP_PATH" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-  mkdir -p /data/safe_test
+  # /data/openpilot 与 /data/safe_test 可能属 root（旧门户以 root 安装过），
+  # comma 用户 rename 进 root 属主的目录会 EACCES，所以备份/替换统一走 sudo。
+  sudo mkdir -p /data/safe_test
   sudo rm -rf "$BACKUP"
   if [ -d "$INSTALL_PATH" ]; then
     echo "    旧安装备份到 $BACKUP"
-    mv "$INSTALL_PATH" "$BACKUP"
+    if ! sudo mv "$INSTALL_PATH" "$BACKUP"; then
+      echo "错误：备份旧安装失败（$INSTALL_PATH -> $BACKUP）" >&2
+      exit 1
+    fi
   fi
-  mv "$TMP_PATH" "$INSTALL_PATH"
+  if ! sudo mv "$TMP_PATH" "$INSTALL_PATH"; then
+    echo "错误：写入新安装失败（$TMP_PATH -> $INSTALL_PATH）" >&2
+    exit 1
+  fi
+  sudo chown -R comma:comma "$INSTALL_PATH" 2>/dev/null || true
   chmod +x "$INSTALL_PATH"/launch_*.sh 2>/dev/null || true
   echo "    已安装版本: ${branch:-默认分支} @ $src_commit"
   if [ -f "$INSTALL_PATH/.gitmodules" ]; then
@@ -579,7 +588,7 @@ inject_ssh_keys() {
     rm -f "$keys_tmp"
     echo "    警告：所有通道拉取公钥失败，SSH 可能无法登录；可稍后手动写入 /data/params/d/GithubSshKeys" >&2
   fi
-  echo -n "1" > /data/params/d/SshEnabled
+  echo -n "1" | sudo tee /data/params/d/SshEnabled >/dev/null 2>&1 || echo "    警告：写入 SshEnabled 失败" >&2
   cp /data/params/d/GithubSshKeys /tmp/authorized_keys 2>/dev/null || true
   sudo ssh-keygen -A -f /data >/dev/null 2>&1 || true
 }
