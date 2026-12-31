@@ -327,5 +327,70 @@ class TestSetDisplayPower(DisplayProbeTestCase):
     self.assertNotIn("if not self._awake:\n      brightness = 0", block)
 
 
+class TestTouchWakeUnavailable(DisplayProbeTestCase):
+
+  def _with_input_names(self, names: dict[str, str]):
+    normalized = {str(Path(k)): v for k, v in names.items()}
+    return (
+      mock.patch.object(hardware.glob, "glob", return_value=list(names)),
+      mock.patch("pathlib.Path.read_text", autospec=True,
+                 side_effect=lambda path, *a, **kw: normalized[str(path)]),
+    )
+
+  def test_246_clone_with_only_fake_touch(self):
+    """EA8074 bound, no fts_ts IRQ, only uinput fake-touch -> auto sleep forbidden."""
+    self.kmsg = KMSG_246
+    names = {
+      "/sys/class/input/event2/device/name": "fake-touch\n",
+      "/sys/class/input/event3/device/name": "uinput virtual touch\n",
+    }
+    p_glob, p_read = self._with_input_names(names)
+    with p_glob, p_read:
+      self.assertFalse(hardware._has_real_panel_touch())
+      self.assertTrue(hardware.HardwareComma().touch_wake_unavailable())
+
+  def test_clone_with_real_samsung_touchscreen(self):
+    self.kmsg = KMSG_246
+    names = {
+      "/sys/class/input/event2/device/name": "fake-touch\n",
+      "/sys/class/input/event3/device/name": "samsung_i2c_touchpanel\n",
+    }
+    p_glob, p_read = self._with_input_names(names)
+    with p_glob, p_read:
+      self.assertTrue(hardware._has_real_panel_touch())
+      self.assertFalse(hardware.HardwareComma().touch_wake_unavailable())
+
+  def test_clone_with_fts_ts_irq(self):
+    self.kmsg = KMSG_246
+    self.interrupts = INTERRUPTS_246 + " 1080:   50   50    0    0   samsung_i2c_touchpanel  1 Edge fts_ts\n"
+    p_glob, p_read = self._with_input_names({})
+    with p_glob, p_read:
+      self.assertTrue(hardware._has_real_panel_touch())
+      self.assertFalse(hardware.HardwareComma().touch_wake_unavailable())
+
+  def test_ordinary_c3_without_ea8074_bind(self):
+    self.kmsg = "[    1.000000] msm-dsi-display: normal panel\n"
+    p_glob, p_read = self._with_input_names({"/sys/class/input/event2/device/name": "fake-touch\n"})
+    with p_glob, p_read:
+      self.assertFalse(hardware.HardwareComma().touch_wake_unavailable())
+
+  def test_true_headless_without_ea8074_bind(self):
+    self.kmsg = "[    1.000000] msm-dsi-display: display panel not bound\n"
+    p_glob, p_read = self._with_input_names({})
+    with p_glob, p_read:
+      self.assertFalse(hardware.HardwareComma().touch_wake_unavailable())
+
+  def test_ui_state_wakes_and_resets_timeout_before_idle_check(self):
+    ui_state_path = Path(__file__).parents[4] / "selfdrive/ui/ui_state.py"
+    source = ui_state_path.read_text()
+    start = source.index("def _update_wakefulness")
+    end = source.index("\n  def ", start + 1)
+    block = source[start:end]
+    self.assertIn("touch_wake_unavailable", block)
+    self.assertIn("_reset_interactive_timeout()", block)
+    self.assertIn("_set_awake(True)", block)
+    self.assertLess(block.index("touch_wake_unavailable"), block.index("interaction_timeout ="))
+
+
 if __name__ == "__main__":
   unittest.main()

@@ -107,6 +107,35 @@ def _has_panel_touch() -> bool:
   return Path("/dev/input/by-path/platform-894000.i2c-event").exists()
 
 
+_REAL_TOUCH_NAME_MARKERS = ("touch", "fts_ts", "synaptics", "goodix", "samsung")
+_FAKE_TOUCH_NAME_MARKERS = ("uinput", "fake-touch", "fake_touch", "virtual")
+
+
+def _has_real_panel_touch() -> bool:
+  """True only for a physical touch controller (never uinput fake-touch).
+
+  Compatible with _has_panel_touch(): honors the fts_ts IRQ and the platform
+  i2c by-path node, and additionally scans sysfs input device names for
+  touch/fts_ts/synaptics/goodix/samsung controllers, excluding uinput devices
+  such as 246's /dev/input/event2 fake-touch shell (which has no event source).
+  """
+  if _has_panel_touch():
+    return True
+  for name_path in glob.glob("/sys/class/input/event*/device/name"):
+    try:
+      resolved = str(Path(name_path).resolve())
+      if "uinput" in resolved or "/virtual/" in resolved:
+        continue
+      name = Path(name_path).read_text(errors="replace").strip().lower()
+    except OSError:
+      continue
+    if any(bad in name for bad in _FAKE_TOUCH_NAME_MARKERS):
+      continue
+    if any(marker in name for marker in _REAL_TOUCH_NAME_MARKERS):
+      return True
+  return False
+
+
 _KMSG_MAX_BYTES = 1024 * 1024
 _TE_IRQ_FAILURE_MARKERS = (
   "unable to register for te irq",
@@ -608,6 +637,17 @@ class HardwareComma(HardwareBase):
     except Exception:
       pass
     return probe_builtin_display()
+
+  def touch_wake_unavailable(self) -> bool:
+    """True for EA8074 CMD clones whose physical touch IC is not bound.
+
+    On 246 the Samsung EA8074 CMD panel is live, but samsung_i2c_touchpanel
+    2-0017 fails to bind (I2C -107) and /dev/input/event2 is only a uinput
+    fake-touch shell with no input source. UI wakefulness only resumes from
+    real touch/mouse events, so allowing interactive auto-sleep would make the
+    screen permanently un-wakeable by touch. Such units must stay awake.
+    """
+    return _samsung_clone_panel_bound() and not _has_real_panel_touch()
 
   def sleep_brightness_floor(self) -> int:
     """Minimum sleep backlight percentage (0 = allow true dark / powerdown).
