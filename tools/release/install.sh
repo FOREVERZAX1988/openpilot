@@ -582,8 +582,16 @@ inject_ssh_keys() {
     return 1
   }
   if fetch_keys && grep -qE '^(ssh-|ecdsa-|sk-)' "$keys_tmp"; then
-    mv "$keys_tmp" /data/params/d/GithubSshKeys
-    echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' /data/params/d/GithubSshKeys) 把，来源 $GITHUB_USER）"
+    local keys_dst=/data/params/d/GithubSshKeys
+    # 合并而不是覆盖：保留设备上原有的公钥，只追加新拉到的，避免把正在用的登录钥匙挤掉
+    if [ -s "$keys_dst" ]; then
+      while IFS= read -r old_key; do
+        [ -n "$old_key" ] || continue
+        grep -qxF "$old_key" "$keys_tmp" || printf '%s\n' "$old_key" >> "$keys_tmp"
+      done < "$keys_dst"
+    fi
+    mv "$keys_tmp" "$keys_dst"
+    echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' "$keys_dst") 把，来源 $GITHUB_USER，已保留原有公钥）"
   else
     rm -f "$keys_tmp"
     echo "    警告：所有通道拉取公钥失败，SSH 可能无法登录；可稍后手动写入 /data/params/d/GithubSshKeys" >&2
