@@ -298,11 +298,9 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
 
-  # upstream [TICI] Restore comma three support: warn on NVMe-less C3
-  if COMMA_HARDWARE and HARDWARE.get_device_type() == "tici" and not os.path.isfile("/persist/comma/living-in-the-moment"):
-    # fork mounts the NVMe at /data/media/0/realdata; also accept upstream's /data/media mount
-    nvme_mounted = any(os.path.ismount(p) for p in ("/data/media", "/data/media/0/realdata"))
-    set_offroad_alert_if_changed("Offroad_StorageMissing", not nvme_mounted)
+  # zoompilot: the NVMe mount alert is intentionally suppressed on this fork;
+  # clear any stale alert left by older builds instead of raising it again.
+  set_offroad_alert_if_changed("Offroad_StorageMissing", False)
 
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)
