@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -326,7 +327,12 @@ def main() -> int:
   try:
     os.chmod(event_path, 0o666)
   except OSError as e:
-    logging.warning("fake_touch: chmod 666 %s failed: %s", event_path, e)
+    # uinput creates /dev/input/eventN as root:input 0660; comma cannot chmod
+    # it directly, but the wake proxy needs O_WRONLY to inject events.
+    try:
+      subprocess.run(["sudo", "-n", "chmod", "666", event_path], check=False, capture_output=True, timeout=3)
+    except (OSError, subprocess.SubprocessError) as se:
+      logging.warning("fake_touch: chmod 666 %s failed: %s / sudo: %s", event_path, e, se)
 
   logging.info("fake_touch: created %s", event_path)
   try:

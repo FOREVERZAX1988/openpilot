@@ -452,7 +452,9 @@ _event2_ev_mask() {
 # pointing/touch device (real panel or our fake-touch uinput device).
 _event2_is_touch() {
   [ -e /dev/input/event2 ] || return 1
-  [ -r /dev/input/event2 ] || sudo -n chmod 666 /dev/input/event2 2>/dev/null || true
+  # uinput creates the node root:input 0660; chmod 666 unconditionally so the
+  # comma-owned fake_touch wake proxy can open it O_WRONLY and inject events.
+  sudo -n chmod 666 /dev/input/event2 2>/dev/null || true
   [ -r /dev/input/event2 ] || return 1
   local name ev
   name="$(_event2_touch_name)"
