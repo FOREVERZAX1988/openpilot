@@ -1,3 +1,23 @@
+zoompilot v2026.12.30
+=====================
+* Synced with sunnypilot of 2026-12-30; updating installs a new AGNOS, so it takes longer.
+* New
+  * Bluetooth: connect your phone with the sunnylink app (on by default, turn it off in Bluetooth settings).
+  * comma three works again (sunnypilot). Mazdas on it are vision only, with no radar AEB. I haven't tested one, so tell me how it goes.
+  * jetlink: works with the new Windows app (experimental), and model downloads resume after the network drops.
+  * Driving personality is now in Cruise settings.
+  * New logo on the boot and home screens.
+* Mazda
+  * i-stop: pulls away by itself after the engine stops at a light.
+  * Installing or updating EPS firmware V6 turns on Steer by Angle.
+  * No more "Cruise Is Off" alert when you turn cruise off with the main button.
+  * "Calibrating Radar" only shows on drives that calibrate.
+* Fixed
+  * Updating only switches Mazdas to Smoked Cheddar; other cars keep the model you picked.
+  * Lane Center Assist: less jitter in curves.
+  * "Big Model Active" and speed limit alerts chime once, not again after another alert.
+  * Acura RDX 2021: more cars recognized.
+
 zoompilot 1.0
 =============
 * openpilot 1.0 for Mazda
@@ -11,7 +31,7 @@ zoompilot 1.0
   * EPS firmware V6 (optional, experimental): make your Mazda steer like a Tesla with angle steering and increased torque (up to 39% more).
   * V6 is for any Mazda with the CX-5 2022+ EPS. Flash it in Developer settings, and restore stock before you uninstall or switch forks.
 * All cars
-  * New driving model: Smoked Cheddar. You can pick another after.
+  * New default driving model: Smoked Cheddar. Updating switches Mazdas to it once; other cars keep the model you picked.
   * New Cloud menu: send me a drive's logs when you need help (they include your VIN and where you drove). sunnylink is here now.
   * New Vehicle page: live tire pressures, temperatures and more.
   * Steadier stops.

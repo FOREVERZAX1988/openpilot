@@ -14,9 +14,11 @@ from openpilot.selfdrive.ui.mici.layouts.settings import settings as OP
 from openpilot.selfdrive.ui.mici.layouts.settings.settings import SettingsBigButton
 from openpilot.selfdrive.ui.mici.widgets.button import BigCircleButton
 from openpilot.selfdrive.ui.mici.widgets.dialog import BigConfirmationDialog, BigDialog
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.cloud import CloudLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.cruise import CruiseLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.developer import DeveloperLayoutMiciSP
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.display import DisplayLayoutMici
+from openpilot.selfdrive.ui.sunnypilot.mici.layouts.driving import DrivingLayoutMiciSP
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.models import ModelsLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.bluetooth import BluetoothLayoutMici as PhoneBluetoothLayoutMici
 from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.navigation import NavigationLayoutMici
@@ -34,10 +36,11 @@ from openpilot.selfdrive.ui.sunnypilot.ui_state import set_always_offroad
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
 
-# the alpha switch moves to Cruise > alpha longitudinal. Swapped before the base layout builds it, so
-# the upstream panel is never constructed and its ui_state callbacks (a full params pass each) never
-# register.
+# the alpha switch and driving personality move to Cruise. Swapped before the base layout builds it, so
+# the upstream panels are never constructed and their ui_state callbacks (a full params pass each) never
+# register a second time.
 OP.DeveloperLayoutMici = DeveloperLayoutMiciSP
+OP.DrivingLayoutMici = DrivingLayoutMiciSP
 OP.SoftwareLayoutMici = SoftwareLayoutSP
 
 SP_ICON = "../../sunnypilot/selfdrive/assets/offroad"
@@ -108,11 +111,19 @@ class SettingsLayoutSP(OP.SettingsLayout):
     sunnylink_panel = SunnylinkLayoutMici()
     sunnylink_btn = SunnylinkBigButton(tr("sunnylink"), "", gui_app.texture("../../sunnypilot/selfdrive/assets/icons_mici/sunnylink.png", 76, 44))
     sunnylink_btn.set_click_callback(lambda: gui_app.push_widget(sunnylink_panel))
-    sp_buttons[tr("sunnylink")] = sunnylink_btn
 
     always_offroad_desc = tr("Keeps the device offroad while the car is on, so zoompilot won't engage.\n" +
                              "Settings that need the car off can be changed.")
 
+    # upstream: firehose and sunnylink move into cloud (send a drive, sunnylink, firehose), which takes
+    # firehose's slot between software and developer. Upstream keeps no handle on that button, so it is found by
+    # its label; if a sync renames it, just stays where it is and cloud goes at the end
+    fh = next((i for i, w in enumerate(self._scroller._items) if getattr(w, "text", "") == "firehose"), None)
+    firehose_btn = self._scroller._items.pop(fh) if fh is not None else None
+    cloud_panel = CloudLayoutMici(sunnylink_btn, firehose_btn)
+    cloud_btn = SettingsBigButton(tr("cloud"), "", gui_app.texture("../../sunnypilot/selfdrive/assets/icons_mici/cloud.png", 76, 56))
+    cloud_btn.set_click_callback(open_panel(cloud_panel))
+    sp_buttons[tr("cloud")] = cloud_btn
     # onroad: enable button sits at the front (left of toggles)
     self._enable_offroad_btn_onroad = BigCircleButton(self.icon_offroad_enable, red=True, title=tr("enable always offroad"),
                                                       description=always_offroad_desc)
@@ -132,9 +143,9 @@ class SettingsLayoutSP(OP.SettingsLayout):
 
     # panel order mirrors the Big GUI sidebar (driving is mici-specific and stays
     # first); every entry must resolve to a button or the layout is incomplete
-    order = ["driving", "device", "network", "bluetooth", "sunnylink", "toggles", "software", "models", "storage",
+    order = ["driving", "device", "network", "bluetooth", "toggles", "software", "models", "storage",
              "steering", "cruise", "visuals", "display", "osm", "navigation", "carrot", "trips", "vehicle",
-             "firehose", "imu calibration", "developer"]
+             "cloud", "imu calibration", "developer"]
 
     buttons = {btn.text: btn for btn in self._scroller.items if hasattr(btn, "text")}
     buttons.update(sp_buttons)

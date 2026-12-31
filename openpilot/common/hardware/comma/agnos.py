@@ -64,6 +64,13 @@ def default_agnos_manifest_path(repo_root: str) -> str:
       return path
   return os.path.join(_COMMA_HW_DIR, "agnos.json")
 
+class Uncompressed:
+  """same API as LZMADecompressor, for images that don't get smaller with xz"""
+  needs_input, eof = True, False
+
+  def decompress(self, data: bytes, max_length: int = -1) -> bytes:
+    return data
+
 
 class StreamingDecompressor:
   def __init__(self, url: str) -> None:
@@ -71,7 +78,7 @@ class StreamingDecompressor:
 
     self.req = requests.get(url, stream=True, headers={'Accept-Encoding': 'identity'}, timeout=60)
     self.it = self.req.iter_content(chunk_size=1024 * 1024)
-    self.decompressor = lzma.LZMADecompressor(format=lzma.FORMAT_AUTO)
+    self.decompressor = lzma.LZMADecompressor(format=lzma.FORMAT_AUTO) if '.xz' in url else Uncompressed()
     self.eof = False
     self.sha256 = hashlib.sha256()
 

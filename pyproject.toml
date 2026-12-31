@@ -22,7 +22,7 @@ dependencies = [
 
   # core
   "scons",
-  "pycapnp>=2.3.0",
+  "pycapnp==2.1.0",  # 2.2 introduces a memory leak due to cyclic references
   "numpy >=2.0",
 
   # vendored native dependencies
@@ -50,6 +50,7 @@ dependencies = [
   "aiortc",  # carrot_webrtcd: WebRTC answer builder + media streams (AGNOS runtime was missing this)
   "PyAV",     # carrot_webrtcd video.py: encoded H264 packets -> WebRTC track
   "setproctitle",
+  "jeepney",
   "zstandard",  # this can go once we're on Python 3.14+
 
   # ui
@@ -97,6 +98,7 @@ submodules = [
   "rednose",
   "teleoprtc",
   "tinygrad",
+  "tinygrad[mesa] ; platform_machine == 'aarch64'",  # compiles the models for the device's GPU
 ]
 
 [project.urls]

@@ -43,13 +43,16 @@ SPEED_ASSIST = "ExperimentalModeSetSpeed"
 # The personality for each of the stock cruise's distance bars, closest first: the dash has four
 # settings and openpilot three, so the two middle ones share standard
 STOCK_GAP_PERSONALITY = (0, 1, 1, 2)
+# Alerts raised for a moment that end once another alert covers them. AlertManager keeps such an alert for its whole
+# duration and shows it again after, chime included: "Big Model Active" chimed twice on 10 of 35 starts (12-30)
+SHOWN_ONCE = frozenset({"bigModelReady/permanent", "speedLimitActive/warning", "speedLimitChanged/warning"})
 
 
 class SelfdrivedZP:
   """zoompilot's additions to selfdrived: Set Speed Assist's switch on a distance button long press
   (upstream's experimental/chill switch, which went with chill) and its alert, the wheel's "farther"
   distance button, the personality following the stock cruise's distance bars where it keeps them,
-  ICBM's activation following card and the road edge alert's sound."""
+  ICBM's activation following card, the road edge alert's sound and the alerts shown only once."""
 
   # Set Speed Assist's state after the last switch, for the alert (one selfdrived per process)
   switched_to: bool = True
@@ -84,6 +87,14 @@ class SelfdrivedZP:
     # seen this session): the dash is the one setting and the buttons step nothing here
     self.stock_gap = False
     self.gap_bars_prev = 0
+    self.alert_shown = ""
+
+  def end_covered_alert(self, AM) -> None:
+    """Run just after AlertManager.process_alerts."""
+    shown = AM.current_alert.alert_type
+    if self.alert_shown in SHOWN_ONCE and shown != self.alert_shown:
+      AM.alerts[self.alert_shown].end_frame = -1
+    self.alert_shown = shown
 
   def _read_experimental_mode(self) -> bool:
     return self.experimental_mode_available and self.params.get_bool("ExperimentalMode")

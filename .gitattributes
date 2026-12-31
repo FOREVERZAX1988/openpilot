@@ -24,7 +24,8 @@ openpilot/selfdrive/assets/fonts/OpFont-*.otf -filter -diff -merge
 docs/assets/comma-logo.png -filter -diff -merge binary
 
 # zoompilot's own binaries: plain git objects, since the fork cannot push to sunnypilot's LFS store
-openpilot/sunnypilot/selfdrive/assets/images/spinner_zoompilot_glow.png -filter binary
+openpilot/sunnypilot/selfdrive/assets/images/logo_z.png -filter binary
+openpilot/sunnypilot/selfdrive/assets/images/logo_wordmark.png -filter binary
 openpilot/sunnypilot/selfdrive/assets/images/car_top.png -filter binary
 openpilot/sunnypilot/selfdrive/assets/offroad/icon_cloud.png -filter binary
 openpilot/sunnypilot/selfdrive/assets/icons_mici/cloud.png -filter binary

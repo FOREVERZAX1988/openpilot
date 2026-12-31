@@ -108,6 +108,33 @@ class TestTiziSettingsTests(OpenpilotTestCase):
     assert not params.get_bool("MazdaStockCruise") and ui_state.has_longitudinal_control
     params.remove("OnroadCycleRequested")
 
+  @parameterized.expand([True, False], names=('has_long',))
+  def test_driving_personality_is_in_cruise(self, params, monkeypatch, has_long):
+    from opendbc.car.structs import car
+    from openpilot.cereal import custom
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise import CruiseLayout
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.toggles import TogglesLayoutSP
+    from openpilot.selfdrive.ui.ui_state import ui_state
+
+    toggles = TogglesLayoutSP()
+    toggles.show_event()   # upstream still refreshes its own row
+    assert toggles._long_personality_setting not in toggles._scroller._items
+    assert toggles._initial_cruise_speed in toggles._scroller._items
+
+    monkeypatch.setattr(ui_state, "CP", car.CarParams.new_message(openpilotLongitudinalControl=has_long))
+    monkeypatch.setattr(ui_state, "CP_SP", custom.CarParamsSP.new_message())
+    monkeypatch.setattr(ui_state, "has_longitudinal_control", has_long)
+    cruise = CruiseLayout()
+    assert cruise._scroller._items.index(cruise.personality) == len(cruise._alpha_long.items)
+    cruise._update_state()
+    assert cruise.personality.action_item.enabled == has_long
+
+  def test_steer_by_angle_leads_the_torque_settings(self, params):
+    from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+    layout = SteeringLayout()
+    items = layout._scroller._items
+    assert items.index(layout._angle_mode_toggle) == items.index(layout._torque_control_toggle) - 1
+
   def test_a_car_taken_off_the_race_keeps_its_alpha_switch(self, params, mazda_car):
     """The race trial turns the alpha switch on for the next start: the params pass must leave it."""
     from openpilot.selfdrive.ui.ui_state import ui_state

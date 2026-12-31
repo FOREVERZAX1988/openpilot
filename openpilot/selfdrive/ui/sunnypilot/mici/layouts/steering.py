@@ -133,9 +133,8 @@ class SteeringLayoutMici(NavScroller):
     self._scroller.add_widgets([
       self._mads_settings_btn, self._lane_change_btn,
       self._blinker_settings_btn,
-      self._torque_settings_btn, self._nnlc_toggle,
+      self._angle_mode, self._torque_settings_btn, self._nnlc_toggle,
       self._steer_ratio_rate, self._custom_steer_ratio,
-      self._angle_mode,
     ])
 
     self._mads_toggle = BigParamControlSP(tr("steer without cruise"), "Mads",
