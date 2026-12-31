@@ -114,3 +114,6 @@ openpilot/sunnypilot/carrot/cluster/assets/models/**/*.obj -filter -diff -merge 
 # for us and its snapshot predates our raygui-compat application.py). Plain git
 # like the other fork assets; only rebuild when system/ui source changes.
 openpilot/common/hardware/comma/updater -filter -diff -merge
+
+# Bundled offline wheels are binary zip payloads: never let git touch them.
+third_party/wheels/*.whl binary

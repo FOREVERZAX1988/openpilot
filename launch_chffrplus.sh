@@ -144,6 +144,13 @@ pip_requirement_for() {
       # carrot navigation path resampling imports shapely at module scope.
       echo "shapely>=2.0"
       ;;
+    eigen)
+      # `eigen` is the import name shipped by the comma-deps-eigen wheel
+      # (header-only C++ Eigen: SConstruct/SConscripts read eigen.INCLUDE_DIR
+      # for the Eigen include path). Missing it kills the very first SCons
+      # read: "ModuleNotFoundError: No module named 'eigen'" at SConstruct:11.
+      echo "comma-deps-eigen==3.4.0.post103"
+      ;;
     *)
       echo "$1"
       ;;
@@ -789,6 +796,18 @@ link_repos() {
 #
 # Why each one rides along - ranked by what dies without it:
 #
+#   eigen        - SConstruct:11 does `import eigen` for the Eigen include path
+#                  and both sunnypilot SConscripts (common/transformations,
+#                  selfdrive/locationd) import it too. Missing it aborts scons
+#                  before a single file compiles ("ModuleNotFoundError: No module
+#                  named 'eigen'"), so manager's build.py can never produce
+#                  /data/openpilot/prebuilt and the device is stuck on the
+#                  "openpilot failed to build" screen forever. AGNOS 21.1.7
+#                  images ship no eigen in /usr/local/venv (their uv lock
+#                  resolved rednose from PyPI instead of rednose_repo, whose
+#                  comma-deps-eigen dependency is what used to pull it in), and
+#                  / is mounted read-only so the venv cannot be repaired in
+#                  place: /data/.pydeps + this wheel is the only healing path.
 #   setproctitle - manager's process.py imports it at module scope: no manager,
 #                  no boot at all.
 #   pyzmq        - common/swaglog.py imports it at module scope; cloudlog backs
@@ -821,6 +840,7 @@ link_repos() {
 #                  to cars that may never see a mirror, so the whole runtime is
 #                  bundled rather than downloaded on first boot.
 BUNDLED_WHEELS=(
+  "eigen; assert __import__('os').path.isdir(eigen.INCLUDE_DIR)|comma-deps-eigen==3.4.0.post103"
   "setproctitle|setproctitle==1.3.8"
   "zmq|pyzmq==26.4.0"
   "jeepney|jeepney==0.9.0"
@@ -853,13 +873,13 @@ ensure_bundled_wheels() {
   local entry probe req
   local missing=()
 
-  # Fast path: verify all probes in ONE interpreter. 26 separate `python -c`
+  # Fast path: verify all probes in ONE interpreter. 27 separate `python -c`
   # startups cost ~0.3-0.5s each on the C3 (~10s every boot); a single combined
   # import costs ~3s (cv2 dominates). The cv2 probe's asserts are valid python
   # statements, so they fold into the same -c body via ';'. Only when the
   # combined probe fails do we drop to the per-package loop below, which
   # individually identifies and repairs whatever is missing - identical
-  # verification strength, one interpreter instead of 26.
+  # verification strength, one interpreter instead of 27.
   local probe_stmts=()
   for entry in "${BUNDLED_WHEELS[@]}"; do
     probe="${entry%%|*}"
@@ -879,7 +899,7 @@ ensure_bundled_wheels() {
     python_package_ok "$probe" || missing+=("$req")
   done
 
-  # One pip invocation for everything missing. 26 separate pip calls each pay
+  # One pip invocation for everything missing. 27 separate pip calls each pay
   # interpreter startup, wheel discovery and per-package pyc compilation on the
   # C3, which made a fresh boot sit on the splash for several minutes; batched
   # with --no-compile it is roughly an order of magnitude faster (pyc files are
@@ -911,7 +931,7 @@ ensure_bundled_wheels() {
 
 bootstrap_deps() {
   # Visible feedback for a phase that used to look like a frozen splash
-  # (several minutes of 26-wheel pip churn on a fresh image).
+  # (several minutes of 27-wheel pip churn on a fresh image).
   start_boot_spinner
 
   # All bundled, all offline: see BUNDLED_WHEELS above for the per-wheel
@@ -933,7 +953,9 @@ bootstrap_deps() {
   # pycapnp: cereal imports it first thing (manager.py -> cereal/__init__.py -> import capnp);
   # without this probe a git-clone install that skipped the bundled wheels crash-loops manager
   # with "No module named 'capnp'" before bootstrap_deps ever reports satisfied.
-  ensure_pip_deps numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
+  # eigen: SConstruct imports it before any compilation, so without the bundled wheel (or
+  # this mirror fallback) scons dies at SConstruct:11 and build.py never touches `prebuilt`.
+  ensure_pip_deps eigen numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
 
   stop_boot_spinner
 }
