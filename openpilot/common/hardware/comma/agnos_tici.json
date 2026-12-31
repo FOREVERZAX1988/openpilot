@@ -56,28 +56,28 @@
   },
   {
     "name": "boot",
-    "url": "https://cnb.cool/mouxancnb/agnos-builder/-/releases/download/agnos-21.1.8/boot-c3-c3clone-6d3c1c81fd8bbf1b2c91f42412fd62c7e34330b4719eacb8dadc43ff02438917.img.xz",
-    "compressed_hash": "c7b08bef4e18cbba363e3837f64ac71e4f6ef818da35e99e5b6c9b8ad384817d",
-    "compressed_size": 13542896,
-    "hash": "6d3c1c81fd8bbf1b2c91f42412fd62c7e34330b4719eacb8dadc43ff02438917",
-    "hash_raw": "6d3c1c81fd8bbf1b2c91f42412fd62c7e34330b4719eacb8dadc43ff02438917",
+    "url": "https://cnb.cool/mouxancnb/agnos-builder/-/releases/download/agnos-21.1.10/boot-c3-c3clone-1647bc5bf68f1bba7a83a866bc98dcae0d79ccbb3b718f5fa130d52834b256a9.img.xz",
+    "compressed_hash": "70e1735819bb5bbb76068bb1dad758bc9e53ed41d1d4d1d61858bfc237ccdaae",
+    "compressed_size": 13542692,
+    "hash": "1647bc5bf68f1bba7a83a866bc98dcae0d79ccbb3b718f5fa130d52834b256a9",
+    "hash_raw": "1647bc5bf68f1bba7a83a866bc98dcae0d79ccbb3b718f5fa130d52834b256a9",
     "size": 42964992,
     "sparse": false,
     "full_check": true,
     "has_ab": true,
-    "ondevice_hash": "c84b7e3a14a65f70bd6d9de55807d7db08b0d3f72d34cc96cd345e796b901101"
+    "ondevice_hash": "2e4322a9136c901b535e68e7dae54b0127c66302210c2491f4230258ddbf9254"
   },
   {
     "name": "system",
-    "url": "https://cnb.cool/mouxancnb/agnos-builder/-/releases/download/agnos-21.1.8/system-6178b3cd49b9e5ceae3efc1b2598c615efd25e135aa83ad50697dd26e5126449.img.xz",
-    "compressed_hash": "8baaa6f1cef005e1e058b91dee3c3ee87f332387041062b36084aa0ece9c848b",
-    "compressed_size": 633126784,
-    "hash": "938a5eb0e11446681220a8c6025fb66d584974f4902444571d55273d6d35ddee",
-    "hash_raw": "6178b3cd49b9e5ceae3efc1b2598c615efd25e135aa83ad50697dd26e5126449",
+    "url": "https://cnb.cool/mouxancnb/agnos-builder/-/releases/download/agnos-21.1.10/system-5589820d3ac2ae5e610ec16c4517812c4b97843bca6ee904b6328be9c87695ad.img.xz",
+    "compressed_hash": "80a7d54ef461af762b1d5acf384336d3356814b1fd7f4eb845a115633f43029f",
+    "compressed_size": 632912260,
+    "hash": "409da49e12d603157596dbdb1e9868d9fa48582e66d2f5378fd5393e3f9d9a66",
+    "hash_raw": "5589820d3ac2ae5e610ec16c4517812c4b97843bca6ee904b6328be9c87695ad",
     "size": 4718592000,
     "sparse": true,
     "full_check": false,
     "has_ab": true,
-    "ondevice_hash": "fa2aa9cc7e78fa185432bf5833fde690a290ceca30afa478596f49b8a8155afa"
+    "ondevice_hash": "769d6f84b9d5edbbef30d30140191cc7d7c01fde9ef8ee004a0a9ffd7dd44eb9"
   }
 ]
