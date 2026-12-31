@@ -478,7 +478,9 @@ class Device(DeviceSP):
       brightness = 100
 
     if not self._awake:
-      brightness = 0
+      # Samsung EA8074 CMD clones need a nonzero backlight duty to keep TSP
+      # touch-wake alive; all other platforms keep the 0% (true dark) floor.
+      brightness = getattr(HARDWARE, "sleep_brightness_floor", lambda: 0)()
 
     if brightness != self._last_brightness:
       self._brightness_target = int(brightness)

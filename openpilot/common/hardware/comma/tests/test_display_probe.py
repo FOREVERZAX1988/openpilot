@@ -1,7 +1,9 @@
 import builtins
 import os
 import subprocess
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +18,7 @@ except ImportError:
   sys.modules['fcntl'] = types.ModuleType('fcntl')
 
 from openpilot.common.hardware.comma import hardware
+from openpilot.common.swaglog import cloudlog
 
 _REAL_OPEN = builtins.open
 _REAL_EXISTS = Path.exists
@@ -32,6 +35,8 @@ def _fake_is_dir(path, *_args, **_kwargs):
   if str(path).endswith("panel0-backlight"):
     return True
   return _REAL_IS_DIR(path)
+
+
 
 KMSG_246 = "\n".join((
   "[    1.111299] msm-dsi-display:[dsi_display_bind] Successfully bind display panel 'dsi_ss_ea8074_fhd_cmd_display'",
@@ -235,6 +240,91 @@ class TestInitializeHardwareBlankGuard(DisplayProbeTestCase):
     self.assertEqual(blank_calls[0].args[0], "0")
     for call in m_write.call_args_list:
       self.assertNotIn("bl_power", call.args[-1])
+
+
+class TestSleepBrightnessFloor(DisplayProbeTestCase):
+
+  def _params_mock(self, value):
+    fake_module = types.ModuleType("openpilot.common.params")
+    fake_params = mock.Mock()
+    fake_params.get.return_value = value
+    fake_module.Params = mock.Mock(return_value=fake_params)
+    return mock.patch.dict(sys.modules, {"openpilot.common.params": fake_module})
+
+  def test_non_clone_returns_zero(self):
+    self.kmsg = "[    1.000000] msm-dsi-display: normal panel\n"
+    self.assertEqual(hardware.HardwareComma().sleep_brightness_floor(), 0)
+
+  def test_clone_default_floor_is_one_percent(self):
+    self.kmsg = KMSG_246
+    self.assertEqual(hardware.HardwareComma().sleep_brightness_floor(), 1)
+
+  def test_clone_param_override(self):
+    self.kmsg = KMSG_246
+    for raw, expected in (("2", 2), ("0", 0), ("10", 10), ("-1", 1), ("101", 1), ("abc", 1)):
+      with self.subTest(raw=raw), self._params_mock(raw):
+        self.assertEqual(hardware.HardwareComma().sleep_brightness_floor(), expected)
+
+  def test_clone_falls_back_when_params_unavailable(self):
+    self.kmsg = KMSG_246
+    with mock.patch.dict(sys.modules, {"openpilot.common.params": None}):
+      self.assertEqual(hardware.HardwareComma().sleep_brightness_floor(), 1)
+
+
+class TestSetDisplayPower(DisplayProbeTestCase):
+
+  def setUp(self):
+    super().setUp()
+    self.mock_bl_power = mock.mock_open()
+    self.mock_brightness = mock.mock_open()
+
+  def _fake_sysfs_open(self, file, *args, **kwargs):
+    s = str(file)
+    if "panel0-backlight" in s and s.endswith("bl_power"):
+      return self.mock_bl_power(file, *args, **kwargs)
+    if "panel0-backlight" in s and s.endswith("max_brightness"):
+      return mock.mock_open(read_data="1023\n")(file, *args, **kwargs)
+    if "panel0-backlight" in s and s.endswith("brightness") and "actual_brightness" not in s:
+      return self.mock_brightness(file, *args, **kwargs)
+    return self._fake_open(file, *args, **kwargs)
+
+  def _call_set_display_power(self, on):
+    hw = hardware.HardwareComma()
+    with mock.patch("builtins.open", side_effect=self._fake_sysfs_open), \
+         mock.patch.object(cloudlog, "info") as m_info:
+      hw.set_display_power(on)
+    return m_info
+
+  def test_clone_sleep_keeps_bl_power_zero_and_touch_brightness(self):
+    self.kmsg = KMSG_246
+    m_info = self._call_set_display_power(False)
+    self.mock_bl_power.return_value.write.assert_not_called()
+    # 1% of 1023 => int(10.23) = 10/1023 duty, the observed touch-alive floor.
+    self.mock_brightness.return_value.write.assert_called_once_with("10")
+    m_info.assert_called_once()
+    self.assertIn("bl_power=0", m_info.call_args.args[0])
+
+  def test_clone_wake_still_writes_bl_power_zero(self):
+    self.kmsg = KMSG_246
+    self._call_set_display_power(True)
+    self.mock_bl_power.return_value.write.assert_called_once_with("0")
+    self.mock_brightness.return_value.write.assert_not_called()
+
+  def test_ordinary_c3_sleep_unchanged(self):
+    self.kmsg = "[    1.000000] msm-dsi-display: normal panel\n"
+    m_info = self._call_set_display_power(False)
+    self.mock_bl_power.return_value.write.assert_called_once_with("4")
+    self.mock_brightness.return_value.write.assert_not_called()
+    m_info.assert_not_called()
+
+  def test_ui_state_uses_sleep_brightness_floor(self):
+    ui_state_path = Path(__file__).parents[4] / "selfdrive/ui/ui_state.py"
+    source = ui_state_path.read_text()
+    start = source.index("def _update_brightness")
+    end = source.index("\n  def ", start + 1)
+    block = source[start:end]
+    self.assertIn("sleep_brightness_floor", block)
+    self.assertNotIn("if not self._awake:\n      brightness = 0", block)
 
 
 if __name__ == "__main__":

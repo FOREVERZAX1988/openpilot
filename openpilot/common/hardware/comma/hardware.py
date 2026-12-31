@@ -609,7 +609,40 @@ class HardwareComma(HardwareBase):
       pass
     return probe_builtin_display()
 
+  def sleep_brightness_floor(self) -> int:
+    """Minimum sleep backlight percentage (0 = allow true dark / powerdown).
+
+    Some C3 clones with the Samsung EA8074 CMD panel lose touch-wake when the
+    panel powers down or backlight duty reaches 0 (measured: touch alive at
+    >=10/1023 duty, dead at 0). For those units keep a 1% floor (~10/1023),
+    optionally overridden by the device-local TspKeepAliveBrightness param.
+    """
+    if not _samsung_clone_panel_bound():
+      return 0
+    try:
+      from openpilot.common.params import Params
+      raw = Params().get("TspKeepAliveBrightness")
+    except Exception:
+      raw = None
+    if raw is not None:
+      try:
+        value = int(raw)
+        if 0 <= value <= 100:
+          return value
+      except (TypeError, ValueError):
+        pass
+    return 1
+
   def set_display_power(self, on):
+    if not on and _samsung_clone_panel_bound():
+      # Samsung EA8074 CMD clone: bl_power=4 (FB_BLANK_POWERDOWN) powers the
+      # DSI controller off and the TSP loses touch-wake until reboot. Never
+      # write bl_power=4 (keep bl_power=0); dim only to the keep-alive duty.
+      floor = self.sleep_brightness_floor()
+      self.set_screen_brightness(floor)
+      from openpilot.common.swaglog import cloudlog
+      cloudlog.info(f"EA8074 CMD clone: keeping bl_power=0, sleep brightness floor {floor}% for touch-wake")
+      return
     try:
       with open("/sys/class/backlight/panel0-backlight/bl_power", "w") as f:
         # Carrot-style: off -> bl_power=4 (FB_BLANK_POWERDOWN) powers the DSI
