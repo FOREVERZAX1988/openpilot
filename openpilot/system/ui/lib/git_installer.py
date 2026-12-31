@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -248,7 +249,41 @@ def sync_clock() -> None:
       continue
 
 
-def _stream_progress(cmd: list[str], on_progress=None) -> None:
+def _cancelled(cancel) -> bool:
+  return cancel is not None and cancel.is_set()
+
+
+def _check_cancel(cancel) -> None:
+  if _cancelled(cancel):
+    raise GitInstallError("cancelled", "")
+
+
+def discard_partial_install() -> None:
+  """Remove the staging clone left behind by an aborted / cancelled install."""
+  shutil.rmtree(TMP_PATH, ignore_errors=True)
+
+
+def _run_cancellable(cmd: list[str], cancel=None, timeout: float | None = None):
+  """subprocess.run replacement that can be interrupted through `cancel` (Event)."""
+  proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+  deadline = None if timeout is None else time.time() + timeout
+  while True:
+    try:
+      out, err = proc.communicate(timeout=0.2)
+      break
+    except subprocess.TimeoutExpired:
+      if _cancelled(cancel):
+        proc.kill()
+        proc.communicate()
+        raise GitInstallError("cancelled", "")
+      if deadline is not None and time.time() > deadline:
+        proc.kill()
+        proc.communicate()
+        raise
+  return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def _stream_progress(cmd: list[str], on_progress=None, cancel=None) -> None:
   """Run a git command, parsing its --progress output into percentages."""
   try:
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
@@ -256,6 +291,17 @@ def _stream_progress(cmd: list[str], on_progress=None) -> None:
   except FileNotFoundError as e:
     raise GitInstallError("git_missing", str(e)) from e
   assert proc.stderr is not None
+  if cancel is not None:
+    def _watch() -> None:
+      while proc.poll() is None:
+        if cancel.is_set():
+          try:
+            proc.kill()
+          except OSError:
+            pass
+          return
+        cancel.wait(0.2)
+    threading.Thread(target=_watch, daemon=True).start()
   for line in proc.stderr:
     # "Receiving objects:  34% (1234/3600)" etc. (git rewrites the line with \r)
     if on_progress is not None:
@@ -264,6 +310,8 @@ def _stream_progress(cmd: list[str], on_progress=None) -> None:
         if m:
           on_progress(int(m.group(1)))
   returncode = proc.wait()
+  if _cancelled(cancel):
+    raise GitInstallError("cancelled", "")
   if returncode != 0:
     raise GitInstallError("git_failed", f"exit {returncode}: {' '.join(cmd[-4:])}")
 
@@ -279,13 +327,19 @@ def _clone_cmd(clone_url: str, branch: str | None, use_proxy: bool) -> list[str]
   return cmd
 
 
-def install_from_git(clone_url: str, branch: str | None = None, on_status=None, on_progress=None) -> None:
+def install_from_git(clone_url: str, branch: str | None = None, on_status=None, on_progress=None,
+                     cancel=None) -> None:
   """Clone + submodules + LFS + validate + replace /data/openpilot + continue.sh.
 
   Raises GitInstallError(kind, detail) on failure. on_status receives phase
   keys ("clone" | "submodules" | "lfs" | "install"); on_progress receives 0-100.
+  `cancel` is an optional threading.Event: when set, running git children are
+  killed and GitInstallError("cancelled") is raised. The install directory is
+  never touched once cancelled (call discard_partial_install() to clean up).
   """
+  _check_cancel(cancel)
   sync_clock()
+  _check_cancel(cancel)
 
   if on_status is not None:
     on_status("clone")
@@ -294,8 +348,10 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
   shutil.rmtree(TMP_PATH, ignore_errors=True)
   github = _host_of(clone_url) in GH_PROXY_HOSTS
   try:
-    _stream_progress(_clone_cmd(clone_url, branch, use_proxy=False), on_progress)
+    _stream_progress(_clone_cmd(clone_url, branch, use_proxy=False), on_progress, cancel=cancel)
   except GitInstallError as e:
+    if e.kind == "cancelled":
+      raise
     if not github:
       raise GitInstallError("clone_failed", e.detail) from e
     # GitHub direct failed: retry through gh-proxy and persist the rewrite
@@ -304,13 +360,16 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
       on_status("proxy")
     shutil.rmtree(TMP_PATH, ignore_errors=True)
     try:
-      _stream_progress(_clone_cmd(clone_url, branch, use_proxy=True), on_progress)
+      _stream_progress(_clone_cmd(clone_url, branch, use_proxy=True), on_progress, cancel=cancel)
     except GitInstallError as e2:
+      if e2.kind == "cancelled":
+        raise
       raise GitInstallError("clone_failed", e2.detail) from e2
-    subprocess.run(["git", "-C", TMP_PATH, "config",
-                    f"url.{GH_PROXY_PREFIX}https://github.com/.insteadOf", "https://github.com/"],
-                   capture_output=True)
+    _run_cancellable(["git", "-C", TMP_PATH, "config",
+                      f"url.{GH_PROXY_PREFIX}https://github.com/.insteadOf", "https://github.com/"],
+                     cancel=cancel)
 
+  _check_cancel(cancel)
   if os.path.isfile(os.path.join(TMP_PATH, ".gitmodules")):
     if on_status is not None:
       on_status("submodules")
@@ -318,29 +377,33 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
       on_progress(0)
     try:
       _stream_progress(["git", "-C", TMP_PATH, "submodule", "update", "--init",
-                        "--progress", "--depth=1", "--recursive"], on_progress)
+                        "--progress", "--depth=1", "--recursive"], on_progress, cancel=cancel)
     except GitInstallError as e:
+      if e.kind == "cancelled":
+        raise
       raise GitInstallError("submodule_failed", e.detail) from e
 
+  _check_cancel(cancel)
   # LFS assets: fonts/models are pointer files until pulled (submodules too).
-  subprocess.run(["git", "-C", TMP_PATH, "lfs", "install", "--local"], capture_output=True)
+  _run_cancellable(["git", "-C", TMP_PATH, "lfs", "install", "--local"], cancel=cancel)
   try:
-    lfs_files = subprocess.run(["git", "-C", TMP_PATH, "lfs", "ls-files"], capture_output=True,
-                               text=True, timeout=60).stdout.strip()
+    lfs_files = _run_cancellable(["git", "-C", TMP_PATH, "lfs", "ls-files"], cancel=cancel,
+                                 timeout=60).stdout.strip()
   except Exception:
+    _check_cancel(cancel)
     lfs_files = ""
   if lfs_files:
     if on_status is not None:
       on_status("lfs")
     if on_progress is not None:
       on_progress(0)
-    result = subprocess.run(["git", "-C", TMP_PATH, "lfs", "pull"], capture_output=True,
-                            text=True, timeout=1800)
+    result = _run_cancellable(["git", "-C", TMP_PATH, "lfs", "pull"], cancel=cancel, timeout=1800)
     if result.returncode != 0:
       raise GitInstallError("lfs_failed", (result.stderr or "").strip()[-400:])
-    subprocess.run(["git", "-C", TMP_PATH, "submodule", "foreach", "--recursive",
-                    "git", "lfs", "pull"], capture_output=True, timeout=1800)
+    _run_cancellable(["git", "-C", TMP_PATH, "submodule", "foreach", "--recursive",
+                      "git", "lfs", "pull"], cancel=cancel, timeout=1800)
 
+  _check_cancel(cancel)
   # validate the tree before touching the current install
   if not os.path.isfile(os.path.join(TMP_PATH, "launch_openpilot.sh")):
     raise GitInstallError("not_openpilot", "launch_openpilot.sh missing")
@@ -351,6 +414,8 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
         if f.read(30).startswith(b"version https://git-lfs"):
           raise GitInstallError("lfs_failed", f"{probe} is still a pointer file")
 
+  # point of no return: from here the live install is replaced
+  _check_cancel(cancel)
   if on_status is not None:
     on_status("install")
   if on_progress is not None:
@@ -384,7 +449,7 @@ def _proxied_url(url: str) -> str:
 
 
 def download_installer(url: str, dest_path: str, headers: dict | None = None,
-                       on_progress=None, timeout: float = 30.0) -> None:
+                       on_progress=None, timeout: float = 30.0, cancel=None) -> None:
   """Download an AGNOS installer ELF (upstream installer.comma.ai flow).
 
   Follows redirects manually so GitHub asset redirects go through gh-proxy;
@@ -398,6 +463,7 @@ def download_installer(url: str, dest_path: str, headers: dict | None = None,
   tmp_path = dest_path + ".part"
   try:
     for _ in range(10):
+      _check_cancel(cancel)
       req = urllib.request.Request(_proxied_url(current), headers=headers)
       try:
         response = opener.open(req, timeout=timeout)
@@ -423,6 +489,8 @@ def download_installer(url: str, dest_path: str, headers: dict | None = None,
       total = int(response.headers.get("content-length", 0) or 0)
       downloaded = 0
       while True:
+        if _cancelled(cancel):
+          raise GitInstallError("cancelled", "")
         chunk = response.read(65536)
         if not chunk:
           break

@@ -12243,3 +12243,84 @@ msgstr "配对码错误次数过多"
 
 msgid "turn on bluetooth"
 msgstr "开启蓝牙"
+
+msgid "Downloading system image"
+msgstr "正在下载系统镜像"
+
+msgid "Verifying image"
+msgstr "正在校验镜像"
+
+msgid "Writing system partition"
+msgstr "正在写入系统分区"
+
+msgid "Finishing up, rebooting soon"
+msgstr "即将完成，准备重启"
+
+msgid "Verify"
+msgstr "校验"
+
+msgid "Write"
+msgstr "写入"
+
+msgid "Finish"
+msgstr "完成"
+
+msgid "System update available"
+msgstr "系统更新可用"
+
+msgid "An operating system update is required. Connect your device to Wi-Fi for the fastest update experience."
+msgstr "需要更新操作系统。连接 Wi-Fi 可获得最快的更新体验。"
+
+msgid "Download size is about 1 GB. Wi-Fi is recommended."
+msgstr "下载约 1 GB，建议连接 Wi-Fi。"
+
+msgid "Update complete"
+msgstr "更新完成"
+
+msgid "Check your network connection and try again."
+msgstr "请检查网络连接后重试。"
+
+msgid "Current version: {from} -> {to}"
+msgstr "当前版本：{from} -> {to}"
+
+msgid "Current version: {from}"
+msgstr "当前版本：{from}"
+
+msgid "Not connected"
+msgstr "未连接网络"
+
+msgid "Elapsed {time}"
+msgstr "已用 {time}"
+
+msgid "Starting automatically in {n}s"
+msgstr "{n} 秒后自动开始"
+
+msgid "Failed during: {stage}"
+msgstr "失败阶段：{stage}"
+
+msgid "Connected: {ssid}"
+msgstr "已连接：{ssid}"
+
+msgid "Downloading"
+msgstr "下载中"
+
+msgid "Verifying"
+msgstr "校验中"
+
+msgid "Writing"
+msgstr "写入中"
+
+msgid "Finishing"
+msgstr "即将重启"
+
+msgid "update complete"
+msgstr "更新完成"
+
+msgid "rebooting soon..."
+msgstr "即将重启…"
+
+msgid "check your network and retry"
+msgstr "请检查网络后重试"
+
+msgid "approx. 1 GB"
+msgstr "约 1 GB"
