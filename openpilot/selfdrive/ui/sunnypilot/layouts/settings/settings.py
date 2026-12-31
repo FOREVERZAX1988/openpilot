@@ -17,7 +17,6 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.developer import Develop
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.device import DeviceLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.display import DisplayLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.models import ModelsLayout
-from openpilot.selfdrive.ui.sunnypilot.layouts.settings.bluetooth_settings import CarrotBluetoothLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.carrot_tuning import CarrotTuningLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cloud import CloudLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.navigation import NavigationLayout
@@ -56,9 +55,6 @@ PanelType = IntEnum(
     "CARROT",
     "TRIPS",
     "VEHICLE",
-    # OP.PanelType already carries BLUETOOTH; this is the fork's Bluetooth HID remote page,
-    # kept as its own entry next to upstream's phone-connection page
-    "BLUETOOTH_REMOTE",
   ],
   start=0,
 )
@@ -133,7 +129,6 @@ class SettingsLayoutSP(OP.SettingsLayout):
       OP.PanelType.DEVICE: PanelInfo(tr_noop("Device"), DeviceLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_home.png"),
       OP.PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUI(self._wifi_manager), icon="icons/network.png"),
       OP.PanelType.BLUETOOTH: PanelInfo(tr_noop("Bluetooth"), BluetoothLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_bluetooth.png"),
-      OP.PanelType.BLUETOOTH_REMOTE: PanelInfo(tr_noop("Bluetooth Remote"), CarrotBluetoothLayout(), icon="icons/bluetooth.png"),
       # zoompilot: Cloud holds Send a Drive (zoomlink), sunnylink and Firehose (settings/cloud.py)
       OP.PanelType.SUNNYLINK: PanelInfo(tr_noop("Cloud"), CloudLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_cloud.png"),
       OP.PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_toggle.png"),

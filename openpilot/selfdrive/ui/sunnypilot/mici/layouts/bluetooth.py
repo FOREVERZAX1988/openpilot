@@ -41,9 +41,20 @@ class BluetoothLayoutMici(NavScroller):
     self._phones_page = ConnectedPhonesMici()
     self._phones_btn = BigButton(tr("phones"), "")
     self._phones_btn.set_click_callback(lambda: gui_app.push_widget(self._phones_page))
+
+    # The fork's Bluetooth HID remote page (pair remote + map buttons) hangs off this
+    # page so the settings list keeps a single "bluetooth" entry.
+    self._remote_btn = BigButton(tr("bluetooth remote"), tr("button mapping"))
+    self._remote_btn.set_click_callback(self._open_remote)
     self._last_poll = float("-inf")
 
-    self._scroller.add_widgets([self._bluetooth_toggle, self._connect_phone_btn, self._phones_btn])
+    self._scroller.add_widgets([self._bluetooth_toggle, self._connect_phone_btn, self._phones_btn, self._remote_btn])
+
+  def _open_remote(self):
+    # imported here: the settings package re-exports the settings panel, which imports this
+    # module, so a top-level import would be circular
+    from openpilot.selfdrive.ui.sunnypilot.mici.layouts.settings.bluetooth import BluetoothLayoutMici as RemoteBluetoothLayoutMici
+    gui_app.push_widget(RemoteBluetoothLayoutMici())
 
   def _update_state(self):
     super()._update_state()

@@ -12084,3 +12084,162 @@ msgstr "请在 Comma 上连接 Wi-Fi 网络"
 #: openpilot\selfdrive\ui\sunnypilot\accelerator_link.py
 msgid "open Jetlink and Wi-Fi Link on the phone"
 msgstr "请在手机上打开 Jetlink 并开启 Wi-Fi 链路"
+
+msgid "Allow phones to connect to this device over Bluetooth."
+msgstr "允许手机通过蓝牙连接此设备。"
+
+msgid "Connect phone"
+msgstr "连接手机"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove \"{}\"?"
+msgstr "移除“{}”？"
+
+msgid "Bluetooth remote"
+msgstr "蓝牙遥控器"
+
+msgid "Pair a Bluetooth remote and map its buttons."
+msgstr "配对蓝牙遥控器，并自定义按键映射。"
+
+msgid "Allow"
+msgstr "允许"
+
+msgid "Deny"
+msgstr "拒绝"
+
+msgid "Bluetooth did not start"
+msgstr "蓝牙未能启动"
+
+msgid "Starting Bluetooth"
+msgstr "正在启动蓝牙"
+
+msgid "Connecting phone"
+msgstr "正在连接手机"
+
+msgid "Connected phone"
+msgstr "已连接手机"
+
+msgid "Bluetooth is off. Turn Bluetooth on to connect a phone."
+msgstr "蓝牙已关闭，请先开启蓝牙再连接手机。"
+
+msgid "Check that both screens show the same code, then tap Allow"
+msgstr "确认两块屏幕显示相同的配对码，然后点击“允许”"
+
+msgid "Code {}\nIs the same code on your phone?"
+msgstr "配对码 {}\n与手机上显示的一致吗？"
+
+msgid "Connect a phone to {}"
+msgstr "将手机连接到 {}"
+
+msgid "Open the sunnylink app and tap Connect phone"
+msgstr "打开 sunnylink App，点击“连接手机”"
+
+msgid "Phone connected."
+msgstr "手机已连接。"
+
+msgid "Phone not connected."
+msgstr "手机未连接。"
+
+msgid "Phone not connected: 8 phones are already connected. Remove one first."
+msgstr "手机未连接：已连接 8 部手机，请先移除一部。"
+
+msgid "Phone not connected: Allow was not tapped in time."
+msgstr "手机未连接：未及时点击“允许”。"
+
+msgid "Phone not connected: the phone disconnected."
+msgstr "手机未连接：手机已断开。"
+
+msgid "Phone not connected: too many wrong codes. Try again."
+msgstr "手机未连接：配对码错误次数过多，请重试。"
+
+msgid "Scan the QR code on the right"
+msgstr "扫描右侧二维码"
+
+msgid "Scan the QR code on the right, or type {}"
+msgstr "扫描右侧二维码，或输入 {}"
+
+msgid "The connect window timed out. Try again."
+msgstr "连接窗口已超时，请重试。"
+
+msgid "The device key is unavailable. Reboot and try again."
+msgstr "设备密钥不可用，请重启后重试。"
+
+msgid "Time left {}:{:02d}"
+msgstr "剩余 {}:{:02d}"
+
+msgid "connect phone"
+msgstr "连接手机"
+
+msgid "phones"
+msgstr "已连接手机"
+
+msgid "remove"
+msgstr "移除"
+
+msgid "slide to remove"
+msgstr "滑动以移除"
+
+msgid "no phones connected yet"
+msgstr "尚未连接手机"
+
+msgid "none connected"
+msgstr "未连接"
+
+msgid "{} connected"
+msgstr "已连接 {} 部"
+
+msgid "bluetooth remote"
+msgstr "蓝牙遥控器"
+
+msgid "button mapping"
+msgstr "按键映射"
+
+msgid "8 phones already connected"
+msgstr "已连接 8 部手机"
+
+msgid "allow not tapped in time"
+msgstr "未及时点击“允许”"
+
+msgid "allow\nthis phone"
+msgstr "允许\n此手机"
+
+msgid "bluetooth did not start"
+msgstr "蓝牙未能启动"
+
+msgid "connect timed out"
+msgstr "连接超时"
+
+msgid "connecting phone"
+msgstr "正在连接手机"
+
+msgid "deny"
+msgstr "拒绝"
+
+msgid "device key unavailable"
+msgstr "设备密钥不可用"
+
+msgid "phone connected"
+msgstr "手机已连接"
+
+msgid "phone disconnected"
+msgstr "手机已断开"
+
+msgid "phone not connected"
+msgstr "手机未连接"
+
+msgid "same code on your phone?"
+msgstr "与手机上一致吗？"
+
+msgid "scan or type"
+msgstr "扫码或输入"
+
+msgid "starting bluetooth"
+msgstr "正在启动蓝牙"
+
+msgid "too many wrong codes"
+msgstr "配对码错误次数过多"
+
+msgid "turn on bluetooth"
+msgstr "开启蓝牙"

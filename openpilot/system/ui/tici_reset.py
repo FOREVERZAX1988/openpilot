@@ -33,7 +33,8 @@ TEXT_MODE_CONFIRM = "二次确认"
 TEXT_MODE_RESETTING = "正在执行"
 TEXT_MODE_FAILED = "重置失败"
 
-TEXT_CONFIRM_BODY = "确定要重置设备吗？"
+TEXT_CONFIRM_TITLE = "确认重置设备？"
+TEXT_CONFIRM_BODY = "此操作将立即清除所有用户数据与设置，且无法恢复。"
 TEXT_RESETTING_TITLE = "正在重置设备"
 TEXT_RESETTING_BODY = "正在擦除用户数据，最多需要一分钟。\n请保持供电，不要断电。"
 TEXT_FAILED_TITLE = "重置失败"
@@ -259,7 +260,7 @@ class Reset(Widget):
     if self._reset_state == ResetState.FAILED:
       return TEXT_FAILED_TITLE
     if self._reset_state == ResetState.CONFIRM:
-      return TEXT_CONFIRM_BODY
+      return TEXT_CONFIRM_TITLE
     return "清除所有内容与设置"
 
   def _mode_chip(self) -> tuple[str, rl.Color]:
