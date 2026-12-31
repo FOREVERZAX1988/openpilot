@@ -15,14 +15,12 @@ from openpilot.selfdrive.ui.ui_state import ui_state, ChestnutState
 from openpilot.sunnypilot.system.ble.connect_phone import phone_indicator, read_status
 from openpilot.system.ui.lib.application import FontWeight, TextAlignment, gui_app
 from openpilot.system.ui.widgets.icon_widget import IconWidget
-from openpilot.system.ui.widgets.label import gui_label
-from openpilot.sunnypilot.system.ui.logo import Wordmark
+from openpilot.system.ui.widgets.label import UnifiedLabel, gui_label
 
 MODEL_FONT_SIZE = 32
 MODEL_ROW_HEIGHT = 48  # upstream's footer row
 MODEL_ICON_GAP = 24
 MODEL_COLOR = rl.Color(255, 255, 255, int(255 * 0.9 * 0.65))
-
 BT_POLL_SECONDS = 1.0
 BT_WAITING_OPACITY = 0.35
 
@@ -30,7 +28,7 @@ BT_WAITING_OPACITY = 0.35
 class MiciHomeLayoutSP(MiciHomeLayout):
   def __init__(self):
     super().__init__()
-    self._openpilot_label = Wordmark(font_size=88)
+    self._openpilot_label = UnifiedLabel("sunnypilot", font_size=88, font_weight=FontWeight.BOLD, max_width=480, wrap_text=False)
     # upstream's retired long press, which switched experimental mode, switches Set Speed Assist
     self.set_long_press_callback(ui_state.toggle_speed_assist)
     # after the network icon, where upstream showed experimental mode: alpha longitudinal, then
