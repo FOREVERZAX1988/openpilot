@@ -937,6 +937,39 @@ ensure_bundled_wheels() {
   done
 }
 
+# AGNOS images built before 21.1.10 installed pandacan's legacy `pycrypto`
+# dependency into /usr/local/venv, whose Python-2-only Crypto/ files overwrite
+# pycryptodome's namespace. opendbc.car.secoc imports Crypto.Hash.CMAC, so
+# card/controlsd/selfdrived/modeld all crash with "SyntaxError: invalid decimal
+# literal" (Crypto/Util/number.py, "2L"), CarParams is never written, and IMU
+# calibration can never start. The image fix excludes pycrypto; this probe heals
+# devices still running older AGNOS images without requiring a full reflash.
+ensure_crypto_namespace() {
+  local venv_py=/usr/local/venv/bin/python
+  [ -x "$venv_py" ] || return 0
+  local probe='from Crypto.Hash import CMAC; from Crypto.Cipher import AES; from Crypto.Util.number import bytes_to_long; assert bytes_to_long(b"\x01\x02") == 258'
+  if "$venv_py" -c "$probe" 2>/dev/null; then
+    return 0
+  fi
+  echo "[ensure_crypto_namespace] pycrypto clobbered Crypto/; repairing venv" >> /tmp/bootstrap.log
+  wait_for_dns 60 || return 1
+  local was_ro=0
+  if ! mount | grep -qE 'on / type [^ ]+ \(rw'; then
+    sudo -n mount -o remount,rw / 2>/dev/null || return 1
+    was_ro=1
+  fi
+  sudo -n /usr/bin/uv pip uninstall --python "$venv_py" pycrypto >> /tmp/bootstrap.log 2>&1 || true
+  sudo -n /usr/bin/uv pip install --python "$venv_py" --no-deps --force-reinstall pycryptodome==4.2.0 >> /tmp/bootstrap.log 2>&1
+  local rc=$?
+  [ "$was_ro" -eq 1 ] && sudo -n mount -o remount,ro / 2>/dev/null
+  if [ "$rc" -eq 0 ] && "$venv_py" -c "$probe" 2>/dev/null; then
+    echo "[ensure_crypto_namespace] repaired" >> /tmp/bootstrap.log
+    return 0
+  fi
+  echo "[ensure_crypto_namespace] repair failed; reflash AGNOS >= 21.1.10" >> /tmp/bootstrap.log
+  return 1
+}
+
 bootstrap_deps() {
   # Visible feedback for a phase that used to look like a frozen splash
   # (several minutes of 29-wheel pip churn on a fresh image).
@@ -945,6 +978,8 @@ bootstrap_deps() {
   # All bundled, all offline: see BUNDLED_WHEELS above for the per-wheel
   # rationale and the ranking by what dies without them.
   ensure_bundled_wheels
+
+  ensure_crypto_namespace
 
   boot_spinner_text "Finishing up"
 
