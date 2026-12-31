@@ -303,6 +303,7 @@ def _stream_progress(cmd: list[str], on_progress=None, cancel=None) -> None:
           return
         cancel.wait(0.2)
     threading.Thread(target=_watch, daemon=True).start()
+  err_tail: list[str] = []
   for line in proc.stderr:
     # "Receiving objects:  34% (1234/3600)" etc. (git rewrites the line with \r)
     if on_progress is not None:
@@ -310,15 +311,21 @@ def _stream_progress(cmd: list[str], on_progress=None, cancel=None) -> None:
         m = re.search(r":\s+(\d{1,3})%", token)
         if m:
           on_progress(int(m.group(1)))
+    if "fatal:" in line or "error:" in line or "error " in line:
+      err_tail.append(line.strip())
+      err_tail = err_tail[-6:]
   returncode = proc.wait()
   if _cancelled(cancel):
     raise GitInstallError("cancelled", "")
   if returncode != 0:
-    raise GitInstallError("git_failed", f"exit {returncode}: {' '.join(cmd[-4:])}")
+    detail = f"exit {returncode}: {' '.join(cmd[-4:])}"
+    if err_tail:
+      detail += " | " + " / ".join(err_tail)
+    raise GitInstallError("git_failed", detail)
 
 
 def _clone_cmd(clone_url: str, branch: str | None, use_proxy: bool) -> list[str]:
-  cmd = ["git"]
+  cmd = ["git", *GIT_HTTP_OPTS]
   if use_proxy:
     cmd += ["-c", f"url.{GH_PROXY_PREFIX}https://github.com/.insteadOf=https://github.com/"]
   cmd += ["clone", "--progress", clone_url, "--depth=1"]
@@ -346,15 +353,26 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
     on_status("clone")
   if on_progress is not None:
     on_progress(0)
-  shutil.rmtree(TMP_PATH, ignore_errors=True)
   github = _host_of(clone_url) in GH_PROXY_HOSTS
-  try:
-    _stream_progress(_clone_cmd(clone_url, branch, use_proxy=False), on_progress, cancel=cancel)
-  except GitInstallError as e:
-    if e.kind == "cancelled":
-      raise
+  # Smart-HTTP servers (cnb.cool in particular) occasionally drop a large pack
+  # stream mid-transfer (invalid index-pack output / HTTP EOF / low speed).
+  # Retry from a clean TMP_PATH so users do not have to mirror repos manually.
+  last_err: GitInstallError | None = None
+  for attempt in range(1 if github else 3):
+    if attempt and on_progress is not None:
+      on_progress(0)
+    shutil.rmtree(TMP_PATH, ignore_errors=True)
+    try:
+      _stream_progress(_clone_cmd(clone_url, branch, use_proxy=False), on_progress, cancel=cancel)
+      last_err = None
+      break
+    except GitInstallError as e:
+      if e.kind == "cancelled":
+        raise
+      last_err = e
+  if last_err is not None:
     if not github:
-      raise GitInstallError("clone_failed", e.detail) from e
+      raise GitInstallError("clone_failed", last_err.detail) from last_err
     # GitHub direct failed: retry through gh-proxy and persist the rewrite
     # for submodules inside the repo.
     if on_status is not None:
