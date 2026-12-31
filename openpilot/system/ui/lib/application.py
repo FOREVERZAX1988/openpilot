@@ -621,11 +621,15 @@ class GuiApplication(GuiApplicationExt):
       # vendor), the GL function pointers stay NULL while is_window_ready() is
       # False. Continuing into _load_fonts() then dereferences NULL and
       # SIGSEGVs. Fail fast so manager restarts us once magic/touch are ready.
-      if not rl.is_window_ready() or rl.get_screen_width() <= 0 or rl.get_screen_height() <= 0:
+      ready = rl.is_window_ready()
+      get_width = getattr(rl, "get_screen_width", None)
+      get_height = getattr(rl, "get_screen_height", None)
+      width = get_width() if get_width is not None else -1
+      height = get_height() if get_height is not None else -1
+      if not ready or (width >= 0 and width <= 0) or (height >= 0 and height <= 0):
         cloudlog.error(
           f"gui_app: raylib window not ready after init_window: "
-          f"ready={rl.is_window_ready()} size={rl.get_screen_width()}x{rl.get_screen_height()}; "
-          "aborting before _load_fonts"
+          f"ready={ready} size={width}x{height}; aborting before _load_fonts"
         )
         raise RuntimeError("raylib window initialization failed")
 
