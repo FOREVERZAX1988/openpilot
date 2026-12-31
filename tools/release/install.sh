@@ -649,6 +649,28 @@ restart_openpilot() {
 }
 
 # ================================================================ main
+# AGNOS puts sshd in /background/ssh with a 128M cgroup v2 memory.max (parent
+# /background is 512M). `curl | bash` inherits that cgroup, so git index-pack
+# on the openpilot clone gets OOM-killed ("fatal: write error: Cannot allocate
+# memory") even when the device has GBs of free RAM. Raise the limits for the
+# install on older images; no-op once AGNOS ships the 2G limits.
+ensure_cgroup_memory() {
+  local parent=/sys/fs/cgroup/background
+  local ssh_cg="$parent/ssh"
+  [ -f "$ssh_cg/memory.max" ] || return 0
+  local lim
+  lim="$(cat "$ssh_cg/memory.max" 2>/dev/null || true)"
+  case "$lim" in
+    max) return 0 ;;
+    ''|*[!0-9]*) return 0 ;;
+  esac
+  if [ "$lim" -lt 1073741824 ]; then
+    echo "    SSH cgroup 内存上限仅 $((lim / 1048576))MB，提升至 2GB 以避免 git clone OOM"
+    sudo -n sh -c "echo 2G > $parent/memory.max 2>/dev/null; echo 2G > $ssh_cg/memory.max 2>/dev/null; echo 2048 > $parent/pids.max 2>/dev/null" || \
+      echo "    警告：无法提升 cgroup 上限（缺少 sudo 权限），克隆大仓库可能 OOM" >&2
+  fi
+}
+
 echo "==> [1/6] 检查运行环境"
 if [ "$(id -u)" = "0" ]; then
   echo "错误：请以 comma 用户运行（不要用 sudo bash）" >&2
@@ -672,6 +694,7 @@ fi
 if is_agnos_runit; then
   AGNOS_RUNIT=1
   echo "    检测到 Toyota AGNOS（runit 服务管理），安装期间屏幕将显示进度界面"
+  ensure_cgroup_memory
 else
   echo "    未检测到 AGNOS 21 runit 环境，按传统 systemd 镜像处理"
 fi
