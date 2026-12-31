@@ -107,8 +107,101 @@ def _has_panel_touch() -> bool:
   return Path("/dev/input/by-path/platform-894000.i2c-event").exists()
 
 
+_KMSG_MAX_BYTES = 1024 * 1024
+_TE_IRQ_FAILURE_MARKERS = (
+  "unable to register for te irq",
+  "failed to register for te irq",
+  "failed to register te irq",
+  "could not register for te irq",
+  "te irq registration failed",
+)
+_SAMSUNG_CMD_PANEL_MARKERS = (
+  "dsi_ss_ea8074_fhd_cmd_display",
+  "ea8074",
+  "ss fhd cmd dsi panel",
+)
+
+
+def _read_kmsg() -> str:
+  """Read-only, non-blocking snapshot of /dev/kmsg. Never writes to kmsg."""
+  try:
+    fd = os.open("/dev/kmsg", os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    try:
+      chunks: list[bytes] = []
+      total = 0
+      while total < _KMSG_MAX_BYTES:
+        try:
+          chunk = os.read(fd, min(65536, _KMSG_MAX_BYTES - total))
+        except BlockingIOError:
+          break
+        if not chunk:
+          break
+        chunks.append(chunk)
+        total += len(chunk)
+      return b"".join(chunks).decode("utf-8", "replace")
+    finally:
+      os.close(fd)
+  except OSError:
+    return ""
+
+
+def _read_dmesg() -> str:
+  """Fallback read-only kernel log via dmesg with a short timeout."""
+  try:
+    result = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=2, check=False)
+    return result.stdout if result.returncode == 0 else ""
+  except (OSError, subprocess.SubprocessError):
+    return ""
+
+
+@lru_cache(maxsize=1)
+def _kernel_log() -> str:
+  """Kernel log text from /dev/kmsg (preferred) or dmesg; empty if unreadable."""
+  text = ""
+  try:
+    text = _read_kmsg()
+  except Exception:
+    pass
+  if not text:
+    try:
+      text = _read_dmesg()
+    except Exception:
+      pass
+  if not text:
+    # Do not cache an unreadable log so a later probe can retry.
+    _kernel_log.cache_clear()
+  return text
+
+
+def _panel_te_irq_unavailable() -> bool:
+  """True if the kernel reports it could not register the panel's TE IRQ.
+
+  CMD-mode clone panels (e.g. Samsung EA8074 on C3 clones) have no TE IRQ line.
+  Without TE/vsync interrupts the dsi_ctrl counter in /proc/interrupts no longer
+  climbs with panel refreshes, so a low DSI IRQ count cannot disprove a panel.
+  """
+  try:
+    text = _kernel_log().lower()
+    return any(marker in text for marker in _TE_IRQ_FAILURE_MARKERS)
+  except Exception:
+    return False
+
+
+def _samsung_clone_panel_bound() -> bool:
+  """True if the kernel bound the Samsung EA8074 CMD panel driver."""
+  try:
+    for line in _kernel_log().splitlines():
+      low = line.lower()
+      if "successfully bind display panel" in low and any(m in low for m in _SAMSUNG_CMD_PANEL_MARKERS):
+        return True
+  except Exception:
+    pass
+  return False
+
+
 def invalidate_display_probe_cache() -> None:
   """Clear cached panel probe (e.g. after OPENPILOT_HEADLESS override)."""
+  _kernel_log.cache_clear()
   probe_builtin_display.cache_clear()
 
 
@@ -166,6 +259,12 @@ def _panel_pipeline_active() -> bool | None:
     return None
   if sum(counts.values()) >= _DSI_IRQ_PANEL_MIN:
     return True
+  if _panel_te_irq_unavailable():
+    # CMD-mode clone panels without a TE IRQ do not generate per-refresh
+    # dsi_ctrl interrupts, so the low counter is caused by the missing TE IRQ
+    # rather than by an absent panel. Report "criterion unavailable" (None)
+    # so callers fail safe instead of declaring headless on a dead signal.
+    return None
   try:
     bl_power = (_PANEL_BACKLIGHT / "bl_power").read_text().strip()
   except OSError:
@@ -196,6 +295,12 @@ def probe_builtin_display() -> bool:
   except (OSError, ValueError):
     return False
   if not _has_panel_touch():
+    # Samsung EA8074 CMD panel bound with TE IRQ registration failed: the DSI
+    # IRQ counter cannot be used to reject the panel (no TE interrupts fire),
+    # so treat the bound CMD panel as present rather than headless.
+    if _panel_te_irq_unavailable() and _samsung_clone_panel_bound():
+      _log.warning("Samsung EA8074 CMD panel bound without TE IRQ; DSI IRQ check unavailable, enabling native ui")
+      return True
     pipeline = _panel_pipeline_active()
     if pipeline is False:
       _log.warning("panel backlight/touch enumerated but DSI controller shows no panel IRQs; treating as headless (no physical panel)")
@@ -653,7 +758,12 @@ class HardwareComma(HardwareBase):
         user_forces_panel = (Params().get("WebuiHeadlessMode") or "auto") == "off"
       except Exception:
         user_forces_panel = False
-      if not user_forces_panel and not _has_panel_touch() and _panel_backlight.is_dir():
+      # Never blank a Samsung EA8074 CMD clone even if the headless path is
+      # reached: its panel driver binds successfully while the touchscreen
+      # probe fails, so writing brightness=0 would black out a working panel.
+      if _samsung_clone_panel_bound():
+        _log.info("headless: Samsung EA8074 CMD panel bound, keeping panel brightness")
+      elif not user_forces_panel and not _has_panel_touch() and _panel_backlight.is_dir():
         try:
           sudo_write("0", str(_panel_backlight / "brightness"))
           _log.info("headless: blanked panel brightness (no panel, no touch)")
