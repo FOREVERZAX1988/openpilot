@@ -397,9 +397,18 @@ install_git_attempt() {  # url branch
   [ -n "$branch" ] && brargs=(-b "$branch")
   sudo rm -rf "$TMP_PATH"
 
+  # 设备未装 git-lfs 时，/home/comma/.gitconfig 的 lfs 过滤器会把 checkout 打挂
+  # （git-lfs: command not found → smudge filter lfs failed）。此时 clone 先绕过
+  # 过滤器；若仓库真有 LFS 指针，由 finish_git_install 的指针校验报出明确原因。
+  local -a lfsargs=()
+  if ! command -v git-lfs >/dev/null 2>&1; then
+    echo "    注意：设备未安装 git-lfs，先用绕过 LFS 过滤器的方式克隆"
+    lfsargs=(-c filter.lfs.smudge= -c filter.lfs.clean= -c filter.lfs.process= -c filter.lfs.required=false)
+  fi
+
   echo "    克隆 $url${branch:+（分支 $branch）}"
   if run_tracked clone "正在克隆仓库…" "$url" 0 55 \
-      git clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
+      git "${lfsargs[@]}" clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
     return 0
   fi
   if { [ "$host" = "github.com" ] || [ "$host" = "www.github.com" ]; } && [ "$GH_PROXY" != "direct" ]; then
@@ -407,7 +416,7 @@ install_git_attempt() {  # url branch
     write_status clone "直连失败，改走 gh-proxy 加速…" 0 "$url"
     sudo rm -rf "$TMP_PATH"
     if run_tracked clone "正在克隆仓库（gh-proxy）…" "$url" 0 55 \
-        git -c "url.$GH_PROXY/https://github.com/.insteadOf=https://github.com/" \
+        git "${lfsargs[@]}" -c "url.$GH_PROXY/https://github.com/.insteadOf=https://github.com/" \
         clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
       git -C "$TMP_PATH" config "url.$GH_PROXY/https://github.com/.insteadOf" "https://github.com/" >/dev/null 2>&1 || true
       return 0
@@ -438,6 +447,11 @@ finish_git_install() {  # url branch
 
   # ---- LFS 资产 ----
   write_status deps "正在检查 LFS 资源…" 75 "$url"
+  if ! command -v git-lfs >/dev/null 2>&1 && \
+      grep -rqs "filter=lfs" "$TMP_PATH/.gitattributes" "$TMP_PATH"/*/.gitattributes 2>/dev/null; then
+    LAST_GIT_ERROR="设备未安装 git-lfs，仓库的 LFS 资产（字体/模型）无法拉取；把 git-lfs 装到 PATH（如 /usr/local/bin/git-lfs）后重跑"
+    return 1
+  fi
   git -C "$TMP_PATH" lfs install --local >/dev/null 2>&1 || true
   if git -C "$TMP_PATH" lfs ls-files 2>/dev/null | grep -q .; then
     echo "    检测到 LFS 指针，拉取 LFS 资产..."
@@ -463,7 +477,11 @@ finish_git_install() {  # url branch
     hdr="$(head -c 30 "$probe" 2>/dev/null || true)"
     case "$hdr" in
       *git-lfs*)
-        LAST_GIT_ERROR="LFS 资产仍是指针占位（字体/UI 资源将损坏）"
+        if ! command -v git-lfs >/dev/null 2>&1; then
+          LAST_GIT_ERROR="设备未安装 git-lfs，仓库的 LFS 资产（字体/模型）仍是指针占位；把 git-lfs 装到 PATH（如 /usr/local/bin/git-lfs）后重跑"
+        else
+          LAST_GIT_ERROR="LFS 资产仍是指针占位（字体/UI 资源将损坏）"
+        fi
         return 1
         ;;
     esac
@@ -663,9 +681,10 @@ done
 # MIN_TIME），新签发的证书会报 "certificate is not yet valid"（git 显示为
 # "server certificate verification failed. CAfile: none"，例如 gh-proxy）。
 # 所以与 HTTP Date 响应比对，偏差超过 120s 即校正。
-http_date_epoch() { date -d "${1/,/ }" +%s 2>/dev/null || true; }
+http_date_epoch() { [ -n "$1" ] && date -d "${1/,/ }" +%s 2>/dev/null || true; }
 for TSYNC_URL in http://github.com http://www.qq.com http://www.baidu.com; do
   HTTP_DATE=$(curl -fsSI -m 10 "$TSYNC_URL" 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
+  [ -n "$HTTP_DATE" ] || continue
   HTTP_EPOCH=$(http_date_epoch "$HTTP_DATE")
   if [ -n "$HTTP_EPOCH" ] && [ "$HTTP_EPOCH" -ge "$MIN_TIME" ]; then
     NOW_EPOCH=$(date +%s)
