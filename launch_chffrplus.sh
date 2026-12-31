@@ -140,6 +140,13 @@ pip_requirement_for() {
       # so a missing pycapnp crash-loops manager.py on a git-clone install.
       echo "pycapnp==2.1.0"
       ;;
+    eigen)
+      # `eigen` is the import name shipped by the comma-deps-eigen wheel
+      # (header-only C++ Eigen: SConstruct/SConscripts read eigen.INCLUDE_DIR
+      # for the Eigen include path). Missing it kills the very first SCons
+      # read: "ModuleNotFoundError: No module named 'eigen'" at SConstruct:11.
+      echo "comma-deps-eigen==3.4.0.post103"
+      ;;
     shapely)
       # carrot navigation path resampling imports shapely at module scope.
       echo "shapely>=2.0"
@@ -891,6 +898,9 @@ link_repos() {
 #                  to cars that may never see a mirror, so the whole runtime is
 #                  bundled rather than downloaded on first boot.
 BUNDLED_WHEELS=(
+  "eigen; assert __import__('os').path.isdir(eigen.INCLUDE_DIR)|comma-deps-eigen==3.4.0.post103"
+  "sympy|sympy==1.14.0"
+  "mpmath|mpmath==1.3.0"
   "setproctitle|setproctitle==1.3.8"
   "zmq|pyzmq==26.4.0"
   "jeepney|jeepney==0.9.0"
@@ -1003,7 +1013,7 @@ bootstrap_deps() {
   # pycapnp: cereal imports it first thing (manager.py -> cereal/__init__.py -> import capnp);
   # without this probe a git-clone install that skipped the bundled wheels crash-loops manager
   # with "No module named 'capnp'" before bootstrap_deps ever reports satisfied.
-  ensure_pip_deps numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
+  ensure_pip_deps eigen sympy mpmath numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
 
   stop_boot_spinner
 }
@@ -1053,13 +1063,18 @@ ensure_params_build() {
   local jobs=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null)
   [ "$jobs" -ge 1 ] 2>/dev/null || jobs=4
   echo "[ensure_params_build] building libparams_c.so ($jobs jobs)..."
+  local backup="$so.bak.$$"
+  [ -f "$so" ] && cp -p "$so" "$backup" 2>/dev/null || true
   if ! (cd "$DIR" && PYTHONPATH="$PY_PATH" scons -j"$jobs" openpilot/common/libparams_c.so >> /tmp/params_build.log 2>&1); then
     # Surface the tail so a broken schema/toolchain is visible on the boot
     # screen instead of a silent fall-back to dev/mock mode (the full log is
-    # in /tmp/params_build.log).
-    echo "[warn] ensure_params_build failed, webui may fall back to dev/mock mode"
+    # in /tmp/params_build.log). Keep the previous working library: if scons
+    # removed or truncated it before failing, mock params would crash manager.
+    echo "[warn] ensure_params_build failed, keeping previous libparams_c.so if present"
     tail -5 /tmp/params_build.log
+    if [ -f "$backup" ]; then mv -f "$backup" "$so"; fi
   else
+    rm -f "$backup" 2>/dev/null || true
     # scons restores a cache hit with the cache entry's original mtime (this box
     # ends up with 1970-01-04), so the `-nt` test above keeps firing on every
     # boot even though the .so is current -- a full scons pass on each start.
@@ -1107,13 +1122,18 @@ function ensure_params_registry {
   fi
   if ! PYTHONPATH="$PY_PATH" python3 "$DIR/openpilot/system/manager/params_check.py"; then
     echo "[warn] Native Params do not match this checkout; rebuilding libparams_c.so"
+    local so="$DIR/openpilot/common/libparams_c.so"
+    local backup="$so.bak.$$"
+    [ -f "$so" ] && cp -p "$so" "$backup" 2>/dev/null || true
     rm -f "$DIR"/openpilot/common/params.*.os "$DIR"/openpilot/common/params_pyx.*.os \
           "$DIR"/openpilot/common/libparams_c.so "$DIR"/openpilot/common/libparams_c.a \
           "$stamp"
     if ! (cd "$DIR" && PYTHONPATH="$PY_PATH" scons -j"$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo 4)" openpilot/common/libparams_c.so >> /tmp/params_build.log 2>&1); then
-      echo "[warn] libparams_c.so rebuild failed; booting best-effort (see /tmp/params_build.log)"
+      echo "[warn] libparams_c.so rebuild failed; restoring previous library (see /tmp/params_build.log)"
+      if [ -f "$backup" ]; then mv -f "$backup" "$so"; fi
       return 0
     fi
+    rm -f "$backup" 2>/dev/null || true
   fi
   [ -n "$src_commit" ] && echo "$stamp_value" > "$stamp"
   return 0

@@ -45,11 +45,19 @@ def unblock_stdout() -> None:
     os._exit(exit_status)
 
 def save_bootlog():
-  # copy current params
+  # copy current params. When libparams_c.so failed to load, Params is in
+  # memory-only mock mode and get_param_path() returns "/mock/params", which
+  # does not exist: skip the snapshot instead of taking manager down at import
+  # ("Manager failed to start" / FileNotFoundError). A missing real params dir
+  # is also skipped for the same reason.
+  param_path = Params().get_param_path()
+  if not os.path.isdir(param_path):
+    print(f"[warn] save_bootlog: params dir {param_path!r} does not exist; skipping bootlog", flush=True)
+    return
   tmp = tempfile.mkdtemp()
-  params_dirname = pathlib.Path(Params().get_param_path()).name
+  params_dirname = pathlib.Path(param_path).name
   params_dir = os.path.join(tmp, params_dirname)
-  shutil.copytree(Params().get_param_path(), params_dir, dirs_exist_ok=True)
+  shutil.copytree(param_path, params_dir, dirs_exist_ok=True)
 
   def fn(tmpdir):
     env = os.environ.copy()
