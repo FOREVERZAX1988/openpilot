@@ -808,6 +808,12 @@ link_repos() {
 #                  comma-deps-eigen dependency is what used to pull it in), and
 #                  / is mounted read-only so the venv cannot be repaired in
 #                  place: /data/.pydeps + this wheel is the only healing path.
+#   sympy,       - the scons codegen steps for the locationd Kalman filters do
+#   mpmath         `import sympy` at module scope (models/car_kf.py:15,
+#                  models/pose_kf.py:11, sunnypilot .../live_kf.py:9) and fail
+#                  the build with "No module named 'sympy'". Same root cause as
+#                  eigen: sympy used to ride in as a rednose_repo dependency
+#                  and vanished when the image lock resolved rednose from PyPI.
 #   setproctitle - manager's process.py imports it at module scope: no manager,
 #                  no boot at all.
 #   pyzmq        - common/swaglog.py imports it at module scope; cloudlog backs
@@ -841,6 +847,8 @@ link_repos() {
 #                  bundled rather than downloaded on first boot.
 BUNDLED_WHEELS=(
   "eigen; assert __import__('os').path.isdir(eigen.INCLUDE_DIR)|comma-deps-eigen==3.4.0.post103"
+  "sympy|sympy==1.14.0"
+  "mpmath|mpmath==1.3.0"
   "setproctitle|setproctitle==1.3.8"
   "zmq|pyzmq==26.4.0"
   "jeepney|jeepney==0.9.0"
@@ -873,13 +881,13 @@ ensure_bundled_wheels() {
   local entry probe req
   local missing=()
 
-  # Fast path: verify all probes in ONE interpreter. 27 separate `python -c`
+  # Fast path: verify all probes in ONE interpreter. 29 separate `python -c`
   # startups cost ~0.3-0.5s each on the C3 (~10s every boot); a single combined
   # import costs ~3s (cv2 dominates). The cv2 probe's asserts are valid python
   # statements, so they fold into the same -c body via ';'. Only when the
   # combined probe fails do we drop to the per-package loop below, which
   # individually identifies and repairs whatever is missing - identical
-  # verification strength, one interpreter instead of 27.
+  # verification strength, one interpreter instead of 29.
   local probe_stmts=()
   for entry in "${BUNDLED_WHEELS[@]}"; do
     probe="${entry%%|*}"
@@ -899,7 +907,7 @@ ensure_bundled_wheels() {
     python_package_ok "$probe" || missing+=("$req")
   done
 
-  # One pip invocation for everything missing. 27 separate pip calls each pay
+  # One pip invocation for everything missing. 29 separate pip calls each pay
   # interpreter startup, wheel discovery and per-package pyc compilation on the
   # C3, which made a fresh boot sit on the splash for several minutes; batched
   # with --no-compile it is roughly an order of magnitude faster (pyc files are
@@ -931,7 +939,7 @@ ensure_bundled_wheels() {
 
 bootstrap_deps() {
   # Visible feedback for a phase that used to look like a frozen splash
-  # (several minutes of 27-wheel pip churn on a fresh image).
+  # (several minutes of 29-wheel pip churn on a fresh image).
   start_boot_spinner
 
   # All bundled, all offline: see BUNDLED_WHEELS above for the per-wheel
@@ -955,7 +963,9 @@ bootstrap_deps() {
   # with "No module named 'capnp'" before bootstrap_deps ever reports satisfied.
   # eigen: SConstruct imports it before any compilation, so without the bundled wheel (or
   # this mirror fallback) scons dies at SConstruct:11 and build.py never touches `prebuilt`.
-  ensure_pip_deps eigen numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
+  # sympy/mpmath: the locationd Kalman-filter codegen imports sympy mid-build; missing it
+  # aborts scons at ~12% every boot, same as the eigen failure before it.
+  ensure_pip_deps eigen sympy mpmath numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
 
   stop_boot_spinner
 }
