@@ -50,6 +50,17 @@
 DEFAULT_REPO_URL="https://cnb.cool/mouxancnb/openpilot.git"
 DEFAULT_BRANCH="staging"
 
+# AGNOS ships git-lfs in /usr/local/venv/bin and symlinks it into git's
+# exec-path (/usr/lib/git-core), neither of which is in the default login PATH.
+# `git lfs` works but `command -v git-lfs` fails, falsely reporting "git-lfs
+# not installed" and aborting the install. Make both locations discoverable.
+if command -v git >/dev/null 2>&1; then
+  GIT_EXEC_PATH="$(git --exec-path 2>/dev/null || true)"
+  [ -n "$GIT_EXEC_PATH" ] && PATH="$PATH:$GIT_EXEC_PATH"
+fi
+PATH="$PATH:/usr/local/venv/bin"
+export PATH
+
 TARGET="${1:-}"
 ARG_BRANCH="${2:-}"
 # 向后兼容旧变量：REPO_URL / BRANCH
