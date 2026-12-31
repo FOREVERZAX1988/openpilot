@@ -444,9 +444,22 @@ finish_git_install() {  # url branch
   # ---- 子仓库：源码树带 .gitmodules 才需要拉（发布树/第三方并入树没有）----
   if [ -f "$TMP_PATH/.gitmodules" ]; then
     echo "    检测到 .gitmodules，拉取子仓库（浅克隆，可能需要几分钟）..."
-    if ! run_tracked submodules "正在拉取子模块…" "$url" 55 20 \
-        git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive; then
-      LAST_GIT_ERROR="子模块拉取失败，检查网络"
+    # Submodule fetches hit many hosts (including gh-proxy for GitHub ones), so a
+    # single transient TLS/stall error used to abort the whole install. Retry a
+    # few times; `submodule update --init` resumes already-checked-out submodules.
+    local sub_attempt=1 sub_ok=0
+    while [ "$sub_attempt" -le 3 ]; do
+      if run_tracked submodules "正在拉取子模块…" "$url" 55 20 \
+          git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive; then
+        sub_ok=1
+        break
+      fi
+      echo "    子模块第 $sub_attempt 次拉取失败，重试…"
+      sub_attempt=$((sub_attempt + 1))
+      sleep 2
+    done
+    if [ "$sub_ok" -ne 1 ]; then
+      LAST_GIT_ERROR="子模块拉取失败（重试 3 次仍失败），检查网络"
       return 1
     fi
     local nsub
