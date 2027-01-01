@@ -391,7 +391,14 @@ start_service() {
 
   local module="${script%.py}"
   module="${module//\//.}"
-  pgrep -f "[p]ython.*$module" >/dev/null 2>&1 && return 0
+  # magic_wrapper.py execv()s /usr/comma/magic.py, so its cmdline no longer
+  # contains "scripts.magic_wrapper". Match both names to prevent keep_alive
+  # from spawning duplicate magic.py instances that fight for DRM master.
+  if [ "$name" = "magic" ]; then
+    pgrep -f "[p]ython.*(/usr/comma/magic.py|scripts[.]magic_wrapper)" >/dev/null 2>&1 && return 0
+  else
+    pgrep -f "[p]ython.*$module" >/dev/null 2>&1 && return 0
+  fi
   echo "[$name] starting $(date)" >> "$logfile"
   # WEBUI_TLS 默认关闭（HTTP），避免自签名证书导致浏览器 ERR_SSL_PROTOCOL_ERROR；
   # 需要 HTTPS 时手动 export WEBUI_TLS=1。
@@ -509,10 +516,32 @@ ensure_touch_input() {
 # which makes raylib block forever in recvmsg. Wait for an actual SCM_RIGHTS fd
 # (magic_wrapper.drmfd_is_serving) before letting the UI start.
 ensure_magic_service() {
+  # Idempotent: bootstrap_deps() and the native UI launch both call this.
+  # Starting two keep_alive loops makes multiple magic.py processes race for
+  # DRM master and /tmp/drmfd.sock, which crashes the UI in a DRM loop.
   local probe_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.drmfd_is_serving(0.5) else 1)"
   local wait_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.wait_for_drmfd(30.0) else 1)"
+  local ka_pid=""
+  [ -f /tmp/.magic_keep_alive.pid ] && ka_pid="$(cat /tmp/.magic_keep_alive.pid 2>/dev/null)"
+  if [ -n "$ka_pid" ] && kill -0 "$ka_pid" 2>/dev/null && \
+     [ "$(awk '{print $3}' "/proc/$ka_pid/stat" 2>/dev/null)" != "Z" ]; then
+    python3 -c "$wait_mw" >/dev/null 2>&1 || true
+    return 0
+  fi
   if ! python3 -c "$probe_mw" 2>/dev/null; then
-    keep_alive magic scripts/magic_wrapper.py 0 &
+    # Give the AGNOS runit magic.service a short chance first; if it cannot
+    # serve a DRM fd, stop it so it does not contend with our fallback.
+    if sudo -n sv status magic 2>/dev/null | grep -q '^run:'; then
+      for _ in $(seq 1 20); do
+        python3 -c "$probe_mw" 2>/dev/null && break
+        sleep 0.5
+      done
+    fi
+  fi
+  if ! python3 -c "$probe_mw" 2>/dev/null; then
+    sudo -n sv down magic 2>/dev/null || true
+    sleep 0.5
+    ( keep_alive magic scripts/magic_wrapper.py 0 & echo $! > /tmp/.magic_keep_alive.pid )
   fi
   if ! python3 -c "$wait_mw" >> /tmp/bootstrap.log 2>&1; then
     echo "[ensure_magic_service] timeout: /tmp/drmfd.sock did not serve a DRM fd within 30s" >> /tmp/bootstrap.log
