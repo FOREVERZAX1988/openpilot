@@ -1285,9 +1285,32 @@ launch_stage() {
   return 0
 }
 
+# Stock AGNOS runs /usr/comma/comma.sh in the unrestricted `app` tier. When
+# openpilot is launched manually from SSH/tmux (e.g. install.sh or a recovery
+# restart), it inherits /dev/cpusets/background (cpuset.cpus=0-1,
+# cpu.rt_runtime_us=0) and /sys/fs/cgroup/background/ssh. In that tier even root
+# gets EPERM from SCHED_FIFO and CPU 3 affinity, so pandad's
+# `assert(set_realtime_priority(54) == 0)` / `assert(set_core_affinity({3}) == 0)`
+# crash-loops forever and the whole control stack never starts. Move the launcher
+# into the app/root cgroups before spawning any managed process.
+ensure_app_cgroup() {
+  local pid="$$"
+  local v1=/dev/cpusets
+  local v2=/sys/fs/cgroup
+  [ -f "$v1/cgroup.procs" ] && {
+    echo "$pid" > "$v1/cgroup.procs" 2>/dev/null || \
+      sudo -n sh -c "echo $pid > $v1/cgroup.procs" 2>/dev/null || true
+  }
+  [ -f "$v2/cgroup.procs" ] && {
+    echo "$pid" > "$v2/cgroup.procs" 2>/dev/null || \
+      sudo -n sh -c "echo $pid > $v2/cgroup.procs" 2>/dev/null || true
+  }
+}
+
 launch() {
   : > /tmp/launch_ts.log 2>/dev/null
   launch_stage "launch enter"
+  ensure_app_cgroup
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
 
   if [ -f "${DIR}/.overlay_init" ]; then
