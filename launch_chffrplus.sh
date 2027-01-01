@@ -37,6 +37,14 @@ setup_python_path() {
 }
 
 # Ensures pip is available and the requested module is importable.
+# Explicitly close the flock fd when leaving a pip-install helper. Without this,
+# long-lived children forked while the lock is held (notably updated.updated)
+# inherit fd 200 and keep the advisory flock forever, deadlocking every later
+# launcher restart on `flock 200`.
+close_pip_lock() {
+  exec 200>&- 2>/dev/null || true
+}
+
 # Installs pip bootstrap + target package into $PYDEPS_DIR if needed.
 ensure_pip_dep() {
   local module="$1"
@@ -51,13 +59,13 @@ ensure_pip_dep() {
   # Only one pip install at a time; concurrent calls from keep-alive loops
   # race on the same .pydeps directory and slow each other down.
   exec 200>"$lockfile"
-  flock 200 || return 1
+  flock 200 || { close_pip_lock; return 1; }
 
   # Re-check after acquiring lock in case another instance just installed it.
-  [ -d "$pydeps/$module" ] && return 0
+  [ -d "$pydeps/$module" ] && { close_pip_lock; return 0; }
 
   if ! PYTHONPATH="$py_path" "$py" -c "import $module" 2>/dev/null; then
-    [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || return 1
+    [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || { close_pip_lock; return 1; }
     if ! "$py" -c "import pip" 2>/dev/null; then
       # Device network cannot reach bootstrap.pypa.io, so prefer Aliyun mirror.
       curl -fsSL "${GET_PIP_URL:-https://mirrors.aliyun.com/pypi/get-pip.py}" -o /tmp/get-pip.py 2>/dev/null && \
@@ -67,9 +75,10 @@ ensure_pip_dep() {
     # the get-pip bootstrap above prefers mirrors.aliyun.com. Override with PIP_INDEX_URL.
     local index_url="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
     local tmpdir=$(pip_scratch_dir)
-    TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --index-url="$index_url" --target="$pydeps" "$module" >> /tmp/bootstrap.log 2>&1 || return 1
+    TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --index-url="$index_url" --target="$pydeps" "$module" >> /tmp/bootstrap.log 2>&1 || { close_pip_lock; return 1; }
     rm -rf "$tmpdir"/pip-* 2>/dev/null || true
   fi
+  close_pip_lock
 }
 
 # Waits up to $1 seconds for a working DNS resolver. Returns 0 as soon as a
@@ -169,7 +178,7 @@ ensure_pip_deps() {
   shift 0
 
   exec 200>"$lockfile"
-  flock 200 || return 1
+  flock 200 || { close_pip_lock; return 1; }
 
   # Fast path: one interpreter probes every module in a single import. N separate
   # `python -c` startups each pay C3 interpreter+venv init (~0.3s each), which
@@ -180,6 +189,7 @@ ensure_pip_deps() {
   joined=$(printf '%s,' "$@")
   joined="${joined%,}"
   if PYTHONPATH="$py_path" "$py" -c "import $joined" 2>/dev/null; then
+    close_pip_lock
     return 0
   fi
 
@@ -193,6 +203,7 @@ ensure_pip_deps() {
   if [ ${#missing[@]} -eq 0 ]; then
     # Batch import failed but every module imports alone (e.g. a conflicting
     # module-level side effect); treat as satisfied rather than reinstalling.
+    close_pip_lock
     return 0
   fi
 
@@ -209,13 +220,14 @@ ensure_pip_deps() {
     # whether to keep retrying. Returning 0 here would look like "deps are fine"
     # and the packages would never be installed, leaving aid/webui crash-looping
     # until someone restarted the device by hand.
+    close_pip_lock
     return 1
   fi
 
-  [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || return 1
+  [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || { close_pip_lock; return 1; }
   if ! "$py" -c "import pip" 2>/dev/null; then
     curl -fsSL "${GET_PIP_URL:-https://mirrors.aliyun.com/pypi/get-pip.py}" -o /tmp/get-pip.py 2>/dev/null && \
-      "$py" /tmp/get-pip.py --target="$pydeps" --no-warn-script-location >> /tmp/bootstrap.log 2>&1 || return 1
+      "$py" /tmp/get-pip.py --target="$pydeps" --no-warn-script-location >> /tmp/bootstrap.log 2>&1 || { close_pip_lock; return 1; }
   fi
 
   # The device cannot reach pypi.org (TLS dies with SSL_ERROR_SYSCALL); same reason
@@ -230,10 +242,12 @@ ensure_pip_deps() {
   if ! TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --upgrade --index-url="$index_url" --target="$pydeps" "${requirements[@]}" >> /tmp/bootstrap.log 2>&1; then
     echo "[ensure_pip_deps] install failed; will retry on next keep_alive cycle" >> /tmp/bootstrap.log
     rm -rf "$tmpdir"/pip-* 2>/dev/null || true
+    close_pip_lock
     return 1
   fi
   rm -rf "$tmpdir"/pip-* 2>/dev/null || true
   echo "[ensure_pip_deps] installed: ${requirements[*]}" >> /tmp/bootstrap.log
+  close_pip_lock
 }
 
 # Probe form is "<import>" or "<import>; assert <expr>". The assertion matters: a# present-but-wrong package must count as missing. `import cv2` happily accepts a cv2
