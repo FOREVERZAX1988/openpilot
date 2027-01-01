@@ -9,7 +9,14 @@ except ImportError:
   sys.modules['fcntl'] = types.ModuleType('fcntl')
 
 from openpilot.common.hardware.comma import auto_bypass
-from openpilot.common.version import terms_version, terms_version_sp, training_version
+from openpilot.common.version import (
+  sunnylink_consent_declined,
+  sunnylink_consent_version,
+  terms_version,
+  terms_version_sp,
+  training_version,
+  training_version_sp,
+)
 
 
 class FakeParams:
@@ -41,9 +48,23 @@ class TestAutoBypass(unittest.TestCase):
     self.assertEqual(changes["HasAcceptedTerms"], terms_version)
     self.assertEqual(changes["HasAcceptedTermsSP"], terms_version_sp)
     self.assertEqual(changes["CompletedTrainingVersion"], training_version)
+    self.assertEqual(changes["CompletedTrainingVersionSP"], training_version_sp)
+    self.assertEqual(changes["CompletedSunnylinkConsentVersion"], sunnylink_consent_declined)
     self.assertEqual(p.get("HasAcceptedTerms"), terms_version)
     self.assertEqual(p.get("HasAcceptedTermsSP"), terms_version_sp)
     self.assertEqual(p.get("CompletedTrainingVersion"), training_version)
+    self.assertEqual(p.get("CompletedTrainingVersionSP"), training_version_sp)
+    self.assertEqual(p.get("CompletedSunnylinkConsentVersion"), sunnylink_consent_declined)
+
+  def test_no_touch_preserves_explicit_sunnylink_consent(self):
+    p = FakeParams({"CompletedSunnylinkConsentVersion": sunnylink_consent_version, "SunnylinkEnabled": b"1"})
+    with patch.object(auto_bypass, "needs_onboarding_bypass", return_value=True), \
+         patch.object(auto_bypass, "cabin_camera_missing", return_value=False):
+      changes = auto_bypass.apply_auto_bypass(p)
+    self.assertNotIn("CompletedSunnylinkConsentVersion", changes)
+    self.assertNotIn("SunnylinkEnabled", changes)
+    self.assertEqual(p.get("CompletedSunnylinkConsentVersion"), sunnylink_consent_version)
+    self.assertTrue(p.get_bool("SunnylinkEnabled"))
 
   def test_normal_device_untouched(self):
     p = FakeParams({"CompletedTrainingVersion": "0"})

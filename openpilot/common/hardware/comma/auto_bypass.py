@@ -15,7 +15,14 @@ and PC/dev setups are untouched. Users can still change the params afterwards.
 import logging
 from typing import TYPE_CHECKING
 
-from openpilot.common.version import terms_version, terms_version_sp, training_version
+from openpilot.common.version import (
+  sunnylink_consent_declined,
+  sunnylink_consent_version,
+  terms_version,
+  terms_version_sp,
+  training_version,
+  training_version_sp,
+)
 
 if TYPE_CHECKING:
   from openpilot.common.params import Params
@@ -55,10 +62,22 @@ def apply_auto_bypass(params: "Params | None" = None) -> dict[str, str]:
   changes: dict[str, str] = {}
 
   if needs_onboarding_bypass():
+    # Both native OnboardingWindow (layouts/onboarding.py:92-110) and the
+    # WebUI (/api/opui/onboarding) require terms + training + sunnylink consent.
+    # Without sunnylink consent the WebUI opens a modal onboarding dialog whose
+    # overlay blocks every click; without CompletedTrainingVersionSP the native
+    # UI keeps showing the training guide. Decline optional sunnylink when the
+    # user has not already made an explicit consent choice.
+    existing_consent = p.get("CompletedSunnylinkConsentVersion")
+    consent_value = None
+    if existing_consent not in {sunnylink_consent_version, sunnylink_consent_declined}:
+      consent_value = sunnylink_consent_declined
+
     for key, value in (
       ("HasAcceptedTerms", terms_version),
       ("HasAcceptedTermsSP", terms_version_sp),
       ("CompletedTrainingVersion", training_version),
+      ("CompletedTrainingVersionSP", training_version_sp),
     ):
       try:
         if p.get(key) != value:
@@ -66,7 +85,16 @@ def apply_auto_bypass(params: "Params | None" = None) -> dict[str, str]:
           changes[key] = value
       except Exception:
         _log.exception(f"auto_bypass: failed to set {key}")
-    _log.info("auto_bypass: no usable display/touch; bypassed onboarding terms and training guide")
+    if consent_value is not None:
+      try:
+        p.put("CompletedSunnylinkConsentVersion", consent_value, block=True)
+        changes["CompletedSunnylinkConsentVersion"] = consent_value
+        if p.get_bool("SunnylinkEnabled"):
+          p.put_bool("SunnylinkEnabled", False, block=True)
+          changes["SunnylinkEnabled"] = "0"
+      except Exception:
+        _log.exception("auto_bypass: failed to decline sunnylink consent")
+    _log.info("auto_bypass: no usable display/touch; bypassed onboarding terms, training guide and sunnylink consent")
 
   if cabin_camera_missing(p):
     # Close the DM2 engine gate and always-on DM latch, and set the master
