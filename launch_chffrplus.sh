@@ -1298,11 +1298,11 @@ ensure_app_cgroup() {
   local v1=/dev/cpusets
   local v2=/sys/fs/cgroup
   [ -f "$v1/cgroup.procs" ] && {
-    echo "$pid" > "$v1/cgroup.procs" 2>/dev/null || \
+    echo "$pid" 2>/dev/null > "$v1/cgroup.procs" || \
       sudo -n sh -c "echo $pid > $v1/cgroup.procs" 2>/dev/null || true
   }
   [ -f "$v2/cgroup.procs" ] && {
-    echo "$pid" > "$v2/cgroup.procs" 2>/dev/null || \
+    echo "$pid" 2>/dev/null > "$v2/cgroup.procs" || \
       sudo -n sh -c "echo $pid > $v2/cgroup.procs" 2>/dev/null || true
   }
 }
