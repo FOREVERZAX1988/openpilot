@@ -98,6 +98,12 @@ LFS_POINTER_PROBES = (
   "openpilot/selfdrive/assets/fonts/Inter-Regular.ttf",
   "openpilot/selfdrive/assets/fonts/OpFont-Regular.otf",
 )
+# Transient CDN / smart-HTTP failures are common during LFS downloads. Keep the
+# full stderr on disk so the web/screen setup wizard can show a real diagnosis
+# even though /data/tmppilot is cleaned up between attempts.
+LFS_ERROR_LOG = "/tmp/carrot_lfs_error.log"
+LFS_PULL_ATTEMPTS = 3
+LFS_SUBMODULE_ATTEMPTS = 2
 
 
 class GitInstallError(Exception):
@@ -105,6 +111,17 @@ class GitInstallError(Exception):
     super().__init__(f"{kind}: {detail}" if detail else kind)
     self.kind = kind
     self.detail = detail
+
+
+def record_lfs_error(message: str) -> str:
+  """Persist full LFS failure details outside /data/tmppilot."""
+  text = (message or "").strip()[-8000:]
+  try:
+    with open(LFS_ERROR_LOG, "w", encoding="utf-8") as f:
+      f.write(text + "\n")
+  except OSError:
+    pass
+  return text
 
 
 def clean_target(target: str) -> str:
@@ -471,6 +488,10 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
   _check_cancel(cancel)
   sync_clock()
   _check_cancel(cancel)
+  try:
+    os.unlink(LFS_ERROR_LOG)
+  except OSError:
+    pass
 
   if on_status is not None:
     on_status("clone")
@@ -552,17 +573,39 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
       _check_cancel(cancel)
       lfs_error = str(e)[:200]
     if lfs_error and has_pointers:
+      record_lfs_error(lfs_error)
       raise GitInstallError("lfs_failed", f"未检测到 git-lfs，无法拉取 LFS 资源：{lfs_error}")
     if lfs_files:
-      result = _run_lfs_with_heartbeat(["git", "-C", TMP_PATH, "lfs", "pull"],
-                                       cancel=cancel, timeout=1800,
-                                       on_status=on_status, on_progress=on_progress)
-      if result.returncode != 0:
-        raise GitInstallError("lfs_failed", (result.stderr or "").strip()[-400:])
-      _run_lfs_with_heartbeat(["git", "-C", TMP_PATH, "submodule", "foreach", "--recursive",
-                               "git", "lfs", "pull"],
-                              cancel=cancel, timeout=1800,
-                              on_status=on_status, on_progress=on_progress)
+      def _lfs_pull(step: str, cmd: list[str], attempts: int) -> None:
+        detail = ""
+        for attempt in range(attempts):
+          _check_cancel(cancel)
+          if attempt and on_progress is not None:
+            on_progress(0)
+          try:
+            result = _run_lfs_with_heartbeat(cmd, cancel=cancel, timeout=1800,
+                                             on_status=on_status, on_progress=on_progress)
+          except GitInstallError as e:
+            if e.kind == "cancelled":
+              raise
+            detail = e.detail
+            continue
+          except Exception as e:
+            _check_cancel(cancel)
+            detail = str(e)
+            continue
+          if result.returncode == 0:
+            return
+          detail = (result.stderr or "").strip() or f"exit {result.returncode}"
+        record_lfs_error(f"{step} failed after {attempts} attempts:\n{detail}")
+        raise GitInstallError("lfs_failed",
+                              f"{step} 失败（重试 {attempts} 次）：{detail[-400:]}；详见 {LFS_ERROR_LOG}")
+
+      _lfs_pull("git lfs pull", ["git", "-C", TMP_PATH, "lfs", "pull"], LFS_PULL_ATTEMPTS)
+      # submodule LFS pull used to ignore its return code, silently leaving
+      # submodule fonts/models as pointer files.
+      _lfs_pull("submodule git lfs pull", ["git", "-C", TMP_PATH, "submodule", "foreach", "--recursive",
+                                           "git", "lfs", "pull"], LFS_SUBMODULE_ATTEMPTS)
 
   _check_cancel(cancel)
   # validate the tree before touching the current install
@@ -573,7 +616,9 @@ def install_from_git(clone_url: str, branch: str | None = None, on_status=None, 
     if os.path.isfile(probe_path):
       with open(probe_path, "rb") as f:
         if f.read(30).startswith(b"version https://git-lfs"):
-          raise GitInstallError("lfs_failed", f"{probe} is still a pointer file")
+          msg = f"{probe} is still a pointer file"
+          record_lfs_error(msg)
+          raise GitInstallError("lfs_failed", msg)
 
   # point of no return: from here the live install is replaced
   _check_cancel(cancel)
