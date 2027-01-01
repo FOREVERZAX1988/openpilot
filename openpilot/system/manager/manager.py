@@ -299,6 +299,29 @@ def manager_thread() -> None:
 
 
 _SINGLETON_LOCK_PATH = "/dev/shm/openpilot_manager.lock"
+_SINGLETON_LOCK_FD: int | None = None
+
+
+def _close_singleton_lock_in_child() -> None:
+  """Drop the inherited flock fd in forked daemons.
+
+  O_CLOEXEC only closes fds across exec, but PythonProcess and NativeProcess
+  start via multiprocessing's fork. A forked daemon that outlives manager keeps
+  the shared flock open file description alive and blocks every future manager
+  even though the recorded holder pid is dead.
+  """
+  global _SINGLETON_LOCK_FD
+  fd = _SINGLETON_LOCK_FD
+  _SINGLETON_LOCK_FD = None
+  if fd is not None:
+    try:
+      os.close(fd)
+    except OSError:
+      pass
+
+
+if hasattr(os, "register_at_fork"):
+  os.register_at_fork(after_in_child=_close_singleton_lock_in_child)
 
 
 def _lock_holder_pid(fd: int) -> int | None:
@@ -367,7 +390,10 @@ def _acquire_singleton_lock() -> bool:
     os.write(fd, f"{os.getpid()}\n".encode())
   except OSError:
     pass
-  # fd intentionally never closed: the lock lives for the process lifetime.
+  # fd intentionally never closed in manager itself: the lock lives for the
+  # process lifetime, while forked children drop it via register_at_fork.
+  global _SINGLETON_LOCK_FD
+  _SINGLETON_LOCK_FD = fd
   return True
 
 

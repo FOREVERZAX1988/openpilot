@@ -49,3 +49,27 @@ subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3)"], close_fds
     assert manager._acquire_singleton_lock() is True
   finally:
     manager._SINGLETON_LOCK_PATH = old_path
+
+
+def test_singleton_lock_not_inherited_by_forked_daemon(tmp_path):
+  """A fork-without-exec daemon (PythonProcess) must not keep the flock alive."""
+  lock_path = str(tmp_path / "manager_fork.lock")
+  script = f"""
+import os, sys, time
+from openpilot.system.manager import manager
+manager._SINGLETON_LOCK_PATH = {lock_path!r}
+assert manager._acquire_singleton_lock() is True
+pid = os.fork()
+if pid == 0:
+  time.sleep(3)
+  os._exit(0)
+"""
+  holder = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+  assert holder.returncode == 0, holder.stderr
+
+  old_path = manager._SINGLETON_LOCK_PATH
+  manager._SINGLETON_LOCK_PATH = lock_path
+  try:
+    assert manager._acquire_singleton_lock() is True
+  finally:
+    manager._SINGLETON_LOCK_PATH = old_path

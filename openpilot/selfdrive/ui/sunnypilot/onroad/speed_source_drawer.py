@@ -283,7 +283,11 @@ class SpeedSourceDrawer:
     bounds = self.bounds(rect, drawer_top)
     panel = rl.Rectangle(bounds.x + bounds.width - SOURCE_DRAWER_WIDTH, bounds.y, SOURCE_DRAWER_WIDTH, bounds.height)
     # Scissor is not stacked in Raylib. This is a top-level HUD widget.
-    rl.rl_draw_render_batch_active()
+    # raylib_nb (AGNOS comma wheel) does not export the desktop render-batch
+    # helper; only call it when the backend provides it.
+    _flush_batch = getattr(rl, "rl_draw_render_batch_active", None)
+    if _flush_batch is not None:
+      _flush_batch()
     rl.begin_scissor_mode(math.ceil(bounds.x), math.ceil(bounds.y), math.ceil(bounds.width), math.ceil(bounds.height))
     try:
       _draw_source_contents(state, panel)
@@ -295,7 +299,8 @@ class SpeedSourceDrawer:
       rl.draw_rectangle_gradient_h(math.ceil(bounds.x), math.ceil(top + cap), math.ceil(width), int(bottom - top - 2 * cap), shade, clear)
       rl.draw_rectangle_gradient_ex(rl.Rectangle(bounds.x, bottom - cap, width, cap), shade, clear, clear, clear)
     finally:
-      rl.rl_draw_render_batch_active()
+      if _flush_batch is not None:
+        _flush_batch()
       rl.end_scissor_mode()
     rim = rl.Color(230, 218, 246, round(46 * self.progress))
     rl.draw_line_ex(rl.Vector2(bounds.x - 0.5, drawer_top + 16),

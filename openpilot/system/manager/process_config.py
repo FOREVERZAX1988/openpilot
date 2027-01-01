@@ -175,7 +175,13 @@ def livestream(started: bool, params: Params, CP: car.CarParams) -> bool:
   # can restore the always-on behavior with LiveStreamOnroadEnabled.
   # manager re-evaluates this every loop, so the stream pauses on ignition-on
   # and resumes automatically once parked.
-  return params.get_bool("IsLiveStreaming") and (not started or params.get_bool("LiveStreamOnroadEnabled"))
+  if not params.get_bool("IsLiveStreaming") or not started:
+    return False
+  try:
+    return params.get_bool("LiveStreamOnroadEnabled")
+  except Exception:
+    # Older libparams_c.so built before this key was registered.
+    return False
 
 def enable_webrtc(started: bool, params: Params, CP: car.CarParams) -> bool:
   # Cluster HUD and Carrot Vision can consume the road camera concurrently.
