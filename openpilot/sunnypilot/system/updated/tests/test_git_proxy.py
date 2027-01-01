@@ -53,14 +53,23 @@ class TestBuildCandidates(unittest.TestCase):
     self.assertEqual(candidates, ["https://github.com/x/y.git"])
 
   def test_builtin_github_proxies_not_applied_to_cnb_upstream(self):
-    # A GitHub read-through proxy can answer ls-remote for cnb.cool but block
-    # its LFS batch API (Cloudflare 1010), breaking git lfs pull.
+    # A GitHub read-through proxy can answer ls-remote for cnb.cool yet fail
+    # to serve its traffic or its LFS batch API (Cloudflare 1010).
     upstream = "https://cnb.cool/mouxancnb/openpilot.git"
     self.assertEqual(build_candidates(upstream), [upstream])
     self.assertEqual(
       build_candidates(upstream, extra_prefixes=("https://my-proxy.example/",)),
       [upstream, "https://my-proxy.example/" + upstream],
     )
+
+  def test_builtin_proxy_never_wraps_non_github_submodule(self):
+    from openpilot.sunnypilot.system.updated.git_proxy import submodule_prefix_for
+
+    builtin = PROXY_PREFIXES[0]
+    self.assertEqual(submodule_prefix_for(builtin, "https://github.com/x/y.git"), builtin)
+    self.assertEqual(submodule_prefix_for(builtin, "https://cnb.cool/mouxancnb/ai.git"), "")
+    custom = "https://my-proxy.example/"
+    self.assertEqual(submodule_prefix_for(custom, "https://cnb.cool/mouxancnb/ai.git"), custom)
 
   def test_proxy_url_for(self):
     self.assertEqual(

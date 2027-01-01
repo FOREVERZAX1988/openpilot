@@ -118,11 +118,11 @@ def build_candidates(upstream_url: str, use_proxies: bool = True,
   built-in list because the user added them for a reason the built-in list
   cannot know about.
 
-  Built-in PROXY_PREFIXES are GitHub read-through proxies. A proxy can answer
-  `git ls-remote` for a non-GitHub host like cnb.cool yet block its LFS batch
-  API (Cloudflare 1010), so rewriting a cnb.cool origin to such a proxy breaks
-  `git lfs pull` during update/install. Only apply built-in prefixes to
-  GitHub upstreams; user-supplied prefixes are still honoured on any host.
+  Built-in PROXY_PREFIXES are GitHub read-through proxies. They can answer
+  `git ls-remote` for a non-GitHub host like cnb.cool even though they do not
+  reliably serve that host's traffic or its LFS batch API (Cloudflare 1010).
+  Only apply built-in prefixes to GitHub upstreams; user-supplied prefixes are
+  still honoured on any host.
   """
   candidates = [upstream_url]
   if use_proxies:
@@ -418,6 +418,13 @@ def apply_source(root: str, upstream_url: str, prefix: str) -> int:
   return changed
 
 
+def submodule_prefix_for(prefix: str, upstream: str) -> str:
+  """Built-in GitHub proxies must not wrap non-GitHub submodule URLs."""
+  if prefix in PROXY_PREFIXES and not is_github_url(upstream):
+    return ""
+  return prefix
+
+
 def apply_submodules(root: str, prefix: str) -> int:
   """Point every submodule at the proxy, in both places git looks.
 
@@ -439,12 +446,12 @@ def apply_submodules(root: str, prefix: str) -> int:
     upstream = out.strip() if code == 0 else ""
     if not upstream:
       continue
-    if rewrite_remote(proxy_url_for(upstream, prefix), cwd=sub_root):
+    if rewrite_remote(proxy_url_for(upstream, submodule_prefix_for(prefix, upstream)), cwd=sub_root):
       changed += 1
 
   for section, sm_path, upstream in entries:
     sub_root = os.path.join(root, sm_path)
-    proxy_sub_url = proxy_url_for(upstream, prefix)
+    proxy_sub_url = proxy_url_for(upstream, submodule_prefix_for(prefix, upstream))
 
     if os.path.isdir(os.path.join(sub_root, ".git")) or os.path.isfile(os.path.join(sub_root, ".git")):
       if rewrite_remote(proxy_sub_url, cwd=sub_root):
