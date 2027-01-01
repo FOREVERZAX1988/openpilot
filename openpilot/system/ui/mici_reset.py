@@ -130,8 +130,12 @@ class Reset(Widget):
 
     # Removing data and formatting
     rm = subprocess.run("sudo rm -rf /data/*", shell=True).returncode
-    subprocess.run(f"sudo umount {USERDATA}", shell=True)
-    fmt = subprocess.run(f"yes | sudo mkfs.ext4 {USERDATA}", shell=True).returncode
+    umount = subprocess.run(f"sudo umount {USERDATA}", shell=True)
+    if umount.returncode != 0:
+      subprocess.run(f"sudo umount -l {USERDATA}", shell=True)
+    with open("/proc/mounts", encoding="utf-8") as f:
+      userdata_mounted = USERDATA in f.read()
+    fmt = 1 if userdata_mounted else subprocess.run(f"yes | sudo mkfs.ext4 {USERDATA}", shell=True).returncode
 
     if rm == 0 or fmt == 0:
       subprocess.run("sudo reboot", shell=True)

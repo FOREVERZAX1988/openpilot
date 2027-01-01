@@ -591,10 +591,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LoudBlindspotAlertMuteAtStandstill", {PERSISTENT | BACKUP, BOOL, "0"}},  // StarPilot blind-spot advisory: mute only the disengaged advisory while parked/stopped
     {"WebPushVapidKeys", {PERSISTENT | BACKUP, STRING}},
     {"WebPushSubscriptions", {PERSISTENT | BACKUP, STRING}},
-    // Ensures steer-to-zero Mazda torque defaults are seeded once.
-    {"MazdaTorqueDefaultsApplied", {PERSISTENT | BACKUP, BOOL}},
-    // Tune version last seeded for the steer-to-zero Mazda EPS; a bump re-seeds everyone once.
-    {"MazdaTorqueTuneSeeded", {PERSISTENT | BACKUP, FLOAT}},
 
     {"DistractionDetectionLevel", {PERSISTENT | BACKUP, INT, "1"}},
     {"DisableDM", {PERSISTENT | BACKUP, BOOL, "0"}},

@@ -148,15 +148,25 @@ class Reset(Widget):
     if PC:
       return
 
-    # Best effort to wipe NVMe
+    # Best effort to wipe NVMe. Never mkfs a still-mounted device: deleter /
+    # uploader can hold files on /data/media and make a plain umount fail.
     if HARDWARE.get_device_type() == "tici" and os.path.exists(NVME):
-      subprocess.run(f"sudo umount {NVME}", shell=True)
-      subprocess.run(f"yes | sudo mkfs.ext4 {NVME}", shell=True)
+      umount = subprocess.run(f"sudo umount {NVME}", shell=True)
+      if umount.returncode != 0:
+        subprocess.run(f"sudo umount -l {NVME}", shell=True)
+      with open("/proc/mounts", encoding="utf-8") as f:
+        still_mounted = NVME in f.read()
+      if not still_mounted:
+        subprocess.run(f"yes | sudo mkfs.ext4 {NVME}", shell=True)
 
     # Removing data and formatting
     rm = subprocess.run("sudo rm -rf /data/*", shell=True).returncode
-    subprocess.run(f"sudo umount {USERDATA}", shell=True)
-    fmt = subprocess.run(f"yes | sudo mkfs.ext4 {USERDATA}", shell=True).returncode
+    umount = subprocess.run(f"sudo umount {USERDATA}", shell=True)
+    if umount.returncode != 0:
+      subprocess.run(f"sudo umount -l {USERDATA}", shell=True)
+    with open("/proc/mounts", encoding="utf-8") as f:
+      userdata_mounted = USERDATA in f.read()
+    fmt = 1 if userdata_mounted else subprocess.run(f"yes | sudo mkfs.ext4 {USERDATA}", shell=True).returncode
 
     if rm == 0 or fmt == 0:
       subprocess.run("sudo reboot", shell=True)
