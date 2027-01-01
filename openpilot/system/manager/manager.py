@@ -79,6 +79,17 @@ def manager_init() -> None:
   if params.get("AlwaysOnDM") is None and not params.get_bool("DisableDM"):
     params.put_bool("AlwaysOnDM", True, block=True)
   if COMMA_HARDWARE:
+    # Headless / no-touch / no-cabin-camera devices cannot complete the
+    # interactive onboarding guide or run driver monitoring. Apply the
+    # hardware-driven bypasses before defaults and process startup so
+    # startup_blockers clears and DM-dependent alerts stay off.
+    try:
+      from openpilot.common.hardware.comma.auto_bypass import apply_auto_bypass
+      if bypassed := apply_auto_bypass(params):
+        cloudlog.info(f"auto_bypass: applied {bypassed}")
+    except Exception:
+      cloudlog.exception("auto_bypass: failed to apply hardware bypasses")
+
     headless_override = os.getenv("OPENPILOT_HEADLESS", "").strip().lower()
     if headless_override in ("1", "true", "yes"):
       try:
