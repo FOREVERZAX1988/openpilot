@@ -1311,6 +1311,9 @@ launch() {
   : > /tmp/launch_ts.log 2>/dev/null
   launch_stage "launch enter"
   ensure_app_cgroup
+  # AGNOS invokes this script from /data/openpilot; a manual SSH/tmux restart
+  # may start from /home/comma, which breaks every relative `cd` and `./manager.py`.
+  cd "$DIR" 2>/dev/null || true
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
 
   if [ -f "${DIR}/.overlay_init" ]; then
