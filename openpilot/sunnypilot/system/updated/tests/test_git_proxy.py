@@ -52,6 +52,16 @@ class TestBuildCandidates(unittest.TestCase):
     candidates = build_candidates("https://github.com/x/y.git", use_proxies=False)
     self.assertEqual(candidates, ["https://github.com/x/y.git"])
 
+  def test_builtin_github_proxies_not_applied_to_cnb_upstream(self):
+    # A GitHub read-through proxy can answer ls-remote for cnb.cool but block
+    # its LFS batch API (Cloudflare 1010), breaking git lfs pull.
+    upstream = "https://cnb.cool/mouxancnb/openpilot.git"
+    self.assertEqual(build_candidates(upstream), [upstream])
+    self.assertEqual(
+      build_candidates(upstream, extra_prefixes=("https://my-proxy.example/",)),
+      [upstream, "https://my-proxy.example/" + upstream],
+    )
+
   def test_proxy_url_for(self):
     self.assertEqual(
       proxy_url_for("https://github.com/x/y.git", "https://gh-proxy.com/"),

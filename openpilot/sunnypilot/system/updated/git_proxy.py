@@ -96,6 +96,16 @@ class ProbeResult:
     return self.url
 
 
+def is_github_url(url: str) -> bool:
+  """True when url points at github.com (the hosts the built-in proxies mirror)."""
+  try:
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+  except ValueError:
+    return False
+  return host in ("github.com", "www.github.com")
+
+
 def build_candidates(upstream_url: str, use_proxies: bool = True,
                      extra_prefixes: tuple[str, ...] = ()) -> list[str]:
   """The official source first, then each proxy wrapping it.
@@ -107,14 +117,21 @@ def build_candidates(upstream_url: str, use_proxies: bool = True,
   `extra_prefixes` are the user's own additions; they are probed before the
   built-in list because the user added them for a reason the built-in list
   cannot know about.
+
+  Built-in PROXY_PREFIXES are GitHub read-through proxies. A proxy can answer
+  `git ls-remote` for a non-GitHub host like cnb.cool yet block its LFS batch
+  API (Cloudflare 1010), so rewriting a cnb.cool origin to such a proxy breaks
+  `git lfs pull` during update/install. Only apply built-in prefixes to
+  GitHub upstreams; user-supplied prefixes are still honoured on any host.
   """
   candidates = [upstream_url]
   if use_proxies:
     for prefix in extra_prefixes:
       if prefix not in PROXY_PREFIXES:
         candidates.append(f"{prefix}{upstream_url}")
-    for prefix in PROXY_PREFIXES:
-      candidates.append(f"{prefix}{upstream_url}")
+    if is_github_url(upstream_url):
+      for prefix in PROXY_PREFIXES:
+        candidates.append(f"{prefix}{upstream_url}")
   return candidates
 
 
