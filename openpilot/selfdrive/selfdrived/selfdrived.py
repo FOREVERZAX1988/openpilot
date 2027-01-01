@@ -85,6 +85,10 @@ TurnDirection = custom.ModelDataV2SP.TurnDirection
 
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
 
+# Observational feeds whose timing/validity must never gate commIssue.
+# Controls-path liveness is enforced by pandaStates, carState and carControl.
+OBSERVATIONAL_COMM_IGNORE = ('driverMonitoringState', 'managerState', 'peripheralState', 'liveLocationKalman')
+
 
 class SelfdriveD:
   def __init__(self, CP=None, CP_SP=None):
@@ -163,10 +167,17 @@ class SelfdriveD:
     # - though that net is normally unreachable, since manager reaps and
     # restarts a dead process before its managerState pass publishes, so the
     # published frame already reflects the restarted process.
+    # peripheralState is pandad's 2Hz power/fan telemetry (voltage, current,
+    # fanSpeedRpm), not a controls-path input. On a C3 with dual pandas or a
+    # marginal 11-12V supply, one dropped USB health control transfer or an
+    # aux-panda reconnect stalls this 2Hz stream for >0.5s and selfdrived raised
+    # "进程间通信问题 peripheralState" (SOFT_DISABLE) with no CAN/control fault.
+    # A real panda outage is still caught by the 10Hz pandaStates feed,
+    # carState.canValid/canTimeout, and processNotRunning; voltage and fan
+    # readings below keep working since ignore only affects all_checks().
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan', 'liveTracks'] \
              + ['modelDataV2SP', 'longitudinalPlanSP', 'carStateSP', 'carrotManSP', 'carrotNaviSP'] \
-             + ['driverMonitoringState', 'managerState'] \
-             + ['liveLocationKalman']
+             + list(OBSERVATIONAL_COMM_IGNORE)
     # liveLocationKalman serves the impact-dashcam advisory only; it must not
     # gate controls readiness. Its msg.valid derives from locationd's *entire*
     # input set (cameraOdometry, GPS sanity, IMU, carState via allValid()) plus
