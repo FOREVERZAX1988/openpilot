@@ -335,7 +335,10 @@ def _acquire_singleton_lock() -> bool:
   lock_path = _SINGLETON_LOCK_PATH
   holder = None
   try:
-    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+    # O_CLOEXEC is essential: manager spawns long-lived children (updated, loggerd,
+    # etc.). Without it, an orphaned child inherits the flock fd and keeps holding
+    # the singleton lock forever after manager dies, blocking every future manager.
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o644)
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
   except OSError:
     try:
