@@ -50,6 +50,17 @@
 DEFAULT_REPO_URL="https://cnb.cool/mouxancnb/openpilot.git"
 DEFAULT_BRANCH="staging"
 
+# AGNOS ships git-lfs in /usr/local/venv/bin and symlinks it into git's
+# exec-path (/usr/lib/git-core), neither of which is in the default login PATH.
+# `git lfs` works but `command -v git-lfs` fails, falsely reporting "git-lfs
+# not installed" and aborting the install. Make both locations discoverable.
+if command -v git >/dev/null 2>&1; then
+  GIT_EXEC_PATH="$(git --exec-path 2>/dev/null || true)"
+  [ -n "$GIT_EXEC_PATH" ] && PATH="$PATH:$GIT_EXEC_PATH"
+fi
+PATH="$PATH:/usr/local/venv/bin"
+export PATH
+
 TARGET="${1:-}"
 ARG_BRANCH="${2:-}"
 # 向后兼容旧变量：REPO_URL / BRANCH
@@ -397,9 +408,18 @@ install_git_attempt() {  # url branch
   [ -n "$branch" ] && brargs=(-b "$branch")
   sudo rm -rf "$TMP_PATH"
 
+  # 设备未装 git-lfs 时，/home/comma/.gitconfig 的 lfs 过滤器会把 checkout 打挂
+  # （git-lfs: command not found → smudge filter lfs failed）。此时 clone 先绕过
+  # 过滤器；若仓库真有 LFS 指针，由 finish_git_install 的指针校验报出明确原因。
+  local -a lfsargs=()
+  if ! command -v git-lfs >/dev/null 2>&1; then
+    echo "    注意：设备未安装 git-lfs，先用绕过 LFS 过滤器的方式克隆"
+    lfsargs=(-c filter.lfs.smudge= -c filter.lfs.clean= -c filter.lfs.process= -c filter.lfs.required=false)
+  fi
+
   echo "    克隆 $url${branch:+（分支 $branch）}"
   if run_tracked clone "正在克隆仓库…" "$url" 0 55 \
-      git clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
+      git "${lfsargs[@]}" clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
     return 0
   fi
   if { [ "$host" = "github.com" ] || [ "$host" = "www.github.com" ]; } && [ "$GH_PROXY" != "direct" ]; then
@@ -407,7 +427,7 @@ install_git_attempt() {  # url branch
     write_status clone "直连失败，改走 gh-proxy 加速…" 0 "$url"
     sudo rm -rf "$TMP_PATH"
     if run_tracked clone "正在克隆仓库（gh-proxy）…" "$url" 0 55 \
-        git -c "url.$GH_PROXY/https://github.com/.insteadOf=https://github.com/" \
+        git "${lfsargs[@]}" -c "url.$GH_PROXY/https://github.com/.insteadOf=https://github.com/" \
         clone --progress --depth=1 "${brargs[@]}" "$url" "$TMP_PATH"; then
       git -C "$TMP_PATH" config "url.$GH_PROXY/https://github.com/.insteadOf" "https://github.com/" >/dev/null 2>&1 || true
       return 0
@@ -424,9 +444,22 @@ finish_git_install() {  # url branch
   # ---- 子仓库：源码树带 .gitmodules 才需要拉（发布树/第三方并入树没有）----
   if [ -f "$TMP_PATH/.gitmodules" ]; then
     echo "    检测到 .gitmodules，拉取子仓库（浅克隆，可能需要几分钟）..."
-    if ! run_tracked submodules "正在拉取子模块…" "$url" 55 20 \
-        git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive; then
-      LAST_GIT_ERROR="子模块拉取失败，检查网络"
+    # Submodule fetches hit many hosts (including gh-proxy for GitHub ones), so a
+    # single transient TLS/stall error used to abort the whole install. Retry a
+    # few times; `submodule update --init` resumes already-checked-out submodules.
+    local sub_attempt=1 sub_ok=0
+    while [ "$sub_attempt" -le 3 ]; do
+      if run_tracked submodules "正在拉取子模块…" "$url" 55 20 \
+          git -C "$TMP_PATH" submodule update --init --progress --depth=1 --recursive; then
+        sub_ok=1
+        break
+      fi
+      echo "    子模块第 $sub_attempt 次拉取失败，重试…"
+      sub_attempt=$((sub_attempt + 1))
+      sleep 2
+    done
+    if [ "$sub_ok" -ne 1 ]; then
+      LAST_GIT_ERROR="子模块拉取失败（重试 3 次仍失败），检查网络"
       return 1
     fi
     local nsub
@@ -438,6 +471,11 @@ finish_git_install() {  # url branch
 
   # ---- LFS 资产 ----
   write_status deps "正在检查 LFS 资源…" 75 "$url"
+  if ! command -v git-lfs >/dev/null 2>&1 && \
+      grep -rqs "filter=lfs" "$TMP_PATH/.gitattributes" "$TMP_PATH"/*/.gitattributes 2>/dev/null; then
+    LAST_GIT_ERROR="设备未安装 git-lfs，仓库的 LFS 资产（字体/模型）无法拉取；把 git-lfs 装到 PATH（如 /usr/local/bin/git-lfs）后重跑"
+    return 1
+  fi
   git -C "$TMP_PATH" lfs install --local >/dev/null 2>&1 || true
   if git -C "$TMP_PATH" lfs ls-files 2>/dev/null | grep -q .; then
     echo "    检测到 LFS 指针，拉取 LFS 资产..."
@@ -463,7 +501,11 @@ finish_git_install() {  # url branch
     hdr="$(head -c 30 "$probe" 2>/dev/null || true)"
     case "$hdr" in
       *git-lfs*)
-        LAST_GIT_ERROR="LFS 资产仍是指针占位（字体/UI 资源将损坏）"
+        if ! command -v git-lfs >/dev/null 2>&1; then
+          LAST_GIT_ERROR="设备未安装 git-lfs，仓库的 LFS 资产（字体/模型）仍是指针占位；把 git-lfs 装到 PATH（如 /usr/local/bin/git-lfs）后重跑"
+        else
+          LAST_GIT_ERROR="LFS 资产仍是指针占位（字体/UI 资源将损坏）"
+        fi
         return 1
         ;;
     esac
@@ -475,13 +517,22 @@ replace_install() {  # url branch
   local url="$1" branch="$2" src_commit
   write_status install "正在写入安装…" 94 "$url"
   src_commit="$(git -C "$TMP_PATH" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-  mkdir -p /data/safe_test
+  # /data/openpilot 与 /data/safe_test 可能属 root（旧门户以 root 安装过），
+  # comma 用户 rename 进 root 属主的目录会 EACCES，所以备份/替换统一走 sudo。
+  sudo mkdir -p /data/safe_test
   sudo rm -rf "$BACKUP"
   if [ -d "$INSTALL_PATH" ]; then
     echo "    旧安装备份到 $BACKUP"
-    mv "$INSTALL_PATH" "$BACKUP"
+    if ! sudo mv "$INSTALL_PATH" "$BACKUP"; then
+      echo "错误：备份旧安装失败（$INSTALL_PATH -> $BACKUP）" >&2
+      exit 1
+    fi
   fi
-  mv "$TMP_PATH" "$INSTALL_PATH"
+  if ! sudo mv "$TMP_PATH" "$INSTALL_PATH"; then
+    echo "错误：写入新安装失败（$TMP_PATH -> $INSTALL_PATH）" >&2
+    exit 1
+  fi
+  sudo chown -R comma:comma "$INSTALL_PATH" 2>/dev/null || true
   chmod +x "$INSTALL_PATH"/launch_*.sh 2>/dev/null || true
   echo "    已安装版本: ${branch:-默认分支} @ $src_commit"
   if [ -f "$INSTALL_PATH/.gitmodules" ]; then
@@ -547,6 +598,7 @@ inject_ssh_keys() {
   fetch_keys() {
     if [ "$GITHUB_USER" = "mouxangithub" ]; then
       curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/test/tools/release/github_keys.txt" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
+      curl -fsSL -m 20 "https://cnb.cool/mouxancnb/openpilot/-/git/raw/master/tools/release/github_keys.txt" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
       curl -fsSL -m 20 "https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
       [ "$GH_PROXY" != "direct" ] && curl -fsSL -m 20 "$GH_PROXY/https://raw.githubusercontent.com/$keys_path_raw" -o "$keys_tmp" 2>/dev/null && [ -s "$keys_tmp" ] && return 0
     fi
@@ -555,13 +607,21 @@ inject_ssh_keys() {
     return 1
   }
   if fetch_keys && grep -qE '^(ssh-|ecdsa-|sk-)' "$keys_tmp"; then
-    mv "$keys_tmp" /data/params/d/GithubSshKeys
-    echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' /data/params/d/GithubSshKeys) 把，来源 $GITHUB_USER）"
+    local keys_dst=/data/params/d/GithubSshKeys
+    # 合并而不是覆盖：保留设备上原有的公钥，只追加新拉到的，避免把正在用的登录钥匙挤掉
+    if [ -s "$keys_dst" ]; then
+      while IFS= read -r old_key; do
+        [ -n "$old_key" ] || continue
+        grep -qxF "$old_key" "$keys_tmp" || printf '%s\n' "$old_key" >> "$keys_tmp"
+      done < "$keys_dst"
+    fi
+    mv "$keys_tmp" "$keys_dst"
+    echo "    已注入 SSH 公钥（$(grep -cE '^(ssh-|ecdsa-|sk-)' "$keys_dst") 把，来源 $GITHUB_USER，已保留原有公钥）"
   else
     rm -f "$keys_tmp"
     echo "    警告：所有通道拉取公钥失败，SSH 可能无法登录；可稍后手动写入 /data/params/d/GithubSshKeys" >&2
   fi
-  echo -n "1" > /data/params/d/SshEnabled
+  echo -n "1" | sudo tee /data/params/d/SshEnabled >/dev/null 2>&1 || echo "    警告：写入 SshEnabled 失败" >&2
   cp /data/params/d/GithubSshKeys /tmp/authorized_keys 2>/dev/null || true
   sudo ssh-keygen -A -f /data >/dev/null 2>&1 || true
 }
@@ -613,6 +673,28 @@ restart_openpilot() {
 }
 
 # ================================================================ main
+# AGNOS puts sshd in /background/ssh with a 128M cgroup v2 memory.max (parent
+# /background is 512M). `curl | bash` inherits that cgroup, so git index-pack
+# on the openpilot clone gets OOM-killed ("fatal: write error: Cannot allocate
+# memory") even when the device has GBs of free RAM. Raise the limits for the
+# install on older images; no-op once AGNOS ships the 2G limits.
+ensure_cgroup_memory() {
+  local parent=/sys/fs/cgroup/background
+  local ssh_cg="$parent/ssh"
+  [ -f "$ssh_cg/memory.max" ] || return 0
+  local lim
+  lim="$(cat "$ssh_cg/memory.max" 2>/dev/null || true)"
+  case "$lim" in
+    max) return 0 ;;
+    ''|*[!0-9]*) return 0 ;;
+  esac
+  if [ "$lim" -lt 1073741824 ]; then
+    echo "    SSH cgroup 内存上限仅 $((lim / 1048576))MB，提升至 2GB 以避免 git clone OOM"
+    sudo -n sh -c "echo 2G > $parent/memory.max 2>/dev/null; echo 2G > $ssh_cg/memory.max 2>/dev/null; echo 2048 > $parent/pids.max 2>/dev/null" || \
+      echo "    警告：无法提升 cgroup 上限（缺少 sudo 权限），克隆大仓库可能 OOM" >&2
+  fi
+}
+
 echo "==> [1/6] 检查运行环境"
 if [ "$(id -u)" = "0" ]; then
   echo "错误：请以 comma 用户运行（不要用 sudo bash）" >&2
@@ -636,6 +718,7 @@ fi
 if is_agnos_runit; then
   AGNOS_RUNIT=1
   echo "    检测到 Toyota AGNOS（runit 服务管理），安装期间屏幕将显示进度界面"
+  ensure_cgroup_memory
 else
   echo "    未检测到 AGNOS 21 runit 环境，按传统 systemd 镜像处理"
 fi
@@ -658,17 +741,27 @@ for _ in $(seq 1 30); do
   [ "$(date +%s)" -ge "$MIN_TIME" ] && break
   sleep 2
 done
-if [ "$(date +%s)" -lt "$MIN_TIME" ]; then
-  # 校时必须走 HTTP(80)：HTTPS 的证书校验本身依赖有效时钟（鸡生蛋）。
-  for TSYNC_URL in http://github.com http://www.qq.com http://www.baidu.com; do
-    HTTP_DATE=$(curl -fsSI -m 10 "$TSYNC_URL" 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
-    if [ -n "$HTTP_DATE" ]; then
-      echo "    从 $TSYNC_URL 校时: $HTTP_DATE"
-      sudo date -s "$HTTP_DATE" >/dev/null || true
-      [ "$(date +%s)" -ge "$MIN_TIME" ] && break
+# 校时必须走 HTTP(80)：HTTPS 的证书校验本身依赖有效时钟（鸡生蛋）。
+# 不能只判断"早于 MIN_TIME"：无 RTC 的克隆机冷启动会停在过去的某个日期（仍大于
+# MIN_TIME），新签发的证书会报 "certificate is not yet valid"（git 显示为
+# "server certificate verification failed. CAfile: none"，例如 gh-proxy）。
+# 所以与 HTTP Date 响应比对，偏差超过 120s 即校正。
+http_date_epoch() { [ -n "$1" ] && date -d "${1/,/ }" +%s 2>/dev/null || true; }
+for TSYNC_URL in http://github.com http://www.qq.com http://www.baidu.com; do
+  HTTP_DATE=$(curl -fsSI -m 10 "$TSYNC_URL" 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
+  [ -n "$HTTP_DATE" ] || continue
+  HTTP_EPOCH=$(http_date_epoch "$HTTP_DATE")
+  if [ -n "$HTTP_EPOCH" ] && [ "$HTTP_EPOCH" -ge "$MIN_TIME" ]; then
+    NOW_EPOCH=$(date +%s)
+    DRIFT=$(( NOW_EPOCH - HTTP_EPOCH ))
+    [ "$DRIFT" -lt 0 ] && DRIFT=$(( -DRIFT ))
+    if [ "$DRIFT" -gt 120 ]; then
+      echo "    设备时钟 $(date) 与 $TSYNC_URL 偏差 ${DRIFT}s，按 HTTP Date 校正: $HTTP_DATE"
+      sudo date -s "${HTTP_DATE/,/ }" >/dev/null || true
     fi
-  done
-fi
+    break
+  fi
+done
 if [ "$(date +%s)" -lt "$MIN_TIME" ]; then
   echo "错误：系统时钟无效且校时失败，git 克隆 TLS 校验会失败。车辆上电让 GPS/NTP 同步后重试。" >&2
   exit 1

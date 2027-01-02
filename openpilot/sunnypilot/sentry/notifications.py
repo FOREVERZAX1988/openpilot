@@ -80,12 +80,15 @@ def load_subscriptions(params) -> list[dict]:
   raw = params.get("WebPushSubscriptions")
   if isinstance(raw, bytes):
     raw = raw.decode("utf-8", errors="replace")
+  if isinstance(raw, list):
+    # the key is declared JSON, so Params.get already decodes the stored list
+    return [s for s in raw if isinstance(s, dict)]
   if not raw:
     return []
   try:
     subs = json.loads(raw)
     return subs if isinstance(subs, list) else []
-  except ValueError:
+  except (ValueError, TypeError):
     return []
 
 

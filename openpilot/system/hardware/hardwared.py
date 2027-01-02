@@ -298,11 +298,9 @@ def hardware_thread(end_event, hw_queue) -> None:
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
 
-  # upstream [TICI] Restore comma three support: warn on NVMe-less C3
-  if COMMA_HARDWARE and HARDWARE.get_device_type() == "tici" and not os.path.isfile("/persist/comma/living-in-the-moment"):
-    # fork mounts the NVMe at /data/media/0/realdata; also accept upstream's /data/media mount
-    nvme_mounted = any(os.path.ismount(p) for p in ("/data/media", "/data/media/0/realdata"))
-    set_offroad_alert_if_changed("Offroad_StorageMissing", not nvme_mounted)
+  # zoompilot: the NVMe mount alert is intentionally suppressed on this fork;
+  # clear any stale alert left by older builds instead of raising it again.
+  set_offroad_alert_if_changed("Offroad_StorageMissing", False)
 
   while not end_event.is_set():
     sm.update(PANDA_STATES_TIMEOUT)
@@ -349,7 +347,6 @@ def hardware_thread(end_event, hw_queue) -> None:
 
     msg.deviceState.freeSpacePercent = get_available_percent(default=100.0)
     msg.deviceState.memoryUsagePercent = int(round(memory_usage))
-    msg.deviceState.gpuUsagePercent = int(round(HARDWARE.get_gpu_usage_percent()))
     online_cpu_usage = [int(round(n)) for n in cpu_usage]
     offline_cpu_usage = [0., ] * (len(msg.deviceState.cpuTempC) - len(online_cpu_usage))
     msg.deviceState.cpuUsagePercent = online_cpu_usage + offline_cpu_usage
@@ -540,7 +537,6 @@ def hardware_thread(end_event, hw_queue) -> None:
     pm.send("deviceState", msg)
 
     statlog.gauge("free_space_percent", msg.deviceState.freeSpacePercent)
-    statlog.gauge("gpu_usage_percent", msg.deviceState.gpuUsagePercent)
     statlog.gauge("memory_usage_percent", msg.deviceState.memoryUsagePercent)
     for i, usage in enumerate(msg.deviceState.cpuUsagePercent):
       statlog.gauge(f"cpu{i}_usage_percent", usage)

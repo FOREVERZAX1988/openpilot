@@ -10,14 +10,12 @@ from enum import IntEnum
 import raylib_nb as rl
 from openpilot.selfdrive.ui.layouts.settings import settings as OP
 from openpilot.selfdrive.ui.layouts.settings.imu_calibration import ImuCalibrationLayout
-from openpilot.selfdrive.ui.layouts.settings.toggles import TogglesLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.bluetooth import BluetoothLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise import CruiseLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.developer import DeveloperLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.device import DeviceLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.display import DisplayLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.models import ModelsLayout
-from openpilot.selfdrive.ui.sunnypilot.layouts.settings.bluetooth_settings import CarrotBluetoothLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.carrot_tuning import CarrotTuningLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cloud import CloudLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.navigation import NavigationLayout
@@ -26,6 +24,7 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.osm import OSMLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.software import SoftwareLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.storage import StorageLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.steering import SteeringLayout
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.toggles import TogglesLayoutSP
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.trips import TripsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.vehicle import VehicleLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.visuals import VisualsLayout
@@ -41,15 +40,9 @@ OP.PANEL_COLOR = rl.Color(10, 10, 10, 255)
 ICON_SIZE = 70
 PANEL_FRAME = 40  # the black around the panel, past its rounded corners
 
-# Upstream now ships its own BLUETOOTH panel (base PanelType.BLUETOOTH = 2) and this
-# fork used to append "BLUETOOTH" on top of it. enum.IntEnum raises TypeError on a
-# duplicate member name, and this module is imported by the ui entrypoint, so the
-# whole UI died at import and the manager restart-looped it once a second (dead boot
-# screen). Append only names upstream does not already provide: upstream panels keep
-# their order and values, and BLUETOOTH still maps to CarrotBluetoothLayout below.
-_BASE_PANEL_NAMES = [es.name for es in OP.PanelType]
-_EXTRA_PANEL_NAMES = [
-    "BLUETOOTH",
+PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignment]
+  "PanelType",
+  [es.name for es in OP.PanelType] + [
     "SUNNYLINK",
     "MODELS",
     "STORAGE",
@@ -62,13 +55,7 @@ _EXTRA_PANEL_NAMES = [
     "CARROT",
     "TRIPS",
     "VEHICLE",
-    # OP.PanelType already carries BLUETOOTH; this is the fork's Bluetooth HID remote page,
-    # kept as its own entry next to upstream's phone-connection page
-    "BLUETOOTH_REMOTE",
-]
-PanelType = IntEnum(  # type: ignore[assignment] # ty: ignore[invalid-assignment]
-  "PanelType",
-  _BASE_PANEL_NAMES + [n for n in _EXTRA_PANEL_NAMES if n not in _BASE_PANEL_NAMES],
+  ],
   start=0,
 )
 OP.PanelType = PanelType  # type: ignore[assignment] # ty: ignore[invalid-assignment]
@@ -151,10 +138,9 @@ class SettingsLayoutSP(OP.SettingsLayout):
       OP.PanelType.DEVICE: PanelInfo(tr_noop("Device"), DeviceLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_home.png"),
       OP.PanelType.NETWORK: PanelInfo(tr_noop("Network"), NetworkUI(self._wifi_manager), icon="icons/network.png"),
       OP.PanelType.BLUETOOTH: PanelInfo(tr_noop("Bluetooth"), BluetoothLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_bluetooth.png"),
-      OP.PanelType.BLUETOOTH_REMOTE: PanelInfo(tr_noop("Bluetooth Remote"), CarrotBluetoothLayout(), icon="icons/bluetooth.png"),
       # zoompilot: Cloud holds Send a Drive (zoomlink), sunnylink and Firehose (settings/cloud.py)
       OP.PanelType.SUNNYLINK: PanelInfo(tr_noop("Cloud"), CloudLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_cloud.png"),
-      OP.PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_toggle.png"),
+      OP.PanelType.TOGGLES: PanelInfo(tr_noop("Toggles"), TogglesLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_toggle.png"),
       OP.PanelType.SOFTWARE: PanelInfo(tr_noop("Software"), SoftwareLayoutSP(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_software.png"),
       OP.PanelType.MODELS: PanelInfo(tr_noop("Models"), ModelsLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_models.png"),
       OP.PanelType.STORAGE: PanelInfo(tr_noop("Storage"), StorageLayout(), icon="../../sunnypilot/selfdrive/assets/offroad/icon_models.png"),

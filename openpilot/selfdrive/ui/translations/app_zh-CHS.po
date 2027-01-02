@@ -14566,3 +14566,243 @@ msgstr "按 + 键调至\n{}"
 #: events i18n migration
 msgid "Press - to Set\n{}"
 msgstr "按 - 键调至\n{}"
+
+msgid "Allow phones to connect to this device over Bluetooth."
+msgstr "允许手机通过蓝牙连接此设备。"
+
+msgid "Connect phone"
+msgstr "连接手机"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Remove \"{}\"?"
+msgstr "移除“{}”？"
+
+msgid "Bluetooth remote"
+msgstr "蓝牙遥控器"
+
+msgid "Pair a Bluetooth remote and map its buttons."
+msgstr "配对蓝牙遥控器，并自定义按键映射。"
+
+msgid "Allow"
+msgstr "允许"
+
+msgid "Deny"
+msgstr "拒绝"
+
+msgid "Bluetooth did not start"
+msgstr "蓝牙未能启动"
+
+msgid "Starting Bluetooth"
+msgstr "正在启动蓝牙"
+
+msgid "Connecting phone"
+msgstr "正在连接手机"
+
+msgid "Connected phone"
+msgstr "已连接手机"
+
+msgid "Bluetooth is off. Turn Bluetooth on to connect a phone."
+msgstr "蓝牙已关闭，请先开启蓝牙再连接手机。"
+
+msgid "Check that both screens show the same code, then tap Allow"
+msgstr "确认两块屏幕显示相同的配对码，然后点击“允许”"
+
+msgid "Code {}\nIs the same code on your phone?"
+msgstr "配对码 {}\n与手机上显示的一致吗？"
+
+msgid "Connect a phone to {}"
+msgstr "将手机连接到 {}"
+
+msgid "Open the sunnylink app and tap Connect phone"
+msgstr "打开 sunnylink App，点击“连接手机”"
+
+msgid "Phone connected."
+msgstr "手机已连接。"
+
+msgid "Phone not connected."
+msgstr "手机未连接。"
+
+msgid "Phone not connected: 8 phones are already connected. Remove one first."
+msgstr "手机未连接：已连接 8 部手机，请先移除一部。"
+
+msgid "Phone not connected: Allow was not tapped in time."
+msgstr "手机未连接：未及时点击“允许”。"
+
+msgid "Phone not connected: the phone disconnected."
+msgstr "手机未连接：手机已断开。"
+
+msgid "Phone not connected: too many wrong codes. Try again."
+msgstr "手机未连接：配对码错误次数过多，请重试。"
+
+msgid "Scan the QR code on the right"
+msgstr "扫描右侧二维码"
+
+msgid "Scan the QR code on the right, or type {}"
+msgstr "扫描右侧二维码，或输入 {}"
+
+msgid "The connect window timed out. Try again."
+msgstr "连接窗口已超时，请重试。"
+
+msgid "The device key is unavailable. Reboot and try again."
+msgstr "设备密钥不可用，请重启后重试。"
+
+msgid "Time left {}:{:02d}"
+msgstr "剩余 {}:{:02d}"
+
+msgid "connect phone"
+msgstr "连接手机"
+
+msgid "phones"
+msgstr "已连接手机"
+
+msgid "remove"
+msgstr "移除"
+
+msgid "slide to remove"
+msgstr "滑动以移除"
+
+msgid "no phones connected yet"
+msgstr "尚未连接手机"
+
+msgid "none connected"
+msgstr "未连接"
+
+msgid "{} connected"
+msgstr "已连接 {} 部"
+
+msgid "bluetooth remote"
+msgstr "蓝牙遥控器"
+
+msgid "button mapping"
+msgstr "按键映射"
+
+msgid "8 phones already connected"
+msgstr "已连接 8 部手机"
+
+msgid "allow not tapped in time"
+msgstr "未及时点击“允许”"
+
+msgid "allow\nthis phone"
+msgstr "允许\n此手机"
+
+msgid "bluetooth did not start"
+msgstr "蓝牙未能启动"
+
+msgid "connect timed out"
+msgstr "连接超时"
+
+msgid "connecting phone"
+msgstr "正在连接手机"
+
+msgid "deny"
+msgstr "拒绝"
+
+msgid "device key unavailable"
+msgstr "设备密钥不可用"
+
+msgid "phone connected"
+msgstr "手机已连接"
+
+msgid "phone disconnected"
+msgstr "手机已断开"
+
+msgid "phone not connected"
+msgstr "手机未连接"
+
+msgid "same code on your phone?"
+msgstr "与手机上一致吗？"
+
+msgid "scan or type"
+msgstr "扫码或输入"
+
+msgid "starting bluetooth"
+msgstr "正在启动蓝牙"
+
+msgid "too many wrong codes"
+msgstr "配对码错误次数过多"
+
+msgid "turn on bluetooth"
+msgstr "开启蓝牙"
+
+msgid "Downloading system image"
+msgstr "正在下载系统镜像"
+
+msgid "Verifying image"
+msgstr "正在校验镜像"
+
+msgid "Writing system partition"
+msgstr "正在写入系统分区"
+
+msgid "Finishing up, rebooting soon"
+msgstr "即将完成，准备重启"
+
+msgid "Verify"
+msgstr "校验"
+
+msgid "Write"
+msgstr "写入"
+
+msgid "Finish"
+msgstr "完成"
+
+msgid "System update available"
+msgstr "系统更新可用"
+
+msgid "An operating system update is required. Connect your device to Wi-Fi for the fastest update experience."
+msgstr "需要更新操作系统。连接 Wi-Fi 可获得最快的更新体验。"
+
+msgid "Download size is about 1 GB. Wi-Fi is recommended."
+msgstr "下载约 1 GB，建议连接 Wi-Fi。"
+
+msgid "Update complete"
+msgstr "更新完成"
+
+msgid "Check your network connection and try again."
+msgstr "请检查网络连接后重试。"
+
+msgid "Current version: {from} -> {to}"
+msgstr "当前版本：{from} -> {to}"
+
+msgid "Current version: {from}"
+msgstr "当前版本：{from}"
+
+msgid "Not connected"
+msgstr "未连接网络"
+
+msgid "Elapsed {time}"
+msgstr "已用 {time}"
+
+msgid "Starting automatically in {n}s"
+msgstr "{n} 秒后自动开始"
+
+msgid "Failed during: {stage}"
+msgstr "失败阶段：{stage}"
+
+msgid "Connected: {ssid}"
+msgstr "已连接：{ssid}"
+
+msgid "Downloading"
+msgstr "下载中"
+
+msgid "Verifying"
+msgstr "校验中"
+
+msgid "Writing"
+msgstr "写入中"
+
+msgid "Finishing"
+msgstr "即将重启"
+
+msgid "update complete"
+msgstr "更新完成"
+
+msgid "rebooting soon..."
+msgstr "即将重启…"
+
+msgid "check your network and retry"
+msgstr "请检查网络后重试"
+
+msgid "approx. 1 GB"
+msgstr "约 1 GB"

@@ -11,7 +11,7 @@ from openpilot.common.api import api_get, get_key_pair
 from openpilot.common.params import Params
 from openpilot.common.spinner import Spinner
 from openpilot.selfdrive.selfdrived.alertmanager import set_offroad_alert
-from openpilot.common.hardware import HARDWARE, PC
+from openpilot.common.hardware import HARDWARE
 from openpilot.common.hardware.hw import Paths
 from openpilot.common.swaglog import cloudlog
 
@@ -126,7 +126,9 @@ def register(show_spinner=False) -> str | None:
 
   if dongle_id:
     params.put("DongleId", dongle_id, block=True)
-    set_offroad_alert("Offroad_UnregisteredHardware", (dongle_id == UNREGISTERED_DONGLE_ID) and not PC and not os.getenv("LITE"))
+  # zoompilot: never raise the comma.ai backend registration alert (CN forks run
+  # without the comma backend); clear any stale alert left by older builds.
+  set_offroad_alert("Offroad_UnregisteredHardware", False)
   return dongle_id
 
 

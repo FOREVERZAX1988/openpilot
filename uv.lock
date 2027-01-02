@@ -1,6 +1,10 @@
 version = 1
 revision = 5
 requires-python = ">=3.12.3, <3.13"
+resolution-markers = [
+    "platform_machine == 'aarch64'",
+    "platform_machine != 'aarch64'",
+]
 
 [manifest]
 overrides = [{ name = "opendbc", editable = "opendbc_repo" }]
@@ -503,6 +507,15 @@ wheels = [
 ]
 
 [[package]]
+name = "jeepney"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/6f/357efd7602486741aa73ffc0617fb310a29b588ed0fd69c2399acbb85b0c/jeepney-0.9.0.tar.gz", hash = "sha256:cf0e9e845622b81e4a28df94c40345400256ec608d0e55bb8a3feaa9163f5732", size = 106758, upload-time = "2025-02-27T18:51:01.684Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/a3/e137168c9c44d18eff0376253da9f1e9234d0239e0ee230d2fee6cea8e55/jeepney-0.9.0-py3-none-any.whl", hash = "sha256:97e5714520c16fc0a45695e5365a2e11b81ea79bba796e26f9f1d178cb182683", size = 49010, upload-time = "2025-02-27T18:51:00.104Z" },
+]
+
+[[package]]
 name = "jinja2"
 version = "3.1.6"
 source = { registry = "https://pypi.org/simple" }
@@ -756,6 +769,7 @@ dependencies = [
     { name = "comma-deps-zstd" },
     { name = "cython" },
     { name = "inputs" },
+    { name = "jeepney" },
     { name = "numpy" },
     { name = "pycapnp" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -783,6 +797,7 @@ submodules = [
     { name = "rednose" },
     { name = "teleoprtc" },
     { name = "tinygrad" },
+    { name = "tinygrad", extra = ["mesa"], marker = "platform_machine == 'aarch64'" },
 ]
 testing = [
     { name = "codespell" },
@@ -823,6 +838,7 @@ requires-dist = [
     { name = "hf-xet", marker = "extra == 'tools'", specifier = "==1.7.0" },
     { name = "huggingface-hub", marker = "extra == 'dev'" },
     { name = "inputs" },
+    { name = "jeepney" },
     { name = "matplotlib", marker = "extra == 'tools'" },
     { name = "msgq-ipc", extras = ["build"], marker = "extra == 'submodules'", virtual = "msgq_repo" },
     { name = "numpy", specifier = ">=2.0" },
@@ -839,6 +855,7 @@ requires-dist = [
     { name = "sounddevice" },
     { name = "teleoprtc", marker = "extra == 'submodules'", editable = "teleoprtc_repo" },
     { name = "tinygrad", marker = "extra == 'submodules'", editable = "tinygrad_repo" },
+    { name = "tinygrad", extras = ["mesa"], marker = "platform_machine == 'aarch64' and extra == 'submodules'", editable = "tinygrad_repo" },
     { name = "tqdm" },
     { name = "ty", marker = "extra == 'testing'" },
     { name = "websocket-client" },
@@ -1233,6 +1250,11 @@ name = "tinygrad"
 version = "0.14.0"
 source = { editable = "tinygrad_repo" }
 
+[package.optional-dependencies]
+mesa = [
+    { name = "tinymesa" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "black", marker = "extra == 'docs'" },
@@ -1287,6 +1309,14 @@ requires-dist = [
     { name = "z3-solver", marker = "extra == 'testing-minimal'", specifier = "==5.1.0.0" },
 ]
 provides-extras = ["linting", "testing-minimal", "testing-unit", "testing", "docs", "mesa", "autogen"]
+
+[[package]]
+name = "tinymesa"
+version = "25.2.7.2"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/98/ef/3e0fa4662ba3cc27d5d58669f048625f9f9267933db0ba64cf0094f38376/tinymesa-25.2.7.2-py3-none-manylinux_2_32_aarch64.whl", hash = "sha256:778104a1372229778eed33c271249484733837fdfe662b43c228fef2a5ce1fa3", size = 40832772, upload-time = "2026-07-02T21:51:13.073Z" },
+]
 
 [[package]]
 name = "tomli"

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import shutil
 import subprocess
 
 import openpilot.cereal.messaging as messaging
@@ -7,6 +8,12 @@ from openpilot.common.swaglog import cloudlog
 
 
 def main():
+  # Some AGNOS rootfs images omit journalctl. Return quietly instead of
+  # crash-looping manager's process restarts every second.
+  if shutil.which('journalctl') is None:
+    cloudlog.warning('journalctl unavailable; operatingSystemLog forwarding disabled')
+    return
+
   pm = messaging.PubMaster(['operatingSystemLog'])
   cmd = ['journalctl', '-f', '-o', 'json']
   proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)

@@ -4,7 +4,6 @@ Copyright (c) 2021-, Haibin Wen, sunnypilot, and a number of other contributors.
 This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
-from opendbc.car.structs import car
 from opendbc.sunnypilot.car.mazda.angle_mode import ANGLE_MODE_PARAM, angle_eps_fitted, steers_by_torque
 from enum import IntEnum
 
@@ -36,6 +35,8 @@ class SteeringLayout(Widget):
     self._torque_control_layout = TorqueSettingsLayout(lambda: self._set_current_panel(PanelType.STEERING))
 
     items = self._initialize_items()
+    ui_state.add_offroad_transition_callback(self._refresh_angle_mode)
+    ui_state.add_engaged_transition_callback(self._refresh_angle_mode)
     self._scroller = Scroller(items, line_separator=False, spacing=0)
 
   def _initialize_items(self):
@@ -94,6 +95,15 @@ class SteeringLayout(Widget):
       title=lambda: tr("Neural Network Lateral Control (NNLC)"),
       description=""
     )
+    # zoompilot: how a Mazda angle EPS steers. card reads it at the car start, so onroad a change cycles onroad
+    self._angle_mode_toggle = toggle_item_sp(
+      title=lambda: tr("Steer by Angle"),
+      description=lambda: tr("Off steers by torque, like stock firmware. " +
+                             "Changes only while disengaged. Onroad, steering restarts to switch."),
+      initial_state=ui_state.params.get_bool(ANGLE_MODE_PARAM),
+      callback=lambda on: ui_state.set_car_setup_param(ANGLE_MODE_PARAM, on),
+      enabled=lambda: not ui_state.engaged,
+    )
     # Steer-ratio resolution knobs consumed by controlsd via
     # steer_ratio.resolve_vehicle_model_steer_ratio: a custom ratio (0.1 units,
     # used only when it resolves above 1.0) overrides, otherwise the live ratio
@@ -151,6 +161,7 @@ class SteeringLayout(Widget):
       self._blinker_control_options,
       self._blinker_reengage_delay,
       LineSeparatorSP(40),
+      self._angle_mode_toggle,
       self._torque_control_toggle,
       self._torque_customization_button,
       LineSeparatorSP(40),
@@ -160,6 +171,9 @@ class SteeringLayout(Widget):
       self._custom_steer_ratio,
     ]
     return items
+
+  def _refresh_angle_mode(self):
+    self._angle_mode_toggle.action_item.set_state(ui_state.params.get_bool(ANGLE_MODE_PARAM))
 
   def _set_current_panel(self, panel: PanelType):
     self._current_panel = panel
@@ -190,6 +204,7 @@ class SteeringLayout(Widget):
     self._nnlc_toggle.action_item.set_enabled(ui_state.is_offroad() and torque_allowed and not enforce_torque_enabled and not jerk_aware_enabled)
     self._torque_control_toggle.action_item.set_enabled(ui_state.is_offroad() and torque_allowed and not nnlc_enabled)
     self._torque_customization_button.action_item.set_enabled(self._torque_control_toggle.action_item.get_state())
+    self._angle_mode_toggle.set_visible(angle_eps_fitted(ui_state.CP))
 
   def _render(self, rect):
     if self._current_panel == PanelType.LANE_CHANGE:

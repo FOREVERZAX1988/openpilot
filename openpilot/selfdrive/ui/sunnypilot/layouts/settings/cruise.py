@@ -10,7 +10,7 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.alpha_longitudinal_toggl
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed_limit_settings import SpeedLimitSettingsLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.longitudinal_mpc_tuning import LongitudinalMpcTuningLayout
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.following_profile_toggles import FollowingProfileToggles
-from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_zp import CurveSpeed
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_zp import CurveSpeed, driving_personality_item
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp, option_item_sp, simple_button_item_sp
@@ -54,6 +54,8 @@ class CruiseLayout(Widget):
       title=tr("Intelligent Cruise Button Management (ICBM) (Alpha)"),
       description="",
       param="IntelligentCruiseButtonManagement")
+
+    self.personality = driving_personality_item()
 
     self.scc_v_toggle = toggle_item_sp(
       title=tr("Slow for Curves: Vision"),
@@ -129,6 +131,7 @@ class CruiseLayout(Widget):
 
     items = [
       *self._alpha_long.items,
+      self.personality,
       *self._following_profile.items,
       self.icbm_toggle,
       self.scc_v_toggle,
@@ -174,6 +177,7 @@ class CruiseLayout(Widget):
     super()._update_state()
     self._alpha_long.update_state()
     self._following_profile.update_state()
+    self.personality.action_item.set_enabled(ui_state.CP is None or ui_state.has_longitudinal_control)
 
     if ui_state.CP is not None and ui_state.CP_SP is not None:
       has_icbm = ui_state.has_icbm

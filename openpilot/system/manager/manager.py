@@ -98,6 +98,17 @@ def manager_init() -> None:
   if params.get("AlwaysOnDM") is None and not params.get_bool("DisableDM"):
     params.put_bool("AlwaysOnDM", True, block=True)
   if COMMA_HARDWARE:
+    # Headless / no-touch / no-cabin-camera devices cannot complete the
+    # interactive onboarding guide or run driver monitoring. Apply the
+    # hardware-driven bypasses before defaults and process startup so
+    # startup_blockers clears and DM-dependent alerts stay off.
+    try:
+      from openpilot.common.hardware.comma.auto_bypass import apply_auto_bypass
+      if bypassed := apply_auto_bypass(params):
+        cloudlog.info(f"auto_bypass: applied {bypassed}")
+    except Exception:
+      cloudlog.exception("auto_bypass: failed to apply hardware bypasses")
+
     headless_override = os.getenv("OPENPILOT_HEADLESS", "").strip().lower()
     if headless_override in ("1", "true", "yes"):
       try:
@@ -309,6 +320,29 @@ def manager_thread() -> None:
 
 
 _SINGLETON_LOCK_PATH = "/dev/shm/openpilot_manager.lock"
+_SINGLETON_LOCK_FD: int | None = None
+
+
+def _close_singleton_lock_in_child() -> None:
+  """Drop the inherited flock fd in forked daemons.
+
+  O_CLOEXEC only closes fds across exec, but PythonProcess and NativeProcess
+  start via multiprocessing's fork. A forked daemon that outlives manager keeps
+  the shared flock open file description alive and blocks every future manager
+  even though the recorded holder pid is dead.
+  """
+  global _SINGLETON_LOCK_FD
+  fd = _SINGLETON_LOCK_FD
+  _SINGLETON_LOCK_FD = None
+  if fd is not None:
+    try:
+      os.close(fd)
+    except OSError:
+      pass
+
+
+if hasattr(os, "register_at_fork"):
+  os.register_at_fork(after_in_child=_close_singleton_lock_in_child)
 
 
 def _lock_holder_pid(fd: int) -> int | None:
@@ -345,7 +379,10 @@ def _acquire_singleton_lock() -> bool:
   lock_path = _SINGLETON_LOCK_PATH
   holder = None
   try:
-    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
+    # O_CLOEXEC is essential: manager spawns long-lived children (updated, loggerd,
+    # etc.). Without it, an orphaned child inherits the flock fd and keeps holding
+    # the singleton lock forever after manager dies, blocking every future manager.
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o644)
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
   except OSError:
     try:
@@ -374,7 +411,10 @@ def _acquire_singleton_lock() -> bool:
     os.write(fd, f"{os.getpid()}\n".encode())
   except OSError:
     pass
-  # fd intentionally never closed: the lock lives for the process lifetime.
+  # fd intentionally never closed in manager itself: the lock lives for the
+  # process lifetime, while forked children drop it via register_at_fork.
+  global _SINGLETON_LOCK_FD
+  _SINGLETON_LOCK_FD = fd
   return True
 
 

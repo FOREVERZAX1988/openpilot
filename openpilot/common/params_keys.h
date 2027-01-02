@@ -85,6 +85,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"IsMetric", {PERSISTENT | BACKUP, BOOL}},
     {"IsOffroad", {CLEAR_ON_MANAGER_START, BOOL}},
     {"IsTakingSnapshot", {CLEAR_ON_MANAGER_START, BOOL}},  // offroad camera check (carrot vision runner)
+    {"LiveStreamOnroadEnabled", {PERSISTENT | BACKUP, BOOL}},  // allow livestream encoder while onroad
     {"ModelManager_CarryOver", {PERSISTENT, JSON}},  // model picks waiting to be re-queued after a selector bump (models/carry_over.py)
     {"OffroadModeRequested", {CLEAR_ON_MANAGER_START, BOOL}},
     {"Offroad_IsTakingSnapshot", {CLEAR_ON_MANAGER_START, JSON}},
@@ -603,10 +604,6 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"LoudBlindspotAlertMuteAtStandstill", {PERSISTENT | BACKUP, BOOL, "0"}},  // StarPilot blind-spot advisory: mute only the disengaged advisory while parked/stopped
     {"WebPushVapidKeys", {PERSISTENT | BACKUP, STRING}},
     {"WebPushSubscriptions", {PERSISTENT | BACKUP, JSON}},
-    // Ensures steer-to-zero Mazda torque defaults are seeded once.
-    {"MazdaTorqueDefaultsApplied", {PERSISTENT | BACKUP, BOOL}},
-    // Tune version last seeded for the steer-to-zero Mazda EPS; a bump re-seeds everyone once.
-    {"MazdaTorqueTuneSeeded", {PERSISTENT | BACKUP, FLOAT}},
 
     {"DistractionDetectionLevel", {PERSISTENT | BACKUP, INT, "1"}},
     {"DisableDM", {PERSISTENT | BACKUP, BOOL, "0"}},
@@ -1398,7 +1395,9 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"WebPushVapid", {PERSISTENT | BACKUP, JSON}},
     {"LaneCenterAssistDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // Lane Center Assist turned on once when it became default (params_migration_zp.py)
     {"MazdaLongDefaultOn", {PERSISTENT | BACKUP, BOOL}},  // every install moved once to openpilot longitudinal on the radar race platforms (params_migration_zp.py)
-    {"SmallModelSwitchedTo", {PERSISTENT | BACKUP, STRING}},  // built-in small model every install was last moved to (params_migration_zp.py)
+    {"MazdaTorqueDefaultsApplied", {PERSISTENT | BACKUP, BOOL}},  // steer-to-zero Mazda torque defaults seeded once
+    {"MazdaTorqueTuneSeeded", {PERSISTENT | BACKUP, FLOAT}},  // tune version last seeded for the steer-to-zero Mazda EPS; a bump re-seeds everyone once
+    {"SmallModelSwitchedTo", {PERSISTENT | BACKUP, STRING}},  // built-in small model a Mazda was last moved to; other cars keep their pick (params_migration_zp.py)
 
     // sunnyconf (WiFi config daemon — vendored at sunnyconf/, pairs with the sunnyconf Android app)
     {"SunnyconfPairingCode", {PERSISTENT | DONT_LOG, STRING}},

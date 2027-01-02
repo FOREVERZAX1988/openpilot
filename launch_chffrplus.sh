@@ -37,6 +37,14 @@ setup_python_path() {
 }
 
 # Ensures pip is available and the requested module is importable.
+# Explicitly close the flock fd when leaving a pip-install helper. Without this,
+# long-lived children forked while the lock is held (notably updated.updated)
+# inherit fd 200 and keep the advisory flock forever, deadlocking every later
+# launcher restart on `flock 200`.
+close_pip_lock() {
+  exec 200>&- 2>/dev/null || true
+}
+
 # Installs pip bootstrap + target package into $PYDEPS_DIR if needed.
 ensure_pip_dep() {
   local module="$1"
@@ -51,13 +59,13 @@ ensure_pip_dep() {
   # Only one pip install at a time; concurrent calls from keep-alive loops
   # race on the same .pydeps directory and slow each other down.
   exec 200>"$lockfile"
-  flock 200 || return 1
+  flock 200 || { close_pip_lock; return 1; }
 
   # Re-check after acquiring lock in case another instance just installed it.
-  [ -d "$pydeps/$module" ] && return 0
+  [ -d "$pydeps/$module" ] && { close_pip_lock; return 0; }
 
   if ! PYTHONPATH="$py_path" "$py" -c "import $module" 2>/dev/null; then
-    [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || return 1
+    [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || { close_pip_lock; return 1; }
     if ! "$py" -c "import pip" 2>/dev/null; then
       # Device network cannot reach bootstrap.pypa.io, so prefer Aliyun mirror.
       curl -fsSL --max-time 20 "${GET_PIP_URL:-https://mirrors.aliyun.com/pypi/get-pip.py}" -o /tmp/get-pip.py 2>/dev/null && \
@@ -67,9 +75,10 @@ ensure_pip_dep() {
     # the get-pip bootstrap above prefers mirrors.aliyun.com. Override with PIP_INDEX_URL.
     local index_url="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
     local tmpdir=$(pip_scratch_dir)
-    TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --timeout 10 --retries 0 --index-url="$index_url" --target="$pydeps" "$module" >> /tmp/bootstrap.log 2>&1 || return 1
+    TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --timeout 10 --retries 0 --index-url="$index_url" --target="$pydeps" "$module" >> /tmp/bootstrap.log 2>&1 || { close_pip_lock; return 1; }
     rm -rf "$tmpdir"/pip-* 2>/dev/null || true
   fi
+  close_pip_lock
 }
 
 # Waits up to $1 seconds for a working DNS resolver. Returns 0 as soon as a
@@ -169,7 +178,7 @@ ensure_pip_deps() {
   shift 0
 
   exec 200>"$lockfile"
-  flock 200 || return 1
+  flock 200 || { close_pip_lock; return 1; }
 
   # Fast path: one interpreter probes every module in a single import. N separate
   # `python -c` startups each pay C3 interpreter+venv init (~0.3s each), which
@@ -180,6 +189,7 @@ ensure_pip_deps() {
   joined=$(printf '%s,' "$@")
   joined="${joined%,}"
   if PYTHONPATH="$py_path" "$py" -c "import $joined" 2>/dev/null; then
+    close_pip_lock
     return 0
   fi
 
@@ -193,6 +203,7 @@ ensure_pip_deps() {
   if [ ${#missing[@]} -eq 0 ]; then
     # Batch import failed but every module imports alone (e.g. a conflicting
     # module-level side effect); treat as satisfied rather than reinstalling.
+    close_pip_lock
     return 0
   fi
 
@@ -209,13 +220,14 @@ ensure_pip_deps() {
     # whether to keep retrying. Returning 0 here would look like "deps are fine"
     # and the packages would never be installed, leaving aid/webui crash-looping
     # until someone restarted the device by hand.
+    close_pip_lock
     return 1
   fi
 
-  [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || return 1
+  [ -d "$pydeps" ] || mkdir -p "$pydeps" 2>/dev/null || { close_pip_lock; return 1; }
   if ! "$py" -c "import pip" 2>/dev/null; then
     curl -fsSL --max-time 20 "${GET_PIP_URL:-https://mirrors.aliyun.com/pypi/get-pip.py}" -o /tmp/get-pip.py 2>/dev/null && \
-      "$py" /tmp/get-pip.py --target="$pydeps" --no-warn-script-location >> /tmp/bootstrap.log 2>&1 || return 1
+      "$py" /tmp/get-pip.py --target="$pydeps" --no-warn-script-location >> /tmp/bootstrap.log 2>&1 || { close_pip_lock; return 1; }
   fi
 
   # The device cannot reach pypi.org (TLS dies with SSL_ERROR_SYSCALL); same reason
@@ -230,10 +242,12 @@ ensure_pip_deps() {
   if ! TMPDIR="$tmpdir" PYTHONPATH="$py_path" "$py" -m pip install --no-cache-dir --timeout 10 --retries 0 --upgrade --index-url="$index_url" --target="$pydeps" "${requirements[@]}" >> /tmp/bootstrap.log 2>&1; then
     echo "[ensure_pip_deps] install failed; will retry on next keep_alive cycle" >> /tmp/bootstrap.log
     rm -rf "$tmpdir"/pip-* 2>/dev/null || true
+    close_pip_lock
     return 1
   fi
   rm -rf "$tmpdir"/pip-* 2>/dev/null || true
   echo "[ensure_pip_deps] installed: ${requirements[*]}" >> /tmp/bootstrap.log
+  close_pip_lock
 }
 
 # Probe form is "<import>" or "<import>; assert <expr>". The assertion matters: a# present-but-wrong package must count as missing. `import cv2` happily accepts a cv2
@@ -377,7 +391,14 @@ start_service() {
 
   local module="${script%.py}"
   module="${module//\//.}"
-  pgrep -f "[p]ython.*$module" >/dev/null 2>&1 && return 0
+  # magic_wrapper.py execv()s /usr/comma/magic.py, so its cmdline no longer
+  # contains "scripts.magic_wrapper". Match both names to prevent keep_alive
+  # from spawning duplicate magic.py instances that fight for DRM master.
+  if [ "$name" = "magic" ]; then
+    pgrep -f "[p]ython.*(/usr/comma/magic.py|scripts[.]magic_wrapper)" >/dev/null 2>&1 && return 0
+  else
+    pgrep -f "[p]ython.*$module" >/dev/null 2>&1 && return 0
+  fi
   echo "[$name] starting $(date)" >> "$logfile"
   # WEBUI_TLS 默认关闭（HTTP），避免自签名证书导致浏览器 ERR_SSL_PROTOCOL_ERROR；
   # 需要 HTTPS 时手动 export WEBUI_TLS=1。
@@ -418,26 +439,115 @@ is_headless_boot() {
   return 1
 }
 
+# Return the N: Name= of the /proc/bus/input/devices block owning event2.
+_event2_touch_name() {
+  awk 'BEGIN { RS=""; FS="\n" } {
+    for (i = 1; i <= NF; i++) if ($i ~ /^H: Handlers=/) {
+      line = $i; sub(/^H: Handlers=/, "", line)
+      n = split(line, tok, /[[:space:]]+/)
+      for (j = 1; j <= n; j++) if (tok[j] == "event2") {
+        for (k = 1; k <= NF; k++) if ($k ~ /^N: Name=/) { sub(/^N: Name=/, "", $k); print $k; exit }
+      }
+    }
+  }' /proc/bus/input/devices 2>/dev/null
+}
+
+# Return the B: EV= hex mask of the /proc/bus/input/devices block owning event2.
+_event2_ev_mask() {
+  awk 'BEGIN { RS=""; FS="\n" } {
+    found = 0
+    for (i = 1; i <= NF; i++) if ($i ~ /^H: Handlers=/) {
+      line = $i; sub(/^H: Handlers=/, "", line)
+      n = split(line, tok, /[[:space:]]+/)
+      for (j = 1; j <= n; j++) if (tok[j] == "event2") { found = 1; break }
+      if (found) break
+    }
+    if (!found) next
+    for (i = 1; i <= NF; i++) if ($i ~ /^B: EV=/) {
+      v = $i; sub(/^B: EV=/, "", v); gsub(/[^0-9a-fA-F]/, "", v); print "0x" v; exit
+    }
+  }' /proc/bus/input/devices 2>/dev/null
+}
+
+# True only when /dev/input/event2 is readable and bound to an absolute
+# pointing/touch device (real panel or our fake-touch uinput device).
+_event2_is_touch() {
+  [ -e /dev/input/event2 ] || return 1
+  # uinput creates the node root:input 0660; chmod 666 unconditionally so the
+  # comma-owned fake_touch wake proxy can open it O_WRONLY and inject events.
+  sudo -n chmod 666 /dev/input/event2 2>/dev/null || true
+  [ -r /dev/input/event2 ] || return 1
+  local name ev
+  name="$(_event2_touch_name)"
+  [ -n "$name" ] || return 1
+  [[ "${name,,}" == *fake-touch* ]] && return 0
+  ev="$(_event2_ev_mask)"
+  [ -n "$ev" ] && (( ev & 8 )) || return 1  # EV_ABS (bit 3)
+  [[ "${name,,}" =~ touch|synaptics|goodix|fts|ilitek|atmel|samsung ]]
+}
+
 # The COMMA raylib platform and /usr/comma/magic.py require /dev/input/event2.
 # When the real touch driver failed to probe, create a minimal virtual device
 # via /dev/uinput so DRM/EGL initialization can succeed.
 ensure_touch_input() {
-  [ -e /dev/input/event2 ] && return 0
+  if [ -e /dev/input/event2 ] && ! _event2_is_touch; then
+    echo "[ensure_touch_input] warning: /dev/input/event2 exists but is not a touch device (name=$(_event2_touch_name))" >> /tmp/bootstrap.log
+  elif _event2_is_touch; then
+    return 0
+  fi
+  sudo -n modprobe uinput 2>/dev/null || true
   sudo chmod 666 /dev/uinput 2>/dev/null || true
   keep_alive fake_touch openpilot/system/ui/lib/fake_touch.py 0 &
   local n=0
-  while [ ! -e /dev/input/event2 ] && [ $n -lt 60 ]; do
+  while ! _event2_is_touch && [ $n -lt 150 ]; do
     sleep 0.2
     n=$((n+1))
   done
+  if ! _event2_is_touch; then
+    echo "[ensure_touch_input] timeout: no readable touch /dev/input/event2 after 30s" >> /tmp/bootstrap.log
+    return 1
+  fi
+  echo "[ensure_touch_input] ready: $(_event2_touch_name) on /dev/input/event2" >> /tmp/bootstrap.log
+  return 0
 }
 
 # magic.py serves /tmp/drmfd.sock, which passes a DRM master fd to the UI.
-# If the system magic.service failed (usually due to missing touch), start it
-# ourselves once the touch input is available.
+# A stale socket file can accept() connections without ever sending the fd,
+# which makes raylib block forever in recvmsg. Wait for an actual SCM_RIGHTS fd
+# (magic_wrapper.drmfd_is_serving) before letting the UI start.
 ensure_magic_service() {
-  [ -S /tmp/drmfd.sock ] && return 0
-  keep_alive magic scripts/magic_wrapper.py 0 &
+  # Idempotent: bootstrap_deps() and the native UI launch both call this.
+  # Starting two keep_alive loops makes multiple magic.py processes race for
+  # DRM master and /tmp/drmfd.sock, which crashes the UI in a DRM loop.
+  local probe_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.drmfd_is_serving(0.5) else 1)"
+  local wait_mw="import sys; sys.path.insert(0, '$DIR/scripts'); import magic_wrapper as mw; sys.exit(0 if mw.wait_for_drmfd(30.0) else 1)"
+  local ka_pid=""
+  [ -f /tmp/.magic_keep_alive.pid ] && ka_pid="$(cat /tmp/.magic_keep_alive.pid 2>/dev/null)"
+  if [ -n "$ka_pid" ] && kill -0 "$ka_pid" 2>/dev/null && \
+     [ "$(awk '{print $3}' "/proc/$ka_pid/stat" 2>/dev/null)" != "Z" ]; then
+    python3 -c "$wait_mw" >/dev/null 2>&1 || true
+    return 0
+  fi
+  if ! python3 -c "$probe_mw" 2>/dev/null; then
+    # Give the AGNOS runit magic.service a short chance first; if it cannot
+    # serve a DRM fd, stop it so it does not contend with our fallback.
+    if sudo -n sv status magic 2>/dev/null | grep -q '^run:'; then
+      for _ in $(seq 1 20); do
+        python3 -c "$probe_mw" 2>/dev/null && break
+        sleep 0.5
+      done
+    fi
+  fi
+  if ! python3 -c "$probe_mw" 2>/dev/null; then
+    sudo -n sv down magic 2>/dev/null || true
+    sleep 0.5
+    ( keep_alive magic scripts/magic_wrapper.py 0 & echo $! > /tmp/.magic_keep_alive.pid )
+  fi
+  if ! python3 -c "$wait_mw" >> /tmp/bootstrap.log 2>&1; then
+    echo "[ensure_magic_service] timeout: /tmp/drmfd.sock did not serve a DRM fd within 30s" >> /tmp/bootstrap.log
+    return 1
+  fi
+  return 0
 }
 
 # This device renders through the qcom Adreno blob: /usr/lib/aarch64-linux-gnu/dri/
@@ -866,6 +976,24 @@ link_repos() {
 #
 # Why each one rides along - ranked by what dies without it:
 #
+#   eigen        - SConstruct:11 does `import eigen` for the Eigen include path
+#                  and both sunnypilot SConscripts (common/transformations,
+#                  selfdrive/locationd) import it too. Missing it aborts scons
+#                  before a single file compiles ("ModuleNotFoundError: No module
+#                  named 'eigen'"), so manager's build.py can never produce
+#                  /data/openpilot/prebuilt and the device is stuck on the
+#                  "openpilot failed to build" screen forever. AGNOS 21.1.7
+#                  images ship no eigen in /usr/local/venv (their uv lock
+#                  resolved rednose from PyPI instead of rednose_repo, whose
+#                  comma-deps-eigen dependency is what used to pull it in), and
+#                  / is mounted read-only so the venv cannot be repaired in
+#                  place: /data/.pydeps + this wheel is the only healing path.
+#   sympy,       - the scons codegen steps for the locationd Kalman filters do
+#   mpmath         `import sympy` at module scope (models/car_kf.py:15,
+#                  models/pose_kf.py:11, sunnypilot .../live_kf.py:9) and fail
+#                  the build with "No module named 'sympy'". Same root cause as
+#                  eigen: sympy used to ride in as a rednose_repo dependency
+#                  and vanished when the image lock resolved rednose from PyPI.
 #   setproctitle - manager's process.py imports it at module scope: no manager,
 #                  no boot at all.
 #   pyzmq        - common/swaglog.py imports it at module scope; cloudlog backs
@@ -933,13 +1061,13 @@ ensure_bundled_wheels() {
   local entry probe req
   local missing=()
 
-  # Fast path: verify all probes in ONE interpreter. 26 separate `python -c`
+  # Fast path: verify all probes in ONE interpreter. 29 separate `python -c`
   # startups cost ~0.3-0.5s each on the C3 (~10s every boot); a single combined
   # import costs ~3s (cv2 dominates). The cv2 probe's asserts are valid python
   # statements, so they fold into the same -c body via ';'. Only when the
   # combined probe fails do we drop to the per-package loop below, which
   # individually identifies and repairs whatever is missing - identical
-  # verification strength, one interpreter instead of 26.
+  # verification strength, one interpreter instead of 29.
   local probe_stmts=()
   for entry in "${BUNDLED_WHEELS[@]}"; do
     probe="${entry%%|*}"
@@ -959,7 +1087,7 @@ ensure_bundled_wheels() {
     python_package_ok "$probe" || missing+=("$req")
   done
 
-  # One pip invocation for everything missing. 26 separate pip calls each pay
+  # One pip invocation for everything missing. 29 separate pip calls each pay
   # interpreter startup, wheel discovery and per-package pyc compilation on the
   # C3, which made a fresh boot sit on the splash for several minutes; batched
   # with --no-compile it is roughly an order of magnitude faster (pyc files are
@@ -989,14 +1117,56 @@ ensure_bundled_wheels() {
   done
 }
 
+# AGNOS images built before 21.1.10 installed pandacan's legacy `pycrypto`
+# dependency into /usr/local/venv, whose Python-2-only Crypto/ files overwrite
+# pycryptodome's namespace. opendbc.car.secoc imports Crypto.Hash.CMAC, so
+# card/controlsd/selfdrived/modeld all crash with "SyntaxError: invalid decimal
+# literal" (Crypto/Util/number.py, "2L"), CarParams is never written, and IMU
+# calibration can never start. The image fix excludes pycrypto; this probe heals
+# devices still running older AGNOS images without requiring a full reflash.
+ensure_crypto_namespace() {
+  local venv_py=/usr/local/venv/bin/python
+  [ -x "$venv_py" ] || return 0
+  local probe='from Crypto.Hash import CMAC; from Crypto.Cipher import AES; from Crypto.Util.number import bytes_to_long; assert bytes_to_long(b"\x01\x02") == 258'
+  if "$venv_py" -c "$probe" 2>/dev/null; then
+    return 0
+  fi
+  echo "[ensure_crypto_namespace] pycrypto clobbered Crypto/; repairing venv" >> /tmp/bootstrap.log
+  wait_for_dns 60 || return 1
+  local was_ro=0
+  if ! mount | grep -qE 'on / type [^ ]+ \(rw'; then
+    sudo -n mount -o remount,rw / 2>/dev/null || return 1
+    was_ro=1
+  fi
+  sudo -n /usr/bin/uv pip uninstall --python "$venv_py" pycrypto >> /tmp/bootstrap.log 2>&1 || true
+  sudo -n /usr/bin/uv pip install --python "$venv_py" --no-deps --force-reinstall pycryptodome==4.2.0 >> /tmp/bootstrap.log 2>&1
+  local rc=$?
+  [ "$was_ro" -eq 1 ] && sudo -n mount -o remount,ro / 2>/dev/null
+  if [ "$rc" -eq 0 ] && "$venv_py" -c "$probe" 2>/dev/null; then
+    echo "[ensure_crypto_namespace] repaired" >> /tmp/bootstrap.log
+    return 0
+  fi
+  echo "[ensure_crypto_namespace] repair failed; reflash AGNOS >= 21.1.10" >> /tmp/bootstrap.log
+  return 1
+}
+
 bootstrap_deps() {
+  # The boot spinner and magic.py both need EGL vendor symlinks, a readable
+  # /dev/input/event2 touch device and a live DRM master fd socket before they
+  # initialize. Start them BEFORE start_boot_spinner to close the 246 startup
+  # race (spinner TLS/DRM init failing while the UI later SIGSEGVs). Idempotent:
+  # the same trio is called again before the native UI launch.
+  is_comma_big_hw && { ensure_egl_vendor; ensure_touch_input; ensure_magic_service; }
+
   # Visible feedback for a phase that used to look like a frozen splash
-  # (several minutes of 26-wheel pip churn on a fresh image).
+  # (several minutes of 29-wheel pip churn on a fresh image).
   start_boot_spinner
 
   # All bundled, all offline: see BUNDLED_WHEELS above for the per-wheel
   # rationale and the ranking by what dies without them.
   ensure_bundled_wheels
+
+  ensure_crypto_namespace
 
   boot_spinner_text "Finishing up"
 
@@ -1013,6 +1183,10 @@ bootstrap_deps() {
   # pycapnp: cereal imports it first thing (manager.py -> cereal/__init__.py -> import capnp);
   # without this probe a git-clone install that skipped the bundled wheels crash-loops manager
   # with "No module named 'capnp'" before bootstrap_deps ever reports satisfied.
+  # eigen: SConstruct imports it before any compilation, so without the bundled wheel (or
+  # this mirror fallback) scons dies at SConstruct:11 and build.py never touches `prebuilt`.
+  # sympy/mpmath: the locationd Kalman-filter codegen imports sympy mid-build; missing it
+  # aborts scons at ~12% every boot, same as the eigen failure before it.
   ensure_pip_deps eigen sympy mpmath numpy aiohttp jinja2 zstandard requests typing_extensions capnp zmq setproctitle shapely
 
   stop_boot_spinner
@@ -1235,9 +1409,35 @@ launch_stage() {
   return 0
 }
 
+# Stock AGNOS runs /usr/comma/comma.sh in the unrestricted `app` tier. When
+# openpilot is launched manually from SSH/tmux (e.g. install.sh or a recovery
+# restart), it inherits /dev/cpusets/background (cpuset.cpus=0-1,
+# cpu.rt_runtime_us=0) and /sys/fs/cgroup/background/ssh. In that tier even root
+# gets EPERM from SCHED_FIFO and CPU 3 affinity, so pandad's
+# `assert(set_realtime_priority(54) == 0)` / `assert(set_core_affinity({3}) == 0)`
+# crash-loops forever and the whole control stack never starts. Move the launcher
+# into the app/root cgroups before spawning any managed process.
+ensure_app_cgroup() {
+  local pid="$$"
+  local v1=/dev/cpusets
+  local v2=/sys/fs/cgroup
+  [ -f "$v1/cgroup.procs" ] && {
+    echo "$pid" 2>/dev/null > "$v1/cgroup.procs" || \
+      sudo -n sh -c "echo $pid > $v1/cgroup.procs" 2>/dev/null || true
+  }
+  [ -f "$v2/cgroup.procs" ] && {
+    echo "$pid" 2>/dev/null > "$v2/cgroup.procs" || \
+      sudo -n sh -c "echo $pid > $v2/cgroup.procs" 2>/dev/null || true
+  }
+}
+
 launch() {
   : > /tmp/launch_ts.log 2>/dev/null
   launch_stage "launch enter"
+  ensure_app_cgroup
+  # AGNOS invokes this script from /data/openpilot; a manual SSH/tmux restart
+  # may start from /home/comma, which breaks every relative `cd` and `./manager.py`.
+  cd "$DIR" 2>/dev/null || true
   [ -f "$DIR/.git/index.lock" ] && rm -f "$DIR/.git/index.lock"
 
   if [ -f "${DIR}/.overlay_init" ]; then

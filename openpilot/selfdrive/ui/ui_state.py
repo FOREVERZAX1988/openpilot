@@ -42,6 +42,7 @@ PARAM_UPDATE_TIME = 1 / 5.0
 # screen_settings.parse_keepalive) back into Device to keep the panel powered
 # at a nonzero duty — deliberately unwired until such a unit shows up.
 TSP_WAKE_SLEEP_BRIGHTNESS = 2  # percent; reference value for the opt-in above
+_TOUCH_WAKE_UNAVAILABLE_LOGGED = False
 
 
 class UIStatus(Enum):
@@ -479,7 +480,9 @@ class Device(DeviceSP):
       brightness = 100
 
     if not self._awake:
-      brightness = 0
+      # Samsung EA8074 CMD clones need a nonzero backlight duty to keep TSP
+      # touch-wake alive; all other platforms keep the 0% (true dark) floor.
+      brightness = getattr(HARDWARE, "sleep_brightness_floor", lambda: 0)()
 
     if brightness != self._last_brightness:
       self._brightness_target = int(brightness)
@@ -487,6 +490,18 @@ class Device(DeviceSP):
       self._last_brightness = int(brightness)
 
   def _update_wakefulness(self):
+    global _TOUCH_WAKE_UNAVAILABLE_LOGGED
+    # EA8074 CMD clones with a dead physical touch IC (only uinput fake-touch)
+    # cannot wake from auto-sleep: the only wake source is real touch/mouse
+    # events, so stay awake instead of sealing the screen permanently dark.
+    if getattr(HARDWARE, "touch_wake_unavailable", lambda: False)():
+      if not _TOUCH_WAKE_UNAVAILABLE_LOGGED:
+        _TOUCH_WAKE_UNAVAILABLE_LOGGED = True
+        cloudlog.info("EA8074 CMD clone has no physical touch device; disabling auto sleep to preserve touch wake")
+      self._reset_interactive_timeout()
+      self._set_awake(True)
+      return
+
     # Handle interactive timeout
     ignition_just_turned_off = not ui_state.ignition and self._ignition
     self._ignition = ui_state.ignition

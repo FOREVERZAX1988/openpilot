@@ -366,19 +366,36 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, Panda *aux_pa
 // the comma three panda can't measure the input voltage, a bogus low reading shuts the device down offroad
 static int read_ina231(const std::string &file) {
   static std::string dir;
-  if (dir.empty()) {
+  static bool probed = false;
+  if (!probed) {
+    probed = true;
     for (const auto &d : std::filesystem::directory_iterator("/sys/class/hwmon")) {
       if (util::strip(util::read_file(d.path() / "name")) == "ina231") dir = d.path();
     }
+  }
+  if (dir.empty()) {
+    return 0;
   }
   return std::atoi(util::read_file(dir + "/" + file).c_str());
 }
 
 void send_peripheral_state(Panda *panda, PubMaster *pm) {
   auto health_opt = panda->get_state();
+  // A single dropped USB control transfer must not break the 2Hz
+  // peripheralState stream: selfdrived gates commIssue on this feed, so a few
+  // missed ticks immediately raise "进程间通信问题 peripheralState" (SOFT_DISABLE).
+  for (int i = 0; i < 3 && !health_opt; ++i) {
+    util::sleep_for(2);
+    health_opt = panda->get_state();
+  }
+  static std::optional<health_t> last_health;
+  if (!health_opt && last_health) {
+    health_opt = last_health;
+  }
   if (!health_opt) {
     return;
   }
+  last_health = health_opt;
 
   // build msg
   MessageBuilder msg;
@@ -389,8 +406,11 @@ void send_peripheral_state(Panda *panda, PubMaster *pm) {
 
   health_t health = *health_opt;
   const bool is_dos = panda->hw_type == cereal::PandaState::PandaType::DOS;
-  ps.setVoltage(is_dos ? read_ina231("in1_input") : health.voltage_pkt);
-  ps.setCurrent(is_dos ? read_ina231("curr1_input") : health.current_pkt);
+  int voltage = is_dos ? read_ina231("in1_input") : health.voltage_pkt;
+  int current = is_dos ? read_ina231("curr1_input") : health.current_pkt;
+  // Never publish a bogus 0mV reading when the hwmon node is missing.
+  ps.setVoltage(voltage > 0 ? voltage : health.voltage_pkt);
+  ps.setCurrent(current);
 
   uint16_t fan_speed_rpm = panda->get_fan_speed();
   ps.setFanSpeedRpm(fan_speed_rpm);

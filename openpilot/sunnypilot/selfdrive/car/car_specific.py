@@ -185,7 +185,9 @@ class CarSpecificEventsSP:
         # a stop that means the brakes let go with nobody told (route 98673c0899e64dff/00000189
         # t+72: the car crept 4 m toward a stopped lead before the driver braked). The race's: the
         # radar teardown keeps develop's events.
-        driver = CS.brakePressed or not CS.cruiseState.available or any(be.type == ButtonType.cancel for be in CS.buttonEvents)
+        # The main button is looked for itself: the radar drops CRZ_ACTIVE a frame before CRZ_AVAILABLE.
+        driver = (CS.brakePressed or not CS.cruiseState.available or
+                  any(be.type in (ButtonType.cancel, ButtonType.mainCruise) for be in CS.buttonEvents))
         self.driver_cancel_frames = 0 if driver else self.driver_cancel_frames + 1
         if self.cruise_prev and not CS.cruiseState.enabled and self.driver_cancel_frames > MAZDA_OWN_CANCEL_FRAMES:
           events.add(EventName.cruiseDisabled)
@@ -309,11 +311,12 @@ class CarSpecificEventsSP:
     # Unprompted only where waiting changes the outcome: stopped with the takeover still
     # starting (route 0000021b pulled away 5 s short of it). Rolling, the press alert carries
     # "stop to engage"; a standing banner would nag a whole drive. One line on the ready edge.
-    if stock_ecu == StockEcuState.starting and CS.standstill:
+    # Not for the second the radar race takes to hear from the panda on a drive with a stored read.
+    race_read = CS_SP.zoompilot.raceRead
+    if stock_ecu == StockEcuState.starting and CS.standstill and race_read != RaceRead.linking:
       events_sp.zp.add(EventNameZP.stockEcuInitializing)
     # The radar race waiting for the panda to measure the PCM's read uses the same states (the alerts word
     # it from raceRead), and ends in notNeeded, not ready: its own line when the measurement lands.
-    race_read = CS_SP.zoompilot.raceRead
     if race_read == RaceRead.measured and self.race_read_prev == RaceRead.waiting:
       events_sp.zp.add(EventNameZP.raceReadReady)
     self.race_read_prev = race_read

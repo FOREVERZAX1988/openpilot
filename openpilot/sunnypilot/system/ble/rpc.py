@@ -12,8 +12,10 @@ import json
 from openpilot.common.hardware import HARDWARE
 from openpilot.common.params import ParamKeyType
 from openpilot.common.version import get_version
-from openpilot.sunnypilot.sunnylink.athena.params_guard import BLOCKED_PARAMS, is_local_param
-from openpilot.sunnypilot.models.model_name import DEFAULT_BIG_MODEL, DEFAULT_MODEL
+from openpilot.selfdrive.modeld.helpers import chestnut_present
+from openpilot.sunnypilot import jetlink_adapter
+from openpilot.sunnypilot.sunnylink.athena.params_guard import is_local_param, remote_write, remote_write_refusal
+from openpilot.sunnypilot.models.model_name import DEFAULT_MODEL
 from openpilot.sunnypilot.sunnylink.capabilities import CAPABILITY_LABELS, CAR_CAPABILITY_FIELDS, generate_capabilities
 from openpilot.sunnypilot.sunnylink.tools.generate_settings_schema import generate_schema
 from openpilot.sunnypilot.system.ble.telemetry import AVAILABLE_TOPICS
@@ -51,10 +53,8 @@ def _wifi_status() -> dict:
 
 
 def _default_wifi():
-  from openpilot.system.ui.lib.wifi_manager import WifiManager
-  wifi = WifiManager()
-  wifi.set_active(False)  # only tethering is used here: no network scans
-  return wifi
+  from openpilot.sunnypilot.system.ble.wifi import BleWifi
+  return BleWifi()
 
 
 class Rpc:
@@ -202,8 +202,8 @@ class Rpc:
 
   def _check_keys(self, keys: list[str]):
     for key in keys:
-      if key in BLOCKED_PARAMS or is_local_param(key):
-        raise _refused(f"{key} is not available")
+      if (refusal := remote_write_refusal(self._params, key)) is not None:
+        raise _refused(f"{key} {refusal}")
 
   def _check_known(self, keys: list[str]):
     known = self._known()
@@ -242,7 +242,8 @@ class Rpc:
       except (TypeError, ValueError) as e:
         raise _refused(f"bad value for {key}") from e
     for key, value in values.items():
-      self._params.put(key, value, block=True)
+      if (refusal := remote_write(self._params, key, lambda k, v=value: self._params.put(k, v, block=True))) is not None:
+        raise _refused(f"{key} {refusal}")  # it was still allowed above
     return {"ok": list(values)}
 
   def _params_metadata(self) -> dict:
@@ -252,7 +253,7 @@ class Rpc:
       schema["capability_labels"] = CAPABILITY_LABELS
       schema["car_capability_fields"] = CAR_CAPABILITY_FIELDS
       schema["default_model"] = DEFAULT_MODEL
-      schema["default_big_model"] = DEFAULT_BIG_MODEL
+      schema["default_big_model"] = jetlink_adapter.default_big_model(chestnut_present(), jetlink_adapter.status())
       schema["chestnut_active"] = self._params.get_bool("ChestnutActive")
       raw = json.dumps(schema, separators=(",", ":")).encode("utf-8")
       encoded = base64.b64encode(gzip.compress(raw)).decode("utf-8")
